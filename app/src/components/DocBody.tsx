@@ -4,12 +4,14 @@ import type {DocKind} from '@/lib/types';
 import {looksLikeOpenApi} from '@/lib/spec';
 import OpenApiView from './OpenApiView';
 import SourceEditor,{type EditorRef} from './SourceEditor';
+import ExpandablePreview from './ExpandablePreview';
 import SqlView from './SqlView';
 
 export default function DocBody({kind,source,dark,compact}:{kind:DocKind;source:string;dark:boolean;compact?:boolean}){
   const apiRef=useRef<EditorRef|null>(null);
-  if(kind==='sql')return <SqlView source={source} dark={dark} diagramOnly={compact}/>;
-  if(kind==='json')return <SourceEditor value={source} onChange={()=>{}} apiRef={apiRef} dark={dark} lang="json" readOnly/>;
-  if(looksLikeOpenApi(source))return <OpenApiView source={source} dark={dark}/>;
-  return <SourceEditor value={source} onChange={()=>{}} apiRef={apiRef} dark={dark} lang="yaml" readOnly/>;
+  return <ExpandablePreview>{expanded=>{
+    if(kind==='sql')return <SqlView source={source} dark={dark} diagramOnly={compact&&!expanded}/>;
+    if(kind!=='json'&&looksLikeOpenApi(source))return <OpenApiView source={source} dark={dark}/>;
+    return <SourceEditor value={source} onChange={()=>{}} apiRef={apiRef} dark={dark} lang={kind==='json'?'json':'yaml'} height={expanded?'calc(90dvh - 105px)':undefined} readOnly/>;
+  }}</ExpandablePreview>;
 }

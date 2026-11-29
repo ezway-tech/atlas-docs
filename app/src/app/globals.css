@@ -367,8 +367,8 @@ html.dark .storage-warn{color:#fbbf24}
 .breadcrumbs>span{flex:1 1 0;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .breadcrumbs>.grow{flex:0 0 0;width:0;min-width:0;overflow:hidden}
 .markdown-body pre{max-width:100%;overflow-x:auto}
-.markdown-body table{display:block;max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch;border-collapse:collapse;margin:18px 0}
-.markdown-body thead,.markdown-body tbody{display:table;width:max-content;min-width:100%;border-collapse:collapse}
+.markdown-table-scroll{overflow-x:auto;margin:18px 0}
+.markdown-body .markdown-table-scroll table{display:table;width:max-content;min-width:100%;margin:0;border-collapse:collapse}
 .markdown-body th,.markdown-body td{white-space:nowrap}
 .reader-inner,.preview .markdown-body{min-width:0}
 .markdown-body .table-scroll,.reader-inner .table-scroll,.preview .table-scroll{overflow-x:auto;max-width:100%;-webkit-overflow-scrolling:touch}

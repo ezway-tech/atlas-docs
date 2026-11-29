@@ -9,6 +9,7 @@ import {markdownWiki} from '@/lib/headings';
 import type {Comment} from '@/lib/types';
 import {looksLikeOpenApi} from '@/lib/spec';
 import {Tooltip} from './Tooltip';
+import ExpandablePreview from './ExpandablePreview';
 import ZoomLayer,{type ZoomMode} from './ZoomLayer';
 import SourceEditor,{embedHeight,monacoLanguage,type EditorRef} from './SourceEditor';
 import OpenApiView from './OpenApiView';
@@ -89,9 +90,9 @@ function Diagram({code,onZoom,dark}:{code:string;onZoom:(svg:string,mode:ZoomMod
   return <div className="diagram zoom-preview">{error?<pre>{error}</pre>:<><UiButton type="button" className="diagram-open" aria-label={t('reader.zoomDiagram')} onClick={()=>open('medium')}><div className="diagram-scroll"><div ref={ref}/></div></UiButton><UiButton className="preview-fullscreen" aria-label={t('reader.zoomDiagramFullscreen')} onClick={()=>open('fullscreen')}><Expand size={18}/></UiButton></>}</div>;
 }
 
-function FenceMonaco({value,language,dark}:{value:string;language:string;dark:boolean}){
+function FenceMonaco({value,language,dark,expanded}:{value:string;language:string;dark:boolean;expanded:boolean}){
   const apiRef=useRef<EditorRef|null>(null);
-  return <div className="md-monaco"><SourceEditor value={value} onChange={()=>{}} apiRef={apiRef} dark={dark} language={language} readOnly height={embedHeight(value)}/></div>;
+  return <div className="md-monaco"><SourceEditor value={value} onChange={()=>{}} apiRef={apiRef} dark={dark} language={language} readOnly height={expanded?"calc(90dvh - 105px)":embedHeight(value)}/></div>;
 }
 
 function Code({children,language,onZoom,dark}:{children:React.ReactNode;language:string;onZoom:(svg:string,mode:ZoomMode)=>void;dark:boolean}){
@@ -99,12 +100,14 @@ function Code({children,language,onZoom,dark}:{children:React.ReactNode;language
   const [copied,setCopied]=useState(false),value=String(children||'').replace(/\n$/,'');
   const lang=language.trim().toLowerCase();
   if(lang==='mermaid')return <Diagram code={value} onZoom={onZoom} dark={dark}/>;
-  if(lang==='sql')return <div className="md-embed md-sql"><SqlView source={value} dark={dark} diagramOnly compact/></div>;
-  if((lang==='yaml'||lang==='yml')&&looksLikeOpenApi(value))return <div className="md-embed md-openapi"><OpenApiView source={value} dark={dark}/></div>;
+  if(lang==='sql')return <ExpandablePreview>{expanded=><div className="md-embed md-sql"><SqlView source={value} dark={dark} diagramOnly={!expanded} compact={!expanded}/></div>}</ExpandablePreview>;
+  if((lang==='yaml'||lang==='yml')&&looksLikeOpenApi(value))return <ExpandablePreview>{()=><div className="md-embed md-openapi"><OpenApiView source={value} dark={dark}/></div>}</ExpandablePreview>;
   const monacoLang=monacoLanguage(lang);
   const copyTip=copied?t('common.copied'):t('common.copy');
-  if(monacoLang)return <div className="code-block md-code-monaco"><div className="code-heading"><span>{language.toUpperCase()||'TEXT'}</span><Tooltip content={copyTip}><UiButton type="button" aria-label={t('common.copy')} onClick={async()=>{await navigator.clipboard.writeText(value);setCopied(true);setTimeout(()=>setCopied(false),1100);}}>{copied?<Check size={14}/>:<Copy size={14}/>}</UiButton></Tooltip></div><FenceMonaco value={value} language={monacoLang} dark={dark}/></div>;
-  return <div className="code-block"><div className="code-heading"><span>{language.toUpperCase()||'TEXT'}</span><Tooltip content={copyTip}><UiButton type="button" aria-label={t('common.copy')} onClick={async()=>{await navigator.clipboard.writeText(value);setCopied(true);setTimeout(()=>setCopied(false),1100);}}>{copied?<Check size={14}/>:<Copy size={14}/>}</UiButton></Tooltip></div><pre><code>{value}</code></pre></div>;
+  return <ExpandablePreview>{expanded=><div className={'code-block'+(monacoLang?' md-code-monaco':'')}>
+    <div className="code-heading"><span>{language.toUpperCase()||'TEXT'}</span><Tooltip content={copyTip}><UiButton type="button" aria-label={t('common.copy')} onClick={async()=>{await navigator.clipboard.writeText(value);setCopied(true);setTimeout(()=>setCopied(false),1100);}}>{copied?<Check size={14}/>:<Copy size={14}/>}</UiButton></Tooltip></div>
+    {monacoLang?<FenceMonaco value={value} language={monacoLang} dark={dark} expanded={expanded}/>:<pre><code>{value}</code></pre>}
+  </div>}</ExpandablePreview>;
 }
 
 function highlight(children:React.ReactNode,comments:Comment[],open:(id:string)=>void,goLabel:string):React.ReactNode{
@@ -168,9 +171,10 @@ export default function Markdown({content,docId,comments=[],activeId,onComment,f
     h3:({children,...rest}:any)=>annotate('h3',children,rest),
     li:({children,...rest}:any)=>annotate('li',children,rest),
     blockquote:({children,...rest}:any)=>annotate('blockquote',children,rest),
+    table:({node:_,...props}:any)=><ExpandablePreview>{()=><div className="markdown-table-scroll"><table {...props}/></div>}</ExpandablePreview>,
     pre:({children}:any)=>{
       const code=children as React.ReactElement<{children:React.ReactNode;className?:string}>;
-      return React.isValidElement(code)?<Code language={code.props.className?.replace('language-','')||'text'} onZoom={(svg,mode)=>openZoom({svg,mode})} dark={dark}>{code.props.children}</Code>:<pre>{children}</pre>;
+      return React.isValidElement(code)?<Code language={code.props.className?.replace('language-','')||'text'} onZoom={(svg,mode)=>openZoom({svg,mode})} dark={dark}>{code.props.children}</Code>:<ExpandablePreview>{()=><pre>{children}</pre>}</ExpandablePreview>;
     },
     a:({href,children}:any)=>{
       const docs=folderLink(docId,String(href||''))||resolveDocHref(docId,String(href||''));

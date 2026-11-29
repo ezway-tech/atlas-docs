@@ -7,6 +7,8 @@ Atlas Docs organizes a local document library. The interface supports Vietnamese
 
 Use the **?** button in the folder tree or comments panel to open its tips. Press **Escape** to return to the workspace.
 
+Use the expand button to view a table, code block, diagram or media preview in a larger window. Press Escape to return. Wide tables scroll sideways on small screens.
+
 ## Manage projects
 
 A traditional Atlas library is one folder that holds `docs/`, `uploads/`, `history/`, and `db.json`. The first launch prepares the sample **Example** project. Later launches prepare your most recent valid project, but you enter the workspace only after choosing a project. The home page opens the separate Projects screen. Select a project to load the workspace. Reloading a workspace or opening a document link keeps that page.

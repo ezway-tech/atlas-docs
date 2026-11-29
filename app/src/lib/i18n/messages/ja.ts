@@ -281,6 +281,7 @@ const messages:Messages={
  "reader.imageAltDefault":"Illustration",
  "reader.zoomImage":"Zoom image",
  "reader.zoomImageNamed":"Zoom image: {alt}",
+ "reader.expandPreview":"プレビューを拡大",
  "reader.zoomFullscreen":"View image fullscreen",
  "reader.zoomDiagram":"Zoom diagram",
  "reader.zoomDiagramFullscreen":"View diagram fullscreen",

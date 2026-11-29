@@ -281,6 +281,7 @@ const messages:Messages={
  "reader.imageAltDefault":"插图",
  "reader.zoomImage":"缩放图像",
  "reader.zoomImageNamed":"缩放图像：{alt}",
+ "reader.expandPreview":"放大预览",
  "reader.zoomFullscreen":"全屏查看图像",
  "reader.zoomDiagram":"缩放图",
  "reader.zoomDiagramFullscreen":"全屏查看图表",

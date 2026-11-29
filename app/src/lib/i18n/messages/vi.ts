@@ -281,6 +281,7 @@ const messages:Messages={
  "reader.imageAltDefault":"Ảnh minh họa",
  "reader.zoomImage":"Phóng to ảnh",
  "reader.zoomImageNamed":"Phóng to ảnh: {alt}",
+ "reader.expandPreview":"Phóng to bản xem trước",
  "reader.zoomFullscreen":"Xem ảnh toàn màn hình",
  "reader.zoomDiagram":"Phóng to sơ đồ",
  "reader.zoomDiagramFullscreen":"Xem sơ đồ toàn màn hình",

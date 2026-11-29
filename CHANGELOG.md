@@ -1,5 +1,10 @@
 # Changelog
 
+## 6.2.6 — 2026-11-29
+
+- Align Markdown table headers with their data columns, including wide tables.
+- Expand Markdown tables, code blocks, SQL and OpenAPI previews, YAML, JSON and resource previews in a full-window dialog.
+
 ## 6.2.5 — 2026-11-29
 
 - Keep the read-only badge visible when opening or switching projects. Read-only folders remain available to browse.
