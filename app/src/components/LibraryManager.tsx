@@ -2,7 +2,7 @@
 
 import {Tooltip} from './Tooltip';
 import {useCallback, useEffect, useId, useMemo, useRef, useState} from 'react';
-import {FolderOpen, FolderPlus, Library, MoreHorizontal, Copy, FolderOpen as RevealFolder, Search, X} from 'lucide-react';
+import {ChevronDown, ChevronRight, Folder, FolderOpen, FolderPlus, Library, MoreHorizontal, Copy, FolderOpen as RevealFolder, Search, X} from 'lucide-react';
 import {Button, Input} from './ui/controls';
 import {Dialog, ConfirmDialog} from './ui/dialog';
 import {DropdownMenu, MenuItem} from './ui/patterns';
@@ -125,7 +125,8 @@ export default function LibraryManager({embedded, onClose, onEnterCurrent, sessi
   const [copied, setCopied] = useState(false);
   const [exampleError, setExampleError] = useState<string | null>(null);
   const [browse, setBrowse] = useState<BrowseResult | null>(null);
-  const [pathInput, setPathInput] = useState('');
+  const [branches, setBranches] = useState<Record<string, BrowseResult>>({});
+  const [expandedPaths, setExpandedPaths] = useState<string[]>([]);
   const [createName, setCreateName] = useState('');
   const [createParent, setCreateParent] = useState('');
   const [previewPath, setPreviewPath] = useState('');
@@ -198,14 +199,50 @@ export default function LibraryManager({embedded, onClose, onEnterCurrent, sessi
       const data = await libraryApi<BrowseResult>(
         '/api/libraries/browse?path=' + encodeURIComponent(target || caps?.defaultBrowseDir || createParent || ''),
       );
+      const ancestors = await Promise.all(data.breadcrumbs.slice(0,-1).map(crumb =>
+        libraryApi<BrowseResult>('/api/libraries/browse?path=' + encodeURIComponent(crumb.path))));
+      setBranches(Object.fromEntries([...ancestors,data].map(node => [node.path,node])));
+      setExpandedPaths(data.breadcrumbs.map(crumb => crumb.path));
       setBrowse(data);
-      setPathInput(data.path);
       setPanel('open');
     } catch (e) {
       setError((e as Error).message);
     } finally {
       endBusy();
     }
+  }
+
+  async function selectBranch(path: string, toggle: boolean) {
+    if (busy) return;
+    if (toggle && expandedPaths.includes(path)) {
+      setExpandedPaths(paths => paths.filter(item => item !== path));
+      return;
+    }
+    beginBusy('browse');
+    setError('');
+    try {
+      const node = branches[path] || await libraryApi<BrowseResult>('/api/libraries/browse?path=' + encodeURIComponent(path));
+      setBranches(nodes => ({...nodes, [path]: node}));
+      setBrowse(node);
+      setExpandedPaths(paths => paths.includes(path) ? paths : [...paths,path]);
+    } catch (e) { setError((e as Error).message); }
+    finally { endBusy(); }
+  }
+
+  function folderRow(node: {path:string;name:string}): React.ReactNode {
+    const open = expandedPaths.includes(node.path);
+    const listing = branches[node.path];
+    return <li key={node.path}>
+      <div className={'picker-tree-row'+(browse?.path===node.path?' selected':'')}>
+        <Button className="picker-toggle" disabled={busy || listing?.directories.length===0} aria-expanded={open}
+          aria-label={t(open?'toc.toggle.collapse':'toc.toggle.expand')+' '+node.name}
+          onClick={()=>void selectBranch(node.path,true)}>{open?<ChevronDown size={15}/>:<ChevronRight size={15}/>}</Button>
+        <Button className="picker-folder" aria-pressed={browse?.path===node.path} disabled={busy} onClick={()=>void selectBranch(node.path,false)}>
+          {open?<FolderOpen size={18}/>:<Folder size={18}/>} {node.name}
+        </Button>
+      </div>
+      {open && listing && <><ul>{listing.directories.map(folderRow)}</ul>{listing.truncated&&<small>{t('libraries.picker.truncated')}</small>}</>}
+    </li>;
   }
 
   async function pickFolder(title: string, startPath?: string) {
@@ -813,12 +850,12 @@ export default function LibraryManager({embedded, onClose, onEnterCurrent, sessi
       <div className="library-manager-head projects-sticky-tools">
         <div className="library-manager-title">
           <h1 id={titleId}>{t('libraries.welcome.title')}</h1>
-          {caps && panel === 'home' && (
+          {caps && (panel === 'home' || panel === 'open') && (
             <p className="projects-count">{t('libraries.recent.count', {count: filteredProjects.length})}</p>
           )}
-          {embedded && panel === 'home' && <p className="projects-intro">{t('libraries.welcome.subtitle')}</p>}
+          {embedded && (panel === 'home' || panel === 'open') && <p className="projects-intro">{t('libraries.welcome.subtitle')}</p>}
         </div>
-        {panel === 'home' && caps && !switchUnavailable && (
+        {(panel === 'home' || panel === 'open') && caps && !switchUnavailable && (
           <div className="project-toolbar">
             <Button
               className={`btn${busyKey === 'open' || busyKey === 'pick' ? ' project-action-busy' : ''}`}
@@ -865,7 +902,7 @@ export default function LibraryManager({embedded, onClose, onEnterCurrent, sessi
         </div>
       )}
 
-      {panel === 'home' && (
+      {(panel === 'home' || panel === 'open') && (
         <>
           {!caps && <BusyStatus label={t('common.loading')} />}
           {copied && (
@@ -1059,25 +1096,13 @@ export default function LibraryManager({embedded, onClose, onEnterCurrent, sessi
       )}
 
       {panel === 'open' && browse && (
-        <div className="library-picker">
-          {!caps?.canPickFolder && <p className="library-manager-note">{t('libraries.browseNote')}</p>}
-          <label className="library-field">
-            <span>{t('libraries.picker.path')}</span>
-            <Input
-              value={pathInput}
-              onChange={e => setPathInput(e.target.value)}
-              onKeyDown={e => {
-                if (e.key === 'Enter') openBrowse(pathInput);
-              }}
-            />
-          </label>
+        <Dialog title={t('libraries.pick.openTitle')} onOpenChange={open=>{if(!open&&!busy){setPanel(pickingParent?'create':'home');setPickingParent(false);setRelocateId(null);}}}>
+        <div className="modal folder-picker-dialog">
+          <h2>{t('libraries.pick.openTitle')}</h2>
+          <div className="picker-tree"><ul>{folderRow(browse.breadcrumbs[0])}</ul></div>
+          {error && <p role="alert">{error}</p>}
+          <div className="picker-selection"><span>{t('libraries.picker.path')}</span><code>{browse.path}</code></div>
           <div className="library-picker-toolbar">
-            <Button className="btn" disabled={!browse.parent || busy} onClick={() => openBrowse(browse.parent || undefined)}>
-              {t('libraries.picker.up')}
-            </Button>
-            <Button className="btn" disabled={busy} onClick={() => openBrowse(pathInput)}>
-              {t('libraries.picker.go')}
-            </Button>
             <Button
               className="btn primary"
               disabled={busy}
@@ -1093,7 +1118,7 @@ export default function LibraryManager({embedded, onClose, onEnterCurrent, sessi
                     try {
                       await libraryApi('/api/libraries/relocate', {
                         method: 'POST',
-                        body: JSON.stringify({id: relocateId, path: pathInput}),
+                        body: JSON.stringify({id: relocateId, path: browse.path}),
                       });
                       setRelocateId(null);
                       setPanel('home');
@@ -1104,7 +1129,7 @@ export default function LibraryManager({embedded, onClose, onEnterCurrent, sessi
                       endBusy();
                     }
                   })();
-                } else void openPath(pathInput);
+                } else void openPath(browse.path);
               }}
             >
               {pickingParent
@@ -1125,28 +1150,7 @@ export default function LibraryManager({embedded, onClose, onEnterCurrent, sessi
               {t('common.cancel')}
             </Button>
           </div>
-          <nav className="library-breadcrumbs" aria-label={t('libraries.picker.breadcrumb')}>
-            {browse.breadcrumbs.map(crumb => (
-              <button key={crumb.path} type="button" onClick={() => openBrowse(crumb.path)}>
-                {crumb.name}
-              </button>
-            ))}
-          </nav>
-          {busy && <BusyStatus label={t('libraries.working')} />}
-          {!busy && browse.directories.length === 0 && (
-            <p className="library-manager-empty">{t('libraries.picker.empty')}</p>
-          )}
-          <ul className="library-manager-list">
-            {browse.directories.map(dir => (
-              <li key={dir.path}>
-                <button type="button" disabled={busy} className="library-dir" onClick={() => openBrowse(dir.path)}>
-                  <Library size={16} /> {dir.name}
-                </button>
-              </li>
-            ))}
-          </ul>
-          {browse.truncated && <p className="library-manager-note">{t('libraries.picker.truncated')}</p>}
-        </div>
+        </div></Dialog>
       )}
 
       {panel === 'create' && (
@@ -1193,7 +1197,7 @@ export default function LibraryManager({embedded, onClose, onEnterCurrent, sessi
         </div>
       )}
 
-      {busy && panel === 'home' && <BusyStatus label={t('libraries.working')} />}
+      {busy && (panel === 'home' || panel === 'open') && <BusyStatus label={t('libraries.working')} />}
 
       {pendingBrowse && (
         <Dialog

@@ -1,5 +1,9 @@
 # Changelog
 
+## 6.2.3 — 2026-11-29 (Docker)
+
+- Browse mounted projects in a large expandable folder tree and confirm the selected path before opening.
+
 ## 6.2.2 — 2026-11-27
 
 - Open folder tree and comment tips with the help buttons. Drag instructions no longer appear over rows, and truncated names use the shared tooltip.
