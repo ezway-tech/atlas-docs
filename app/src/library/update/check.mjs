@@ -44,6 +44,27 @@ export async function fetchLatestVersion(packageName = 'atlas-docs', {timeoutMs 
   };
 }
 
+async function fetchDockerVersion() {
+  const tags = 'https://hub.docker.com/v2/repositories/ezwaytechvn/atlas-docs/tags';
+  const signal = AbortSignal.timeout(10000);
+  async function get(url) {
+    const response = await fetch(url, {signal, headers: {accept: 'application/json'}});
+    if (!response.ok) throw Error('Docker Hub HTTP ' + response.status);
+    return response.json();
+  }
+  const {digest} = await get(tags + '/latest');
+  if (!/^sha256:[a-f0-9]{64}$/.test(digest)) throw Error('Docker Hub returned no latest digest');
+  for (let page = 1; ; page++) {
+    const listing = await get(tags + '/?page_size=100&page=' + page);
+    const matches = listing.results.filter(tag => tag.digest === digest && stableVersion(tag.name));
+    if (matches.length) {
+      const version = matches.reduce((best, tag) => isNewerVersion(tag.name, best) ? tag.name : best, matches[0].name);
+      return {version, node: null};
+    }
+    if (!listing.next) throw Error('Docker latest has no matching stable version tag');
+  }
+}
+
 export function isNewerVersion(latest, current) {
   const parse = v => String(v).replace(/^v/, '').split('.').map(n => parseInt(n, 10) || 0);
   const a = parse(latest);
@@ -59,6 +80,7 @@ export async function checkForUpdate(packageRoot, currentVersion, {force = false
   const install = await detectInstallMethod(packageRoot, env);
   const packageName = install.packageName || 'atlas-docs';
 
+  const channel = install.method === 'docker' ? 'docker' : 'npm';
   if (!stableVersion(currentVersion)) return {skipped: true, reason: 'version', currentVersion, install};
   if (updateCheckDisabled(env)) {
     return {skipped: true, reason: 'disabled', currentVersion, install};
@@ -66,7 +88,7 @@ export async function checkForUpdate(packageRoot, currentVersion, {force = false
 
   if (!force) {
     const cached = await readCache(cachePath);
-    if (cached && cached.packageName === packageName && stableVersion(cached.latestVersion) && Date.now() - cached.checkedAt < CACHE_TTL_MS) {
+    if (cached && (cached.channel ?? 'npm') === channel && cached.packageName === packageName && stableVersion(cached.latestVersion) && Date.now() - cached.checkedAt < CACHE_TTL_MS) {
       return {
         skipped: false,
         cached: true,
@@ -80,8 +102,9 @@ export async function checkForUpdate(packageRoot, currentVersion, {force = false
   }
 
   try {
-    const latest = await fetchLatestVersion(packageName);
+    const latest = channel === 'docker' ? await fetchDockerVersion() : await fetchLatestVersion(packageName);
     await writeCache({
+      channel,
       packageName,
       latestVersion: latest.version,
       nodeRequirement: latest.node,

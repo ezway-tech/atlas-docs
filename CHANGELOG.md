@@ -1,5 +1,9 @@
 # Changelog
 
+## 6.2.4 — 2026-11-29 (Docker)
+
+- Docker checks the stable image on Docker Hub and keeps its update cache separate from npm. An unavailable registry is reported as unavailable.
+
 ## 6.2.3 — 2026-11-29 (Docker)
 
 - Browse mounted projects in a large expandable folder tree and confirm the selected path before opening.

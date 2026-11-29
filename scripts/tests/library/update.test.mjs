@@ -90,3 +90,23 @@ test('installer pins the same npm prefix, verifies version, reports failure and 
   assert.equal(await readFile(path.join(library,'document.md'),'utf8'),'keep me');
  }finally{await rm(root,{recursive:true,force:true});}
 });
+
+test('Docker uses the stable tag matching latest and ignores the npm cache',async()=>{
+ const root=await mkdtemp(path.join(tmpdir(),'atlas-hub-'));
+ const cachePath=path.join(root,'cache.json'), original=globalThis.fetch;
+ const options={env:{ATLAS_DOCS_INSTALL:'docker'},cachePath};
+ try {
+  await writeFile(cachePath,JSON.stringify({checkedAt:Date.now(),packageName:'atlas-docs',latestVersion:'6.2.2'}));
+  const digest='sha256:'+'a'.repeat(64);
+  globalThis.fetch=async url=>{
+   assert.ok(url.startsWith('https://hub.docker.com/'));
+   return Response.json(url.endsWith('/latest')?{digest}:{results:[{name:'6.2.5',digest:'other'},{name:'6.2.4',digest}],next:null});
+  };
+  const result=await checkForUpdate('app','6.2.2',options);
+  assert.equal(result.latestVersion,'6.2.4');
+  assert.equal(result.updateAvailable,true);
+  assert.equal((await checkForUpdate('app','6.2.4',options)).cached,true);
+  globalThis.fetch=async()=>Response.json({});
+  assert.equal((await checkForUpdate('app','6.2.2',{...options,force:true})).reason,'network');
+ } finally {globalThis.fetch=original;await rm(root,{recursive:true,force:true});}
+});

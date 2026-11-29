@@ -26,12 +26,13 @@ export async function detectInstallMethod(packageRoot, env = process.env) {
 
   const name = pkg.name || 'atlas-docs';
 
+  if (env.ATLAS_DOCS_INSTALL === 'docker' || env.DATA_DIR === '/data' && await exists('/.dockerenv')) {
+    return {method: 'docker', packageRoot: root, packageName: name};
+  }
+
   // Both repository root and the app/ working directory identify a checkout.
   if (pkg.private && (await exists(path.join(root, 'src/library/index.mjs')) || await exists(path.join(root, 'app/src/library/index.mjs')))) {
     return {method: 'source', packageRoot: root, packageName: 'atlas-docs'};
-  }
-  if (env.ATLAS_DOCS_INSTALL === 'docker' || env.DATA_DIR === '/data' && await exists('/.dockerenv')) {
-    return {method: 'docker', packageRoot: root, packageName: name};
   }
 
   // Global: this package lives under a node_modules and argv[1] points here
