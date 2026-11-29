@@ -4,12 +4,12 @@ import {Button as UiButton} from './ui/controls';
 import React,{useEffect,useRef,useState} from 'react';
 import Link from 'next/link';
 import ReactMarkdown from 'react-markdown';import remarkGfm from 'remark-gfm';import rehypeSlug from 'rehype-slug';
-import {MessageCircle,Copy,Check,Expand} from 'lucide-react';
+import {MessageCircle,Copy,Check} from 'lucide-react';
 import {markdownWiki} from '@/lib/headings';
 import type {Comment} from '@/lib/types';
 import {looksLikeOpenApi} from '@/lib/spec';
 import {Tooltip} from './Tooltip';
-import ExpandablePreview from './ExpandablePreview';
+import ExpandablePreview,{PreviewHeader} from './ExpandablePreview';
 import ZoomLayer,{type ZoomMode} from './ZoomLayer';
 import SourceEditor,{embedHeight,monacoLanguage,type EditorRef} from './SourceEditor';
 import OpenApiView from './OpenApiView';
@@ -87,7 +87,7 @@ function Diagram({code,onZoom,dark}:{code:string;onZoom:(svg:string,mode:ZoomMod
     return()=>{cancelled=true;};
   },[code,dark]);
   const open=(mode:ZoomMode)=>{const html=ref.current?.innerHTML||'';if(html.includes('<svg'))onZoom(html,mode);};
-  return <div className="diagram zoom-preview">{error?<pre>{error}</pre>:<><UiButton type="button" className="diagram-open" aria-label={t('reader.zoomDiagram')} onClick={()=>open('medium')}><div className="diagram-scroll"><div ref={ref}/></div></UiButton><UiButton className="preview-fullscreen" aria-label={t('reader.zoomDiagramFullscreen')} onClick={()=>open('fullscreen')}><Expand size={18}/></UiButton></>}</div>;
+  return <div className="preview-card"><PreviewHeader title="Mermaid" expandLabel={t('reader.zoomDiagramFullscreen')} onExpand={error?undefined:()=>open('fullscreen')}/><div className="diagram">{error?<pre>{error}</pre>:<><UiButton type="button" className="diagram-open" aria-label={t('reader.zoomDiagram')} onClick={()=>open('medium')}><div className="diagram-scroll"><div ref={ref}/></div></UiButton></>}</div></div>;
 }
 
 function FenceMonaco({value,language,dark,expanded}:{value:string;language:string;dark:boolean;expanded:boolean}){
@@ -100,12 +100,12 @@ function Code({children,language,onZoom,dark}:{children:React.ReactNode;language
   const [copied,setCopied]=useState(false),value=String(children||'').replace(/\n$/,'');
   const lang=language.trim().toLowerCase();
   if(lang==='mermaid')return <Diagram code={value} onZoom={onZoom} dark={dark}/>;
-  if(lang==='sql')return <ExpandablePreview>{expanded=><div className="md-embed md-sql"><SqlView source={value} dark={dark} diagramOnly={!expanded} compact={!expanded}/></div>}</ExpandablePreview>;
-  if((lang==='yaml'||lang==='yml')&&looksLikeOpenApi(value))return <ExpandablePreview>{()=><div className="md-embed md-openapi"><OpenApiView source={value} dark={dark}/></div>}</ExpandablePreview>;
+  if(lang==='sql')return <ExpandablePreview title="SQL">{expanded=><div className="md-embed md-sql"><SqlView source={value} dark={dark} diagramOnly={!expanded} compact={!expanded}/></div>}</ExpandablePreview>;
+  if((lang==='yaml'||lang==='yml')&&looksLikeOpenApi(value))return <ExpandablePreview title="OpenAPI">{()=><div className="md-embed md-openapi"><OpenApiView source={value} dark={dark}/></div>}</ExpandablePreview>;
   const monacoLang=monacoLanguage(lang);
   const copyTip=copied?t('common.copied'):t('common.copy');
-  return <ExpandablePreview>{expanded=><div className={'code-block'+(monacoLang?' md-code-monaco':'')}>
-    <div className="code-heading"><span>{language.toUpperCase()||'TEXT'}</span><Tooltip content={copyTip}><UiButton type="button" aria-label={t('common.copy')} onClick={async()=>{await navigator.clipboard.writeText(value);setCopied(true);setTimeout(()=>setCopied(false),1100);}}>{copied?<Check size={14}/>:<Copy size={14}/>}</UiButton></Tooltip></div>
+  const copyButton=<Tooltip content={copyTip}><UiButton type="button" aria-label={t('common.copy')} onClick={async()=>{await navigator.clipboard.writeText(value);setCopied(true);setTimeout(()=>setCopied(false),1100);}}>{copied?<Check size={14}/>:<Copy size={14}/>}</UiButton></Tooltip>;
+  return <ExpandablePreview title={language.toUpperCase()||'TEXT'} actions={copyButton}>{expanded=><div className={'code-block'+(monacoLang?' md-code-monaco':'')}>
     {monacoLang?<FenceMonaco value={value} language={monacoLang} dark={dark} expanded={expanded}/>:<pre><code>{value}</code></pre>}
   </div>}</ExpandablePreview>;
 }
@@ -171,10 +171,10 @@ export default function Markdown({content,docId,comments=[],activeId,onComment,f
     h3:({children,...rest}:any)=>annotate('h3',children,rest),
     li:({children,...rest}:any)=>annotate('li',children,rest),
     blockquote:({children,...rest}:any)=>annotate('blockquote',children,rest),
-    table:({node:_,...props}:any)=><ExpandablePreview>{()=><div className="markdown-table-scroll"><table {...props}/></div>}</ExpandablePreview>,
+    table:({node:_,...props}:any)=><ExpandablePreview title={t('editor.format.table')}>{()=><div className="markdown-table-scroll"><table {...props}/></div>}</ExpandablePreview>,
     pre:({children}:any)=>{
       const code=children as React.ReactElement<{children:React.ReactNode;className?:string}>;
-      return React.isValidElement(code)?<Code language={code.props.className?.replace('language-','')||'text'} onZoom={(svg,mode)=>openZoom({svg,mode})} dark={dark}>{code.props.children}</Code>:<ExpandablePreview>{()=><pre>{children}</pre>}</ExpandablePreview>;
+      return React.isValidElement(code)?<Code language={code.props.className?.replace('language-','')||'text'} onZoom={(svg,mode)=>openZoom({svg,mode})} dark={dark}>{code.props.children}</Code>:<ExpandablePreview title="TEXT">{()=><pre>{children}</pre>}</ExpandablePreview>;
     },
     a:({href,children}:any)=>{
       const docs=folderLink(docId,String(href||''))||resolveDocHref(docId,String(href||''));
@@ -183,7 +183,7 @@ export default function Markdown({content,docId,comments=[],activeId,onComment,f
       const url=withMediaSession(String(href||''),session||{});
       return <a href={url} target={url.startsWith('http')?'_blank':undefined} rel="noreferrer">{children}</a>;
     },
-    img:({src,alt}:any)=>{const session=peekAtlasSession();const mediaSrc=folderLink(docId,String(src||''),true)||withMediaSession(String(src||''),session||{});const altText=String(alt||t('reader.imageAltDefault'));return <span className="zoom-preview image-preview"><UiButton type="button" className="zoom-hit" aria-label={alt?t('reader.zoomImageNamed',{alt:String(alt)}):t('reader.zoomImage')} onClick={()=>openZoom({mode:'medium',image:{src:mediaSrc,alt:altText}})}><img className="md-image" src={mediaSrc} alt={altText}/></UiButton><UiButton className="preview-fullscreen" aria-label={alt?t('reader.zoomImageNamed',{alt:String(alt)}):t('reader.zoomFullscreen')} onClick={()=>openZoom({mode:'fullscreen',image:{src:mediaSrc,alt:altText}})}><Expand size={18}/></UiButton></span>;},
+    img:({src,alt}:any)=>{const session=peekAtlasSession();const mediaSrc=folderLink(docId,String(src||''),true)||withMediaSession(String(src||''),session||{});const altText=String(alt||t('reader.imageAltDefault'));return <span className="preview-card image-preview"><PreviewHeader title={altText} expandLabel={t('reader.zoomFullscreen')} onExpand={()=>openZoom({mode:'fullscreen',image:{src:mediaSrc,alt:altText}})}/><UiButton type="button" className="zoom-hit" aria-label={alt?t('reader.zoomImageNamed',{alt:String(alt)}):t('reader.zoomImage')} onClick={()=>openZoom({mode:'medium',image:{src:mediaSrc,alt:altText}})}><img className="md-image" src={mediaSrc} alt={altText}/></UiButton></span>;},
     code:({children,className,...rest}:any)=><code className={className} {...rest}>{children}</code>
   };
   const wiki=markdownWiki(content);

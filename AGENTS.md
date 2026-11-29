@@ -21,3 +21,5 @@ Do not modify a sibling source repository just because this repository sits besi
 ## Shared UI components
 
 Prefer the existing Atlas components for buttons, dialogs, menus and tooltips. Use the shared Tooltip for hover and keyboard-focus hints; avoid native HTML title tooltips. Group panel tips and gesture instructions behind a help button that opens the shared Dialog on activation. Keep accessible names and expanded state on the controls themselves.
+
+Use the shared preview header for tables, code, diagrams and media. Place the content label on the left and preview actions on the right. Keep column headings inside the table.

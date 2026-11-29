@@ -9,9 +9,10 @@ import SqlView from './SqlView';
 
 export default function DocBody({kind,source,dark,compact}:{kind:DocKind;source:string;dark:boolean;compact?:boolean}){
   const apiRef=useRef<EditorRef|null>(null);
-  return <ExpandablePreview>{expanded=>{
+  const openApi=kind!=='sql'&&kind!=='json'&&looksLikeOpenApi(source);
+  return <ExpandablePreview title={openApi?'OpenAPI':kind.toUpperCase()}>{expanded=>{
     if(kind==='sql')return <SqlView source={source} dark={dark} diagramOnly={compact&&!expanded}/>;
-    if(kind!=='json'&&looksLikeOpenApi(source))return <OpenApiView source={source} dark={dark}/>;
+    if(openApi)return <OpenApiView source={source} dark={dark}/>;
     return <SourceEditor value={source} onChange={()=>{}} apiRef={apiRef} dark={dark} lang={kind==='json'?'json':'yaml'} height={expanded?'calc(90dvh - 105px)':undefined} readOnly/>;
   }}</ExpandablePreview>;
 }

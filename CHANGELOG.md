@@ -1,5 +1,9 @@
 # Changelog
 
+## 6.2.7 — 2026-11-29
+
+- Use a shared header for document previews, with labels on the left and actions on the right.
+
 ## 6.2.6 — 2026-11-29
 
 - Align Markdown table headers with their data columns, including wide tables.

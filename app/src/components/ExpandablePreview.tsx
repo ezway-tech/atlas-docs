@@ -6,16 +6,27 @@ import {Button} from './ui/controls';
 import {Dialog} from './ui/dialog';
 import {Tooltip} from './Tooltip';
 
-export default function ExpandablePreview({children,pauseInline=false}:{children:(expanded:boolean)=>ReactNode;pauseInline?:boolean}){
+export function PreviewHeader({title,actions,onExpand,expandLabel}:{title:string;actions?:ReactNode;onExpand?:()=>void;expandLabel?:string}){
+  const {t}=useLocale();
+  const label=expandLabel||t('reader.expandPreview');
+  return <span className="preview-header">
+    <span className="preview-header-label">{title}</span>
+    <span className="preview-header-actions">
+      {actions}
+      {onExpand&&<Tooltip content={label}><Button aria-label={label} aria-haspopup="dialog" onClick={onExpand}><Expand size={17}/></Button></Tooltip>}
+    </span>
+  </span>;
+}
+
+export default function ExpandablePreview({children,title,actions,pauseInline=false}:{children:(expanded:boolean)=>ReactNode;title:string;actions?:ReactNode;pauseInline?:boolean}){
   const {t}=useLocale();
   const [expanded,setExpanded]=useState(false);
-  const label=t('reader.expandPreview');
   return <div className="expandable-preview">
-    <Tooltip content={label}><Button className="preview-fullscreen" aria-label={label} aria-haspopup="dialog" onClick={()=>setExpanded(true)}><Expand size={18}/></Button></Tooltip>
+    <PreviewHeader title={title} actions={actions} onExpand={()=>setExpanded(true)}/>
     {(!pauseInline||!expanded)&&children(false)}
-    {expanded&&<Dialog title={label} closeOnOutside onOpenChange={setExpanded}>
+    {expanded&&<Dialog title={title} closeOnOutside onOpenChange={setExpanded}>
       <div className="modal expanded-preview" data-ui-block-shortcuts="">
-        <div className="modal-heading"><h2>{label}</h2><Button aria-label={t('common.close')} onClick={()=>setExpanded(false)}><X size={20}/></Button></div>
+        <PreviewHeader title={title} actions={<>{actions}<Button aria-label={t('common.close')} onClick={()=>setExpanded(false)}><X size={20}/></Button></>}/>
         <div className="expanded-preview-content markdown-body">{children(true)}</div>
       </div>
     </Dialog>}
