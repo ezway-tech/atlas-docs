@@ -1,5 +1,10 @@
 # Changelog
 
+## 6.2.5 — 2026-11-29
+
+- Keep the read-only badge visible when opening or switching projects. Read-only folders remain available to browse.
+- Browse mounted folders in an expandable tree on Docker. Docker checks Docker Hub for image updates.
+
 ## 6.2.4 — 2026-11-29 (Docker)
 
 - Docker checks the stable image on Docker Hub and keeps its update cache separate from npm. An unavailable registry is reported as unavailable.

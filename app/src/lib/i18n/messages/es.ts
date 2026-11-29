@@ -892,6 +892,7 @@ const messages:Messages={
  "libraries.picker.breadcrumb":"Folder path",
  "libraries.picker.empty":"No subfolders here.",
  "libraries.picker.truncated":"More folders exist than are listed.",
+ "libraries.status.readOnly":"Carpeta de solo lectura",
  "libraries.status.available":"Available",
  "libraries.status.missing":"Missing",
  "libraries.status.in_use":"In use",

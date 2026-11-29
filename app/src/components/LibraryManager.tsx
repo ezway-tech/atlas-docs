@@ -797,7 +797,8 @@ export default function LibraryManager({embedded, onClose, onEnterCurrent, sessi
           </span>
           {entry.current ? (
             <span className="status status-current">{t('libraries.status.current')}</span>
-          ) : entry.status !== 'available' ? (
+          ) : null}
+          {entry.status !== 'available' && (!entry.current || entry.status === 'readOnly') ? (
             <span className="status">{t(('libraries.status.' + entry.status) as 'libraries.status.available')}</span>
           ) : null}
         </button>
@@ -980,7 +981,8 @@ export default function LibraryManager({embedded, onClose, onEnterCurrent, sessi
                         <h2>{selected.isExample ? 'Example' : selected.displayName}</h2>
                         {selected.current ? (
                           <span className="status status-current">{t('libraries.status.current')}</span>
-                        ) : selected.status !== 'available' ? (
+                        ) : null}
+                        {selected.status !== 'available' && (!selected.current || selected.status === 'readOnly') ? (
                           <span className="status">
                             {t(('libraries.status.' + selected.status) as 'libraries.status.available')}
                           </span>

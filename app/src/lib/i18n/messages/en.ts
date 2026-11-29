@@ -907,6 +907,7 @@ const messages:Messages={
  "libraries.pick.openTitle":"Select project folder",
  "libraries.pick.parentTitle":"Select save location",
  "libraries.pick.relocateTitle":"Select project folder again",
+ "libraries.status.readOnly":"Read-only folder",
  "libraries.status.available":"Available",
  "libraries.status.missing":"Missing",
  "libraries.status.in_use":"In use",

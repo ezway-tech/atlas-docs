@@ -907,6 +907,7 @@ const messages:Messages={
  "libraries.pick.openTitle":"Chọn thư mục dự án",
  "libraries.pick.parentTitle":"Chọn nơi lưu",
  "libraries.pick.relocateTitle":"Chọn lại thư mục dự án",
+ "libraries.status.readOnly":"Thư mục chỉ đọc",
  "libraries.status.available":"Sẵn sàng",
  "libraries.status.missing":"Thiếu",
  "libraries.status.in_use":"Đang dùng",

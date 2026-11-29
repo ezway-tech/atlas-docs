@@ -25,7 +25,7 @@ Use the **Project · name** control in the top bar to leave the workspace and op
 
 ![Save your changes to the original file](assets/folder-project-edit.png)
 
-Read-only folders and folders with another application's database can be viewed. Projects with damaged Atlas metadata need recovery from a known backup. **Remove from list** forgets the location. Disk deletion and traditional library ZIP import are disabled for in-place folders. To back up this layout, close Atlas and back up the whole folder, including hidden revision files. To restore, open a separate restored copy.
+Projects shows a read-only badge even when that project is open. Read-only folders and folders with another application's database can be viewed. Projects with damaged Atlas metadata need recovery from a known backup. **Remove from list** forgets the location. Disk deletion and traditional library ZIP import are disabled for in-place folders. To back up this layout, close Atlas and back up the whole folder, including hidden revision files. To restore, open a separate restored copy.
 
 **Missing locations (N)** stays as one summary line below the list. Select **Manage** to open a compact, scrollable dialog with search by name or path. Each row has a menu to **Choose location again** or **Remove from list** (with confirmation). **Remove all missing entries** asks for confirmation and only removes missing entries from the list. Removing from the list does not delete files on disk. If Example cannot be prepared, its row shows an unavailable status and error details.
 

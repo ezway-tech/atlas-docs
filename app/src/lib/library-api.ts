@@ -109,7 +109,7 @@ async function entryStatus(core: Awaited<ReturnType<typeof loadCore>>, libraryRo
     lock = null;
   }
   const stale = lock ? core.isLockStale(lock) : false;
-  let status: 'available' | 'missing' | 'in_use' | 'unavailable' | 'newer' | 'unknown' | 'empty' | 'legacy' | 'interrupted' =
+  let status: 'available' | 'readOnly' | 'missing' | 'in_use' | 'unavailable' | 'newer' | 'unknown' | 'empty' | 'legacy' | 'interrupted' =
     'unavailable';
   if (inspection.state === 'missing') status = 'missing';
   else if (inspection.state === 'empty') status = 'empty';
@@ -117,7 +117,8 @@ async function entryStatus(core: Awaited<ReturnType<typeof loadCore>>, libraryRo
   else if (inspection.state === 'unknown') status = 'unknown';
   else if (inspection.state === 'legacy') status = 'legacy';
   else if (inspection.state === 'interrupted') status = 'interrupted';
-  else if (inspection.state === 'ready') status = 'available';
+  else if (inspection.state === 'folder-readonly') status = 'readOnly';
+  else if (inspection.state === 'ready' || inspection.state === 'folder') status = 'available';
   if (lock && !stale) status = 'in_use';
   return {inspection, lock: lock && !stale ? {pid: lock.pid, purpose: lock.purpose} : null, status, stale};
 }
