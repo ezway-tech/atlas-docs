@@ -17,7 +17,7 @@ Choose Saturday. The total sales cell shows $59.00.
 {"name": "shift-sales.xlsx", "src": "/api/media/cafe0001-0000-4000-8000-000000000004", "collapsed": true}
 ```
 
-Turn to slide two for the Saturday breakdown. This preview uses LibreOffice.
+Turn to slide two for the Saturday breakdown.
 
 ```artifact
 {"name": "shift-brief.pptx", "src": "/api/media/cafe0001-0000-4000-8000-000000000005", "collapsed": true}

@@ -124,11 +124,6 @@ export async function loadPreview(
     result.output = original;
     return result;
   }
-  if (engine === 'pptx' || engine === 'plantuml') {
-    if (!src) throw Error('Open the original file to convert it.');
-    result.output = await (await read(src + (src.includes('?') ? '&' : '?') + 'convert=1', signal)).blob();
-    return result;
-  }
   if (engine === 'model' && /\.gltf$/i.test(name)) {
     const model = JSON.parse(text);
     for (const item of [...(model.buffers || []), ...(model.images || [])]) {

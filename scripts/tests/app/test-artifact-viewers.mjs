@@ -27,6 +27,7 @@ try {
     'cities.csv': 'City,Value\nParis,12\nLyon,1',
     'map.geojson': '{"type":"Point","coordinates":[2,48]}',
     'chart.dot': 'digraph {A -> B}',
+    'flow.puml': '@startuml\nAlice -> Bob : Hello\n@enduml',
     'draw.drawio':
       '<mxGraphModel><root><mxCell id="0"/><mxCell id="1" parent="0"/><mxCell id="2" value="Atlas" vertex="1" parent="1"><mxGeometry x="0" y="0" width="60" height="30" as="geometry"/></mxCell></root></mxGraphModel>',
     'demo.html': '<button onclick="this.textContent=42">Try</button>',
@@ -58,7 +59,7 @@ try {
       ? route.abort()
       : route.continue();
   });
-  for (const file of ['cities.csv', 'reader.md', 'map.geojson', 'chart.dot', 'draw.drawio', 'demo.html']) {
+  for (const file of ['cities.csv', 'reader.md', 'map.geojson', 'chart.dot', 'flow.puml', 'draw.drawio', 'demo.html']) {
     await page.goto(origin + '/docs/project/' + file);
     const frame = page.frameLocator('.artifact-content iframe').first();
     if (file === 'demo.html') {
@@ -67,7 +68,11 @@ try {
       await html.getByText('42', { exact: true }).waitFor();
     } else {
       await frame.locator('body[data-ready]').waitFor();
-      if(file==='chart.dot'){
+      if(file==='chart.dot'||file==='flow.puml'){
+        if(file==='flow.puml'){
+          await frame.locator('svg').first().waitFor();
+          await frame.getByText('Hello').first().waitFor();
+        }
         const download=page.waitForEvent('download');
         await page.getByRole('button',{name:'SVG',exact:true}).click();
         assert.match((await download).suggestedFilename(),/\.svg$/);

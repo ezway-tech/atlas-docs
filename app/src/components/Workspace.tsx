@@ -1,5 +1,5 @@
 'use client';
-import {Button as UiButton,Input as UiInput} from './ui/controls';
+import {Button as UiButton,Input as UiInput,Textarea as UiTextarea} from './ui/controls';
 
 import {Dialog,Sheet,ConfirmDialog} from './ui/dialog';
 import {ContextMenu,MenuItem,Toast,ToggleGroup,Tabs} from './ui/patterns';
@@ -284,6 +284,6 @@ if(s.mode==='manager'){router.replace('/projects');return;}void reload();api<Set
  {dialog==='storage'&&<StorageDialog onClose={()=>setDialog(null)}/>}
  {dialog==='keymap'&&<KeymapDialog keymap={settings.keymap||{}} onClose={()=>setDialog(null)} onSave={map=>updatePrefs({keymap:map})}/>}
  {askState&&<ConfirmDialog title={askState.title} confirmLabel={askState.ok} danger={askState.danger} onCancel={()=>answerAsk(false)} onConfirm={()=>answerAsk(true)}><p>{askState.body}</p></ConfirmDialog>}
- {disconnected&&<div className="library-disconnected" role="alertdialog" aria-modal="true" aria-label={t('libraries.disconnected.title')}><div className="modal"><h2>{t('libraries.disconnected.title')}</h2><p>{t('libraries.disconnected.body')}</p>{draftKeep&&<><p>{t('libraries.disconnected.draft')}</p><textarea readOnly value={draftKeep} rows={10}/><UiButton className="btn" onClick={()=>{void navigator.clipboard.writeText(draftKeep);}}>{t('libraries.disconnected.copy')}</UiButton></>}<div className="modal-actions"><UiButton className="btn primary" onClick={()=>window.location.assign('/')}>{t('libraries.disconnected.reload')}</UiButton></div></div></div>}
+ {disconnected&&<div className="library-disconnected" role="alertdialog" aria-modal="true" aria-label={t('libraries.disconnected.title')}><div className="modal"><h2>{t('libraries.disconnected.title')}</h2><p>{t('libraries.disconnected.body')}</p>{draftKeep&&<><p>{t('libraries.disconnected.draft')}</p><UiTextarea readOnly value={draftKeep} rows={10}/><UiButton className="btn" onClick={()=>{void navigator.clipboard.writeText(draftKeep);}}>{t('libraries.disconnected.copy')}</UiButton></>}<div className="modal-actions"><UiButton className="btn primary" onClick={()=>window.location.assign('/')}>{t('libraries.disconnected.reload')}</UiButton></div></div></div>}
  </div>;
 }

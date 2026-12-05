@@ -23,7 +23,7 @@ Trace the flow from left to right.
 {"name": "order-flow.mmd", "src": "/api/media/cafe0001-0000-4000-8000-000000000015", "collapsed": true}
 ```
 
-Follow the guest, cashier and barista messages. This preview uses PlantUML.
+Follow the guest, cashier and barista messages.
 
 ```artifact
 {"name": "order-flow.puml", "src": "/api/media/cafe0001-0000-4000-8000-000000000016", "collapsed": true}

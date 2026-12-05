@@ -1,5 +1,4 @@
 import {viewerFor} from './viewer-registry';
-import {convertArtifact} from './artifact-conversion';
 import path from 'node:path';
 import {mkdir, readFile, realpath, unlink, rmdir, writeFile, stat} from 'node:fs/promises';
 import type {NextRequest} from 'next/server';
@@ -96,7 +95,6 @@ export async function folderWorkspaceRequest(root:string,readOnly:boolean,seg:st
       if(!format&&!sidecar)return response({error:'Unsupported file.'},415);
       const target=await artifactPath(file);
       if((await stat(target)).size>50*1024*1024)return response({error:'File exceeds 50 MiB.'},413);
-      if(query.has('convert'))return convertArtifact(target,format?.engine||'');
       return new Response(new Uint8Array(await readFile(target)),{headers:{'Content-Type':format?.mime||'application/octet-stream','Content-Disposition':'attachment','X-Content-Type-Options':'nosniff','Cache-Control':'no-store'}});
     }
     if(method==='GET')return response(await document(id));

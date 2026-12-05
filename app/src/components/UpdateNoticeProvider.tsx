@@ -4,6 +4,7 @@ import {createContext,useCallback,useContext,useEffect,useMemo,useRef,useState,t
 import {Download,ExternalLink,X} from 'lucide-react';
 import {Button} from './ui/controls';
 import {Dialog,ConfirmDialog} from './ui/dialog';
+import {Tooltip} from './Tooltip';
 import {useLocale} from './LocaleProvider';
 import {PRODUCT_CHANGELOG} from '@/lib/product';
 import {readSkippedUpdate,updateNoticeActive,writeSkippedUpdate} from '@/lib/skipped-update';
@@ -141,16 +142,16 @@ export function BrandVersionChip(){
     ?t('help.update.available',{version:status.latestVersion||''})
     :t('help.version');
   return (
-    <button
-      type="button"
-      className={'brand-version'+(noticeActive?' is-update':'')}
-      aria-label={label}
-      title={label}
-      onClick={openVersionDialog}
-    >
-      <span>v{status.currentVersion}</span>
-      {noticeActive&&<i className="brand-update-dot" aria-hidden="true"/>}
-    </button>
+    <Tooltip content={label}>
+      <Button
+        className={'brand-version'+(noticeActive?' is-update':'')}
+        aria-label={label}
+        onClick={openVersionDialog}
+      >
+        <span>v{status.currentVersion}</span>
+        {noticeActive&&<i className="brand-update-dot" aria-hidden="true"/>}
+      </Button>
+    </Tooltip>
   );
 }
 

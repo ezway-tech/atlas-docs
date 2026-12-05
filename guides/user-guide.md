@@ -93,15 +93,11 @@ Open a file from an in-place project tree or select an upload in Resources. Use 
 ```
 
 - HTML runs inline scripts in an isolated frame. Local stylesheets, scripts and images can be resolved in folder projects. SVG opens as an image.
-- DOCX displays pages. XLSX, CSV and TSV display searchable tables. Use the sheet selector for workbooks. PPTX converts to PDF and supports PDF download.
-- JSON, YAML and XML display expandable trees. SQLite supports table selection. Parquet and SQLite support filtering and paging.
-- Mermaid, PlantUML, Graphviz, BPMN, Draw.io, Excalidraw and XMind display diagrams. XMind includes a sheet selector. PlantUML also supports SVG download.
-- Jupyter displays saved cells and outputs. Vega and Vega-Lite support chart interaction and image export. Files ending in JSON are recognized from their schema or type.
-- MP4, WebM, MP3 and WAV use the media player. Playback depends on browser codec support. Rotate glTF, GLB or STL models by dragging, zoom with the wheel, and double-click to reset. Open multi-file glTF models from a project folder. GeoJSON displays local geometry and feature properties.
-
-### Local converters
-
-For PPTX, install LibreOffice and put `soffice` on PATH or set `ATLAS_SOFFICE` to its executable. For PlantUML, install Java and set `ATLAS_PLANTUML_JAR` to a local PlantUML jar, or put the PlantUML launcher on PATH. Install Graphviz for diagram types that use dot. Restart Atlas after changing these settings. Run `atlas-docs doctor` to check availability. The Docker image includes these tools.
+- DOCX displays pages with a heading outline sidebar, search, page navigation, and zoom controls. XLSX, CSV and TSV display searchable, sortable tables with column stats and Excel formula inspection. PPTX renders slides directly in the browser with slide titles, speaker notes, and a thumbnail grid overview.
+- JSON, YAML and XML display expandable trees with path copy and table view for arrays of records. SQLite supports table browsing, schema inspection, and an interactive SQL query console. Parquet supports column schema inspection, filtering, and paging.
+- Mermaid, PlantUML, Graphviz, BPMN, Draw.io, Excalidraw and XMind run directly in the browser with pan/zoom, node search, inspector panels, and SVG or PNG export.
+- Jupyter displays saved cells with a heading outline, code/output toggles, and code copy. Vega and Vega-Lite support chart interaction and image export.
+- MP4, WebM, MP3 and WAV use the media player. Playback depends on browser codec support. Rotate glTF, GLB or STL models by dragging, switch wireframe/grid/camera presets, or double-click to reset. GeoJSON displays a searchable feature list, local geometry, and feature properties.
 
 ## Search
 

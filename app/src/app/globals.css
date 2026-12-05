@@ -259,7 +259,7 @@ html.dark .storage-warn{color:#fbbf24}
 .storage-modal .cleanup-row>.ui-button{grid-column:3;grid-row:1}
 .storage-modal .cleanup-meta{grid-column:1;grid-row:2;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px;min-width:0}
 .storage-modal .cleanup-reason{min-width:0}
-.storage-modal .cleanup-reason summary{cursor:pointer;color:var(--accent)}
+.storage-modal .cleanup-reason .ui-collapse-trigger{padding:0;gap:4px;font-weight:500;font-size:inherit;color:var(--accent)}
 .storage-modal .cleanup-reason p{margin:4px 0 0}
 .storage-modal .cleanup-usage{grid-column:1 / -1;min-width:0}
 .storage-modal .history-used li{display:flex;justify-content:space-between;gap:12px;min-width:0;padding:6px 0}

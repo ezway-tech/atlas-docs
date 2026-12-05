@@ -96,7 +96,7 @@
       "storedName": "cafe0001-0000-4000-8000-000000000005.pptx",
       "mimeType": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
       "size": 29206,
-      "alt": "Turn to slide two for the Saturday breakdown. This preview uses LibreOffice.",
+      "alt": "Turn to slide two for the Saturday breakdown.",
       "source": "upload",
       "createdAt": "2026-12-05T00:00:00.000Z"
     },
@@ -206,7 +206,7 @@
       "storedName": "cafe0001-0000-4000-8000-000000000016.puml",
       "mimeType": "text/plain",
       "size": 118,
-      "alt": "Follow the guest, cashier and barista messages. This preview uses PlantUML.",
+      "alt": "Follow the guest, cashier and barista messages.",
       "source": "upload",
       "createdAt": "2026-12-05T00:00:00.000Z"
     },

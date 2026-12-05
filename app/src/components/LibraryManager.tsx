@@ -5,7 +5,7 @@ import {useCallback, useEffect, useId, useMemo, useRef, useState} from 'react';
 import {ChevronDown, ChevronRight, Folder, FolderOpen, FolderPlus, Library, MoreHorizontal, Copy, FolderOpen as RevealFolder, Search, X} from 'lucide-react';
 import {Button, Input} from './ui/controls';
 import {Dialog, ConfirmDialog} from './ui/dialog';
-import {DropdownMenu, MenuItem} from './ui/patterns';
+import {Collapsible, DropdownMenu, MenuItem} from './ui/patterns';
 import {useLocale} from './LocaleProvider';
 import {
   clearAtlasSession,
@@ -757,8 +757,7 @@ export default function LibraryManager({embedded, onClose, onEnterCurrent, sessi
         aria-selected={selectedRow}
         aria-busy={rowBusy || undefined}
       >
-        <button
-          type="button"
+        <Button
           className="project-list-select"
           disabled={busy}
           aria-busy={rowBusy || undefined}
@@ -801,7 +800,7 @@ export default function LibraryManager({embedded, onClose, onEnterCurrent, sessi
           {entry.status !== 'available' && (!entry.current || entry.status === 'readOnly') ? (
             <span className="status">{t(('libraries.status.' + entry.status) as 'libraries.status.available')}</span>
           ) : null}
-        </button>
+        </Button>
         <DropdownMenu
           align="end"
           trigger={
@@ -932,10 +931,9 @@ export default function LibraryManager({embedded, onClose, onEnterCurrent, sessi
                       <div>
                         <strong>Example</strong>
                         <p role="status">{t('libraries.exampleUnavailable')}</p>
-                        <details>
-                          <summary>{t('common.advanced')}</summary>
+                        <Collapsible summary={t('common.advanced')}>
                           <p>{exampleError}</p>
-                        </details>
+                        </Collapsible>
                       </div>
                     </li>
                   )}

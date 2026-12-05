@@ -1,15 +1,22 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import { Check, Copy, Download } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, Copy, Download } from 'lucide-react';
 import { viewerFor } from '@/lib/viewer-registry';
 import { atlasFetch } from '@/lib/atlas-client';
 import ExpandablePreview from '../ExpandablePreview';
 import SourceEditor, { type EditorRef } from '../SourceEditor';
 import { MediaPlayer } from '../ui/media-player';
 import { Button, IconButton } from '../ui/controls';
+import { Select } from '../ui/select';
 import { Tooltip } from '../Tooltip';
 import { useLocale } from '../LocaleProvider';
 import { loadPreview } from './load-preview';
+type ViewerAction = { id: string; label: string; pressed?: boolean };
+type ViewerControls = {
+  select?: { label: string; value: string; options: { value: string; label: string }[] } | null;
+  nav?: { prevDisabled: boolean; nextDisabled: boolean; status: string } | null;
+  actions?: ViewerAction[] | null;
+};
 export default function ArtifactViewer({
   name,
   src,
@@ -30,6 +37,7 @@ export default function ArtifactViewer({
   const [data, setData] = useState<Awaited<ReturnType<typeof loadPreview>> | null>(null),
     [url, setUrl] = useState(''),
     [error, setError] = useState('');
+  const [viewerControls, setViewerControls] = useState<ViewerControls | null>(null);
   useEffect(() => {
     const abort = new AbortController();
     let object = '';
@@ -39,6 +47,7 @@ export default function ArtifactViewer({
     setData(null);
     setUrl('');
     setMode('preview');
+    setViewerControls(null);
     loadPreview(name, src, source, abort.signal, (text) => {
       if (!abort.signal.aborted) setRaw(text);
     })
@@ -63,6 +72,20 @@ export default function ArtifactViewer({
       frame.current.contentWindow?.postMessage({ action: 'theme', dark }, '*');
     }
   }, [dark]);
+  useEffect(() => {
+    function onMessage(event: MessageEvent) {
+      if (event.source !== frame.current?.contentWindow) return;
+      if (event.data?.action === 'controls') {
+        setViewerControls({
+          select: event.data.select || null,
+          nav: event.data.nav || null,
+          actions: Array.isArray(event.data.actions) ? event.data.actions : null,
+        });
+      }
+    }
+    window.addEventListener('message', onMessage);
+    return () => window.removeEventListener('message', onMessage);
+  }, []);
   async function download() {
     try {
       let blob = data?.original;
@@ -112,23 +135,22 @@ export default function ArtifactViewer({
       )}
       {data &&
         mode !== 'source' &&
-        ['bpmn', 'dot', 'drawio', 'excalidraw', 'mermaid', 'xmind'].includes(data.engine) && (
-          <Button
-            className="preview-action-btn"
-            onClick={() => frame.current?.contentWindow?.postMessage({ action: 'exportSvg' }, '*')}
-          >
-            SVG
-          </Button>
+        ['bpmn', 'dot', 'drawio', 'excalidraw', 'mermaid', 'plantuml', 'xmind'].includes(data.engine) && (
+          <>
+            <Button
+              className="preview-action-btn"
+              onClick={() => frame.current?.contentWindow?.postMessage({ action: 'exportSvg', name }, '*')}
+            >
+              SVG
+            </Button>
+            <Button
+              className="preview-action-btn"
+              onClick={() => frame.current?.contentWindow?.postMessage({ action: 'exportPng', name }, '*')}
+            >
+              PNG
+            </Button>
+          </>
         )}
-      {url && (data?.engine === 'pptx' || data?.engine === 'plantuml') && (
-        <a
-          className="preview-action-btn"
-          href={url}
-          download={name.replace(/\.[^.]+$/, '') + (data.engine === 'pptx' ? '.pdf' : '.svg')}
-        >
-          {data.engine === 'pptx' ? 'PDF' : 'SVG'}
-        </a>
-      )}
       {src && (
         <Tooltip content={copied ? t('common.copied') : t('viewer.embed')}>
           <IconButton
@@ -150,52 +172,113 @@ export default function ArtifactViewer({
   return (
     <ExpandablePreview title={name} actions={actions} pauseInline>
       {(expanded) => (
-        <div className={mode === 'split' ? 'artifact-content is-split' : 'artifact-content'}>
-          {error && <p role="alert">{error}</p>}
-          {!data && !error && <p role="status">{t('workspace.doc.loading')}</p>}
-          {raw !== null && mode !== 'preview' && (
-            <SourceEditor
-              apiRef={ref}
-              readOnly
-              dark={dark}
-              value={raw}
-              language={name.split('.').pop()}
-              onChange={() => {}}
-              height={expanded ? '78vh' : '52vh'}
-            />
+        <div className="artifact-body">
+          {mode !== 'source' && (viewerControls?.select || viewerControls?.nav || viewerControls?.actions?.length) && (
+            <div className="artifact-subbar">
+              {viewerControls.nav && (
+                <Tooltip content={t('editor.find.prev')}>
+                  <IconButton
+                    label={t('editor.find.prev')}
+                    size="sm"
+                    disabled={viewerControls.nav.prevDisabled}
+                    onClick={() => frame.current?.contentWindow?.postMessage({ action: 'nav', delta: -1 }, '*')}
+                  >
+                    <ChevronLeft size={16} />
+                  </IconButton>
+                </Tooltip>
+              )}
+              {viewerControls.select && (
+                <Select
+                  label={viewerControls.select.label}
+                  value={viewerControls.select.value}
+                  options={viewerControls.select.options}
+                  onValueChange={(value) => {
+                    setViewerControls((prev) =>
+                      prev?.select ? { ...prev, select: { ...prev.select, value } } : prev,
+                    );
+                    frame.current?.contentWindow?.postMessage({ action: 'select', value }, '*');
+                  }}
+                />
+              )}
+              {viewerControls.nav && (
+                <>
+                  <Tooltip content={t('editor.find.next')}>
+                    <IconButton
+                      label={t('editor.find.next')}
+                      size="sm"
+                      disabled={viewerControls.nav.nextDisabled}
+                      onClick={() => frame.current?.contentWindow?.postMessage({ action: 'nav', delta: 1 }, '*')}
+                    >
+                      <ChevronRight size={16} />
+                    </IconButton>
+                  </Tooltip>
+                  <span className="artifact-subbar-status">{viewerControls.nav.status}</span>
+                </>
+              )}
+              {viewerControls.actions?.length ? (
+                <div className="artifact-subbar-actions">
+                  {viewerControls.actions.map((act) => (
+                    <Button
+                      key={act.id}
+                      variant={act.pressed ? 'primary' : 'ghost'}
+                      size="sm"
+                      aria-pressed={act.pressed !== undefined ? act.pressed : undefined}
+                      onClick={() =>
+                        frame.current?.contentWindow?.postMessage({ action: 'subbarAction', id: act.id }, '*')
+                      }
+                    >
+                      {act.label}
+                    </Button>
+                  ))}
+                </div>
+              ) : null}
+            </div>
           )}
-          {data &&
-            mode !== 'source' &&
-            (data.engine === 'media' ? (
-              <MediaPlayer
-                kind={data.original.type.startsWith('video') ? 'video' : 'audio'}
-                src={url}
-                label={name}
+          <div className={mode === 'split' ? 'artifact-content is-split' : 'artifact-content'}>
+            {error && <p role="alert">{error}</p>}
+            {!data && !error && <p role="status">{t('workspace.doc.loading')}</p>}
+            {raw !== null && mode !== 'preview' && (
+              <SourceEditor
+                apiRef={ref}
+                readOnly
+                dark={dark}
+                value={raw}
+                language={name.split('.').pop()}
+                onChange={() => {}}
+                height={expanded ? '100%' : '52vh'}
               />
-            ) : data.engine === 'svg' || data.engine === 'plantuml' ? (
-              <div className="artifact-svg-stage paper-surface">
-                <img src={url} alt={name} />
-              </div>
-            ) : data.engine === 'pptx' ? (
-              <iframe title={name} src={url} style={{ width: '100%', height: expanded ? '78vh' : '52vh', border: 0 }} />
-            ) : (
-              <iframe
-                ref={frame}
-                title={name}
-                referrerPolicy="no-referrer"
-                sandbox={data.engine === 'html' ? 'allow-scripts' : 'allow-scripts allow-downloads'}
-                style={{ width: '100%', height: expanded ? '78vh' : '52vh', border: 0 }}
-                srcDoc={data.frame}
-                onLoad={(e) => {
-                  if (data.engine === 'html' || e.currentTarget.dataset.sent) return;
-                  e.currentTarget.dataset.sent = 'true';
-                  e.currentTarget.contentWindow?.postMessage(
-                    { name, text: data.text, bytes: data.bytes, assets: data.assets, dark },
-                    '*',
-                  );
-                }}
-              />
-            ))}
+            )}
+            {data &&
+              mode !== 'source' &&
+              (data.engine === 'media' ? (
+                <MediaPlayer
+                  kind={data.original.type.startsWith('video') ? 'video' : 'audio'}
+                  src={url}
+                  label={name}
+                />
+              ) : data.engine === 'svg' ? (
+                <div className="artifact-svg-stage paper-surface">
+                  <img src={url} alt={name} />
+                </div>
+              ) : (
+                <iframe
+                  ref={frame}
+                  title={name}
+                  referrerPolicy="no-referrer"
+                  sandbox={data.engine === 'html' ? 'allow-scripts' : 'allow-scripts allow-downloads'}
+                  style={{ width: '100%', height: expanded ? '100%' : '52vh', border: 0 }}
+                  srcDoc={data.frame}
+                  onLoad={(e) => {
+                    if (data.engine === 'html' || e.currentTarget.dataset.sent) return;
+                    e.currentTarget.dataset.sent = 'true';
+                    e.currentTarget.contentWindow?.postMessage(
+                      { name, text: data.text, bytes: data.bytes, assets: data.assets, dark },
+                      '*',
+                    );
+                  }}
+                />
+              ))}
+          </div>
         </div>
       )}
     </ExpandablePreview>
