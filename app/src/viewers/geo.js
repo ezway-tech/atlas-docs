@@ -1,6 +1,7 @@
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 export function render({ text }) {
+  document.body.classList.add('viewer-bleed');
   const map = L.map(document.body);
   const layer = L.geoJSON(JSON.parse(text), {
     pointToLayer: (_, latlng) => L.circleMarker(latlng),

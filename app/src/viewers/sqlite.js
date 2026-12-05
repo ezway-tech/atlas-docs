@@ -1,5 +1,5 @@
 import init from 'sql.js/dist/sql-asm.js';
-import { grid, select } from './dom';
+import { grid, select, toolbar } from './dom';
 export async function render({ bytes }) {
   const SQL = await init(),
     db = new SQL.Database(new Uint8Array(bytes));
@@ -14,7 +14,8 @@ export async function render({ bytes }) {
   const quote = (s) => '"' + s.replaceAll('"', '""') + '"';
   function show(table) {
     document.body.replaceChildren();
-    select(tables, show).value = table;
+    const bar = toolbar();
+    select(tables, show, bar).value = table;
     const columns = db.exec('PRAGMA table_info(' + quote(table) + ')')[0].values.map((row) => row[1]);
     grid(columns, (offset, count, term) => {
       const where = term
@@ -26,7 +27,7 @@ export async function render({ bytes }) {
         db.exec('SELECT * FROM ' + quote(table) + where + ' LIMIT ? OFFSET ?', [...args, count, offset])[0]
           ?.values || []
       );
-    });
+    }, bar);
   }
   show(tables[0]);
 }

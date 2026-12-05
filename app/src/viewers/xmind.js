@@ -1,6 +1,6 @@
 import { unzipSync, strFromU8 } from 'fflate';
 import * as dagre from '@dagrejs/dagre';
-import { xml, select } from './dom';
+import { xml, select, toolbar } from './dom';
 const svgNS = 'http://www.w3.org/2000/svg';
 function svgNode(tag, attrs, parent) {
   const n = document.createElementNS(svgNS, tag);
@@ -27,7 +27,7 @@ export function render({ bytes }) {
   const names = sheets.map((s, i) => i + 1 + ' · ' + (s.title || ''));
   function show(i) {
     document.body.replaceChildren();
-    select(names, (n) => show(names.indexOf(n))).value = names[i];
+    if (names.length > 1) select(names, (n) => show(names.indexOf(n)), toolbar()).value = names[i];
     const graph = new dagre.graphlib.Graph().setGraph({ rankdir: 'LR' }).setDefaultEdgeLabel(() => ({}));
     let index = 0;
     function add(topic, parent) {
@@ -67,7 +67,7 @@ export function render({ bytes }) {
         { x: n.x - n.width / 2, y: n.y - 16, width: n.width, height: 32, rx: 5, fill: '#dce8fa' },
         svg,
       );
-      svgNode('text', { x: n.x, y: n.y + 5, 'text-anchor': 'middle' }, svg).textContent = n.label;
+      svgNode('text', { x: n.x, y: n.y + 5, 'text-anchor': 'middle', fill: '#1e2c44' }, svg).textContent = n.label;
     }
   }
   show(0);

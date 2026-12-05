@@ -2,6 +2,41 @@ import { atlasFetch } from '@/lib/atlas-client';
 import { viewerFor } from '@/lib/viewer-registry';
 const noNetwork =
   "default-src 'none'; img-src data: blob:; style-src 'unsafe-inline' data:; font-src data:; media-src data: blob:; script-src 'unsafe-inline' data:; frame-src about:; form-action 'none'; base-uri 'none'";
+const viewerFrameCache = new Map<string, Promise<string>>();
+function loadViewerFrame(engine: string, signal: AbortSignal) {
+  let cached = viewerFrameCache.get(engine);
+  if (!cached) {
+    cached = fetch('/atlas-viewers/' + engine + '.txt').then(async (res) => {
+      if (!res.ok) {
+        viewerFrameCache.delete(engine);
+        throw Error((await res.text()).slice(0, 300) || res.statusText);
+      }
+      return res.text();
+    }, (err) => {
+      viewerFrameCache.delete(engine);
+      throw err;
+    });
+    viewerFrameCache.set(engine, cached);
+  }
+  return new Promise<string>((resolve, reject) => {
+    if (signal.aborted) {
+      reject(new DOMException('Aborted', 'AbortError'));
+      return;
+    }
+    const onAbort = () => reject(new DOMException('Aborted', 'AbortError'));
+    signal.addEventListener('abort', onAbort, { once: true });
+    cached.then(
+      (text) => {
+        signal.removeEventListener('abort', onAbort);
+        resolve(text);
+      },
+      (err) => {
+        signal.removeEventListener('abort', onAbort);
+        reject(err);
+      },
+    );
+  });
+}
 export function projectFile(base: string, relative: string) {
   if (!base.startsWith('/api/docs/project/') || /^[a-z]+:|^[\\/#?]|[\\\x00]/i.test(relative))
     throw Error('Choose a relative project file.');
@@ -102,6 +137,6 @@ export async function loadPreview(
       assets[item.uri] = await (await read(projectFile(src, item.uri), signal)).arrayBuffer();
     }
   }
-  result.frame = await (await read('/atlas-viewers/' + engine + '.txt', signal, false)).text();
+  result.frame = await loadViewerFrame(engine, signal);
   return result;
 }

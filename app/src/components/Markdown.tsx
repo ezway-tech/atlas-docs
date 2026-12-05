@@ -108,7 +108,7 @@ function Code({children,language,onZoom,dark}:{children:React.ReactNode;language
   if((lang==='yaml'||lang==='yml')&&looksLikeOpenApi(value))return <ExpandablePreview title="OpenAPI">{()=><div className="md-embed md-openapi"><OpenApiView source={value} dark={dark}/></div>}</ExpandablePreview>;
   const monacoLang=monacoLanguage(lang);
   const copyTip=copied?t('common.copied'):t('common.copy');
-  const copyButton=<Tooltip content={copyTip}><UiButton type="button" aria-label={t('common.copy')} onClick={async()=>{await navigator.clipboard.writeText(value);setCopied(true);setTimeout(()=>setCopied(false),1100);}}>{copied?<Check size={14}/>:<Copy size={14}/>}</UiButton></Tooltip>;
+  const copyButton=<Tooltip content={copyTip}><UiButton type="button" className="preview-icon-btn" aria-label={t('common.copy')} onClick={async()=>{await navigator.clipboard.writeText(value);setCopied(true);setTimeout(()=>setCopied(false),1100);}}>{copied?<Check size={14}/>:<Copy size={14}/>}</UiButton></Tooltip>;
   return <ExpandablePreview title={language.toUpperCase()||'TEXT'} actions={copyButton}>{expanded=><div className={'code-block'+(monacoLang?' md-code-monaco':'')}>
     {monacoLang?<FenceMonaco value={value} language={monacoLang} dark={dark} expanded={expanded}/>:<pre><code>{value}</code></pre>}
   </div>}</ExpandablePreview>;
@@ -187,13 +187,13 @@ export default function Markdown({content,docId,comments=[],activeId,onComment,f
               const src=/^\/api\/media\/[0-9a-f-]{36}$/i.test(spec.src)?withMediaSession(spec.src,peekAtlasSession()||{}):
                 /^\/api\/docs\/project\/(?:[\w~.% -]+\/)*[\w~.% -]+$/.test(spec.src)?spec.src+'?bytes=1':projectFile('/api/docs/'+docId,spec.src);
               const preview=<ArtifactViewer name={spec.name} src={src} dark={dark}/>;
-              return spec.collapsed===true?<Collapsible summary={spec.name}>{preview}</Collapsible>:preview;
+              return spec.collapsed===true?<Collapsible className="artifact-collapsible" summary={spec.name}>{preview}</Collapsible>:preview;
             }
           }catch{/* Keep incomplete embed definitions readable while editing. */}
         }
         if(lang&&['vega','vega-lite','html','svg','dot','bpmn','geojson','csv','tsv','excalidraw'].includes(lang))return <ArtifactViewer name={'preview.'+lang} source={source} dark={dark}/>;
       }
-      return React.isValidElement(code)?<Code language={code.props.className?.replace('language-','')||'text'} onZoom={(svg,mode)=>openZoom({svg,mode})} dark={dark}>{code.props.children}</Code>:<ExpandablePreview title="TEXT">{()=><pre>{children}</pre>}</ExpandablePreview>;
+      return React.isValidElement(code)?<Code language={code.props.className?.replace('language-','')||'text'} onZoom={(svg,mode)=>openZoom({svg,mode})} dark={dark}>{code.props.children}</Code>:<ExpandablePreview title="TEXT">{()=><div className="code-block"><pre>{children}</pre></div>}</ExpandablePreview>;
     },
     a:({href,children}:any)=>{
       const docs=folderLink(docId,String(href||''))||resolveDocHref(docId,String(href||''));

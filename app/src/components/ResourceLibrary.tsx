@@ -21,15 +21,16 @@ import {atlasJson,peekAtlasSession} from '@/lib/atlas-client';
 import {mediaUrl} from '@/lib/media-url';
 
 type Usage={folders:{title:string}[];docs:{title:string}[];comments:{id:string}[];history?:{docId:string}[];uncertain?:boolean};
-type Props={purpose?:'cover'|'insert';onPick?:(asset:Asset)=>void;onClose?:()=>void;onChanged?:()=>void};
+type Props={dark?:boolean;purpose?:'cover'|'insert';onPick?:(asset:Asset)=>void;onClose?:()=>void;onChanged?:()=>void};
 async function request<T>(url:string,init?:RequestInit):Promise<T>{return atlasJson<T>(url,init);}
 function sourceOf(asset:Asset){return asset.source==='paste'||asset.source==='edit'?asset.source:'upload';}
 const icons={image:ImageIcon,document:FileText,video:Film,audio:Music,archive:Archive};
 const url=(a:Asset,opts?:{download?:boolean;v?:string|number})=>mediaUrl(a.id,peekAtlasSession()||{},opts);
 const apiPath=(a:Asset)=>'/api/media/'+a.id;
 function Thumbnail({asset,revision=0}:{asset:Asset;revision?:number}){const kind=assetKind(asset.mimeType),Icon=icons[kind];return <div className={'resource-thumb kind-'+kind}>{kind==='image'?<img loading="lazy" src={url(asset,{v:asset.size+'-'+revision})} alt={asset.alt}/>:<><Icon size={40}/><span>{assetExtension(asset.filename).toUpperCase()}</span></>}</div>;}
-export default function ResourceLibrary({purpose,onPick,onClose,onChanged}:Props){
+export default function ResourceLibrary({dark,purpose,onPick,onClose,onChanged}:Props){
  const {t,formatDate,compareText,lowerText}=useLocale();
+ const resolvedDark=dark??(typeof document!=='undefined'&&document.documentElement.classList.contains('dark'));
  const apiError=useApiError();
  const typeKey=(k:string)=>t(('resources.type.'+k) as 'resources.type.all');
  const originKey=(k:'all'|'upload'|'paste'|'edit'|'unused')=>k==='all'?t('resources.filter.originAll'):t(('resources.source.'+k) as 'resources.source.upload');
@@ -106,7 +107,7 @@ export default function ResourceLibrary({purpose,onPick,onClose,onChanged}:Props
   {selected&&<Sheet title={editing?t('resources.detail.editImage'):t('resources.detail.title')} busy={busy} closeOnOutside onOpenChange={v=>{if(!v)closeDetail();}} onEscape={()=>{if(editing)editorRef.current?.requestCancel();else closeDetail();}}><div className={'resource-detail'+(editing?' resource-sketch-detail':'')} ref={detailRef} role="dialog" aria-modal="true" tabIndex={-1} aria-label={t('resources.detail.title')+' '+selected.filename}>
    <div className="resource-detail-heading"><h2>{editing?t('resources.detail.editImage'):t('resources.detail.title')}</h2><UiButton className="resource-icon" disabled={busy} aria-label={t('common.close')} onClick={closeDetail}><X size={20}/></UiButton></div>
    {editing?<ImageEditor ref={editorRef} src={url(selected,{v:selected.size+'-'+revision})} filename={selected.filename} gif={selected.mimeType==='image/gif'} replace={purpose!=='insert'} saveLabel={purpose==='insert'?t('resources.detail.saveAndInsert'):undefined} onCancel={()=>setEditing(false)} onSave={saveImage}/>:<>
-    {viewerFor(selected.filename)?<ArtifactViewer key={selected.id} name={selected.filename} src={url(selected,{v:selected.size+'-'+revision})}/>:<ExpandablePreview key={selected.id} title={selected.filename} pauseInline>{()=> <div className="resource-preview">{assetKind(selected.mimeType)==='image'?<img src={url(selected,{v:selected.size+'-'+revision})} alt={selected.alt}/>:selected.mimeType==='application/pdf'?<iframe title={t('resources.viewFile',{name:selected.filename})} src={url(selected)}/>:assetKind(selected.mimeType)==='video'?<MediaPlayer key={selected.id} kind="video" src={url(selected)} label={selected.filename}/>:assetKind(selected.mimeType)==='audio'?<MediaPlayer key={selected.id} kind="audio" src={url(selected)} label={selected.filename}/>:<Thumbnail asset={selected}/>}</div>}</ExpandablePreview>}
+    {viewerFor(selected.filename)?<ArtifactViewer key={selected.id} name={selected.filename} src={url(selected,{v:selected.size+'-'+revision})} dark={resolvedDark}/>:<ExpandablePreview key={selected.id} title={selected.filename} pauseInline>{()=> <div className="resource-preview">{assetKind(selected.mimeType)==='image'?<img src={url(selected,{v:selected.size+'-'+revision})} alt={selected.alt}/>:selected.mimeType==='application/pdf'?<iframe title={t('resources.viewFile',{name:selected.filename})} src={url(selected)}/>:assetKind(selected.mimeType)==='video'?<MediaPlayer key={selected.id} kind="video" src={url(selected)} label={selected.filename}/>:assetKind(selected.mimeType)==='audio'?<MediaPlayer key={selected.id} kind="audio" src={url(selected)} label={selected.filename}/>:<Thumbnail asset={selected}/>}</div>}</ExpandablePreview>}
     <div className="resource-file-meta"><span>{assetExtension(selected.filename).toUpperCase()}</span><span>{assetSize(selected.size)}</span><span>{formatDate(selected.createdAt)}</span></div>
     <label className="resource-field">{t('resources.detail.filename')}<UiInput maxLength={180} value={name} onChange={e=>setName(e.target.value)}/></label><small className="resource-hint">{t('resources.detail.keepExtension',{ext:assetExtension(selected.filename)})}</small>
     <label className="resource-field">{assetKind(selected.mimeType)==='image'?t('resources.detail.descriptionAlt'):t('resources.detail.description')}<UiTextarea rows={3} maxLength={300} value={description} onChange={e=>setDescription(e.target.value)}/></label>

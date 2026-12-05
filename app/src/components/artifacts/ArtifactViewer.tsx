@@ -1,11 +1,13 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
+import { Check, Copy, Download } from 'lucide-react';
 import { viewerFor } from '@/lib/viewer-registry';
 import { atlasFetch } from '@/lib/atlas-client';
 import ExpandablePreview from '../ExpandablePreview';
 import SourceEditor, { type EditorRef } from '../SourceEditor';
 import { MediaPlayer } from '../ui/media-player';
-import { Button } from '../ui/controls';
+import { Button, IconButton } from '../ui/controls';
+import { Tooltip } from '../Tooltip';
 import { useLocale } from '../LocaleProvider';
 import { loadPreview } from './load-preview';
 export default function ArtifactViewer({
@@ -56,6 +58,11 @@ export default function ArtifactViewer({
       if (object) URL.revokeObjectURL(object);
     };
   }, [name, src, source]);
+  useEffect(() => {
+    if (frame.current?.dataset.sent) {
+      frame.current.contentWindow?.postMessage({ action: 'theme', dark }, '*');
+    }
+  }, [dark]);
   async function download() {
     try {
       let blob = data?.original;
@@ -88,45 +95,62 @@ export default function ArtifactViewer({
   }
   const actions = (
     <>
-      {viewerFor(name)?.text &&
-        (['source', 'preview', 'split'] as const).map((m) => (
-          <Button key={m} aria-pressed={m === mode} onClick={() => setMode(m)}>
-            {t(
-              m === 'source'
-                ? 'editor.mode.source'
-                : m === 'split'
-                  ? 'editor.mode.split'
-                  : 'editor.mode.preview',
-            )}
-          </Button>
-        ))}
-      {src && <Button onClick={copyEmbed}>{copied ? t('common.copied') : t('viewer.embed')}</Button>}
+      {viewerFor(name)?.text && (
+        <span className="preview-mode-group" role="group" aria-label={t('editor.mode.label')}>
+          {(['source', 'preview', 'split'] as const).map((m) => (
+            <Button key={m} className="preview-mode-btn" aria-pressed={m === mode} onClick={() => setMode(m)}>
+              {t(
+                m === 'source'
+                  ? 'editor.mode.source'
+                  : m === 'split'
+                    ? 'editor.mode.split'
+                    : 'editor.mode.preview',
+              )}
+            </Button>
+          ))}
+        </span>
+      )}
       {data &&
         mode !== 'source' &&
         ['bpmn', 'dot', 'drawio', 'excalidraw', 'mermaid', 'xmind'].includes(data.engine) && (
-          <Button onClick={() => frame.current?.contentWindow?.postMessage({ action: 'exportSvg' }, '*')}>
+          <Button
+            className="preview-action-btn"
+            onClick={() => frame.current?.contentWindow?.postMessage({ action: 'exportSvg' }, '*')}
+          >
             SVG
           </Button>
         )}
-      <Button onClick={download}>{t('resources.menu.download')}</Button>
       {url && (data?.engine === 'pptx' || data?.engine === 'plantuml') && (
-        <a href={url} download={name.replace(/\.[^.]+$/, '') + (data.engine === 'pptx' ? '.pdf' : '.svg')}>
+        <a
+          className="preview-action-btn"
+          href={url}
+          download={name.replace(/\.[^.]+$/, '') + (data.engine === 'pptx' ? '.pdf' : '.svg')}
+        >
           {data.engine === 'pptx' ? 'PDF' : 'SVG'}
         </a>
       )}
+      {src && (
+        <Tooltip content={copied ? t('common.copied') : t('viewer.embed')}>
+          <IconButton
+            label={copied ? t('common.copied') : t('viewer.embed')}
+            className="preview-icon-btn"
+            onClick={copyEmbed}
+          >
+            {copied ? <Check size={15} /> : <Copy size={15} />}
+          </IconButton>
+        </Tooltip>
+      )}
+      <Tooltip content={t('resources.menu.download')}>
+        <IconButton label={t('resources.menu.download')} className="preview-icon-btn" onClick={download}>
+          <Download size={16} />
+        </IconButton>
+      </Tooltip>
     </>
   );
   return (
     <ExpandablePreview title={name} actions={actions} pauseInline>
       {(expanded) => (
-        <div
-          className="artifact-content"
-          style={{
-            display: 'grid',
-            gridTemplateColumns: mode === 'split' ? 'repeat(2,minmax(0,1fr))' : 'minmax(0,1fr)',
-            gap: 8,
-          }}
-        >
+        <div className={mode === 'split' ? 'artifact-content is-split' : 'artifact-content'}>
           {error && <p role="alert">{error}</p>}
           {!data && !error && <p role="status">{t('workspace.doc.loading')}</p>}
           {raw !== null && mode !== 'preview' && (
@@ -149,9 +173,11 @@ export default function ArtifactViewer({
                 label={name}
               />
             ) : data.engine === 'svg' || data.engine === 'plantuml' ? (
-              <img src={url} alt={name} style={{ maxWidth: '100%' }} />
+              <div className="artifact-svg-stage paper-surface">
+                <img src={url} alt={name} />
+              </div>
             ) : data.engine === 'pptx' ? (
-              <iframe title={name} src={url} style={{ width: '100%', height: '70vh' }} />
+              <iframe title={name} src={url} style={{ width: '100%', height: expanded ? '78vh' : '52vh', border: 0 }} />
             ) : (
               <iframe
                 ref={frame}
@@ -164,7 +190,7 @@ export default function ArtifactViewer({
                   if (data.engine === 'html' || e.currentTarget.dataset.sent) return;
                   e.currentTarget.dataset.sent = 'true';
                   e.currentTarget.contentWindow?.postMessage(
-                    { name, text: data.text, bytes: data.bytes, assets: data.assets },
+                    { name, text: data.text, bytes: data.bytes, assets: data.assets, dark },
                     '*',
                   );
                 }}

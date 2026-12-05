@@ -4,20 +4,29 @@ export function element(tag, text, parent = document.body) {
   parent.append(node);
   return node;
 }
-export function select(names, onChange) {
-  const control = element('select');
+export function toolbar(parent = document.body) {
+  const bar = element('div', null, parent);
+  bar.className = 'viewer-toolbar';
+  return bar;
+}
+export function select(names, onChange, parent = document.body) {
+  const control = element('select', null, parent);
   for (const name of names) element('option', name, control);
   control.onchange = () => onChange(control.value);
   return control;
 }
-export function grid(columns, load) {
-  const filter = element('input');
+export function grid(columns, load, bar = toolbar()) {
+  const filter = element('input', null, bar);
   filter.placeholder = 'Filter rows';
   filter.type = 'search';
-  const back = element('button', '←'),
-    next = element('button', '→'),
-    status = element('span');
-  const table = element('table');
+  const pager = element('div', null, bar);
+  pager.className = 'viewer-pager';
+  const back = element('button', '←', pager),
+    status = element('span', null, pager),
+    next = element('button', '→', pager);
+  const wrap = element('div', null, document.body);
+  wrap.className = 'viewer-table-wrap';
+  const table = element('table', null, wrap);
   let page = 0,
     turn = 0;
   async function refresh() {
@@ -54,13 +63,13 @@ export function grid(columns, load) {
   };
   refresh();
 }
-export function rowGrid(rows) {
+export function rowGrid(rows, bar) {
   const [columns = [], ...data] = rows;
   grid(columns, (offset, count, term) =>
     data
       .filter((row) => !term || row.some((v) => String(v).toLowerCase().includes(term.toLowerCase())))
       .slice(offset, offset + count),
-  );
+  bar);
 }
 export function tree(value, parent = document.body, depth = 0) {
   if (value === null || typeof value !== 'object') {
