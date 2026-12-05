@@ -1,0 +1,8 @@
+<sales>
+  <order><day>Friday</day><drink>Espresso</drink><cups>4</cups><sales_usd>10.0</sales_usd></order>
+  <order><day>Friday</day><drink>Latte</drink><cups>6</cups><sales_usd>24</sales_usd></order>
+  <order><day>Friday</day><drink>Iced tea</drink><cups>3</cups><sales_usd>9</sales_usd></order>
+  <order><day>Saturday</day><drink>Espresso</drink><cups>6</cups><sales_usd>15.0</sales_usd></order>
+  <order><day>Saturday</day><drink>Latte</drink><cups>8</cups><sales_usd>32</sales_usd></order>
+  <order><day>Saturday</day><drink>Iced tea</drink><cups>4</cups><sales_usd>12</sales_usd></order>
+</sales>

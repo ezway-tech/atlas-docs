@@ -33,7 +33,7 @@ try{
  const large=await upload('limit.txt','text/plain',Buffer.alloc(MAX_ASSET_SIZE,65));assert.equal(large.status,200,await large.clone().text());const largeAsset=await large.json();
  assert.equal((await upload('too-large.txt','text/plain',Buffer.alloc(MAX_ASSET_SIZE+1,65))).status,400);
  await fetch(origin+'/api/media/'+largeAsset.id,{method:'DELETE'});
- const photo=assets.find(a=>a.mimeType==='image/png'),text=assets.find(a=>a.mimeType==='text/plain'),video=assets.find(a=>a.mimeType==='video/mp4');
+ const photo=assets.find(a=>a.mimeType==='image/png'),text=assets.find(a=>a.filename.endsWith('.txt')),video=assets.find(a=>a.mimeType==='video/mp4');
  const editedForm=new FormData();editedForm.set('file',new File([png],'original-edited.png',{type:'image/png'}));editedForm.set('alt','Chú thích giữ nguyên');
  const copiedResponse=await fetch(origin+'/api/media',{method:'POST',body:editedForm});assert.equal(copiedResponse.status,200);const copied=await copiedResponse.json();assert.notEqual(copied.id,photo.id);assert.equal(copied.alt,'Chú thích giữ nguyên');assert.equal(copied.filename,'original-edited.png');assert.equal(photo.source,'upload');assert.equal(copied.source,'upload');
  const pasteForm=new FormData();pasteForm.set('file',new File([png],'anh-dan.png',{type:'image/png'}));pasteForm.set('alt','Ảnh dán');pasteForm.set('source','paste');

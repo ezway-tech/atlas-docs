@@ -16,6 +16,8 @@ coverage/
 .next-*/
 out/
 
+public/atlas-viewers/
+
 # production
 build/
 

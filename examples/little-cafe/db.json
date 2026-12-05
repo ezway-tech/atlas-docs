@@ -49,6 +49,286 @@
       "alt": "Three-step order flow animation",
       "source": "upload",
       "createdAt": "2026-01-03T08:00:00.000Z"
+    },
+    {
+      "id": "cafe0001-0000-4000-8000-000000000001",
+      "filename": "menu.html",
+      "storedName": "cafe0001-0000-4000-8000-000000000001.html",
+      "mimeType": "text/html",
+      "size": 587,
+      "alt": "Choose Latte. The menu price changes to $4.00.",
+      "source": "upload",
+      "createdAt": "2026-12-05T00:00:00.000Z"
+    },
+    {
+      "id": "cafe0001-0000-4000-8000-000000000002",
+      "filename": "cup-mark.svg",
+      "storedName": "cafe0001-0000-4000-8000-000000000002.svg",
+      "mimeType": "image/svg+xml",
+      "size": 433,
+      "alt": "Expand the café mark to inspect the cup and steam.",
+      "source": "upload",
+      "createdAt": "2026-12-05T00:00:00.000Z"
+    },
+    {
+      "id": "cafe0001-0000-4000-8000-000000000003",
+      "filename": "latte-recipe.docx",
+      "storedName": "cafe0001-0000-4000-8000-000000000003.docx",
+      "mimeType": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      "size": 36790,
+      "alt": "Read the three steps for a 240 ml latte.",
+      "source": "upload",
+      "createdAt": "2026-12-05T00:00:00.000Z"
+    },
+    {
+      "id": "cafe0001-0000-4000-8000-000000000004",
+      "filename": "shift-sales.xlsx",
+      "storedName": "cafe0001-0000-4000-8000-000000000004.xlsx",
+      "mimeType": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      "size": 6124,
+      "alt": "Choose Saturday. The total sales cell shows $59.00.",
+      "source": "upload",
+      "createdAt": "2026-12-05T00:00:00.000Z"
+    },
+    {
+      "id": "cafe0001-0000-4000-8000-000000000005",
+      "filename": "shift-brief.pptx",
+      "storedName": "cafe0001-0000-4000-8000-000000000005.pptx",
+      "mimeType": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+      "size": 29206,
+      "alt": "Turn to slide two for the Saturday breakdown. This preview uses LibreOffice.",
+      "source": "upload",
+      "createdAt": "2026-12-05T00:00:00.000Z"
+    },
+    {
+      "id": "cafe0001-0000-4000-8000-000000000006",
+      "filename": "sales.csv",
+      "storedName": "cafe0001-0000-4000-8000-000000000006.csv",
+      "mimeType": "text/csv",
+      "size": 161,
+      "alt": "Filter for Latte. Friday shows $24 and Saturday shows $32.",
+      "source": "upload",
+      "createdAt": "2026-12-05T00:00:00.000Z"
+    },
+    {
+      "id": "cafe0001-0000-4000-8000-000000000007",
+      "filename": "sales.tsv",
+      "storedName": "cafe0001-0000-4000-8000-000000000007.tsv",
+      "mimeType": "text/tab-separated-values",
+      "size": 161,
+      "alt": "Filter for Saturday to see three drink totals.",
+      "source": "upload",
+      "createdAt": "2026-12-05T00:00:00.000Z"
+    },
+    {
+      "id": "cafe0001-0000-4000-8000-000000000008",
+      "filename": "sales.json",
+      "storedName": "cafe0001-0000-4000-8000-000000000008.json",
+      "mimeType": "application/json",
+      "size": 582,
+      "alt": "Expand the Saturday latte record to find eight cups.",
+      "source": "upload",
+      "createdAt": "2026-12-05T00:00:00.000Z"
+    },
+    {
+      "id": "cafe0001-0000-4000-8000-000000000009",
+      "filename": "sales.yaml",
+      "storedName": "cafe0001-0000-4000-8000-000000000009.yaml",
+      "mimeType": "application/yaml",
+      "size": 373,
+      "alt": "Expand a record to compare cups and sales in USD.",
+      "source": "upload",
+      "createdAt": "2026-12-05T00:00:00.000Z"
+    },
+    {
+      "id": "cafe0001-0000-4000-8000-000000000010",
+      "filename": "sales.xml",
+      "storedName": "cafe0001-0000-4000-8000-000000000010.xml",
+      "mimeType": "application/xml",
+      "size": 608,
+      "alt": "Expand an order to inspect its drink and day.",
+      "source": "upload",
+      "createdAt": "2026-12-05T00:00:00.000Z"
+    },
+    {
+      "id": "cafe0001-0000-4000-8000-000000000011",
+      "filename": "sales.sqlite",
+      "storedName": "cafe0001-0000-4000-8000-000000000011.sqlite",
+      "mimeType": "application/vnd.sqlite3",
+      "size": 8192,
+      "alt": "Open the sales table and filter for Latte.",
+      "source": "upload",
+      "createdAt": "2026-12-05T00:00:00.000Z"
+    },
+    {
+      "id": "cafe0001-0000-4000-8000-000000000012",
+      "filename": "sales.parquet",
+      "storedName": "cafe0001-0000-4000-8000-000000000012.parquet",
+      "mimeType": "application/vnd.apache.parquet",
+      "size": 1366,
+      "alt": "Filter for Espresso to compare the two shifts.",
+      "source": "upload",
+      "createdAt": "2026-12-05T00:00:00.000Z"
+    },
+    {
+      "id": "cafe0001-0000-4000-8000-000000000013",
+      "filename": "order-flow.drawio",
+      "storedName": "cafe0001-0000-4000-8000-000000000013.drawio",
+      "mimeType": "application/xml",
+      "size": 744,
+      "alt": "Follow the three connected boxes.",
+      "source": "upload",
+      "createdAt": "2026-12-05T00:00:00.000Z"
+    },
+    {
+      "id": "cafe0001-0000-4000-8000-000000000014",
+      "filename": "counter-sketch.excalidraw",
+      "storedName": "cafe0001-0000-4000-8000-000000000014.excalidraw",
+      "mimeType": "application/json",
+      "size": 4008,
+      "alt": "Read the handoff from order to guest.",
+      "source": "upload",
+      "createdAt": "2026-12-05T00:00:00.000Z"
+    },
+    {
+      "id": "cafe0001-0000-4000-8000-000000000015",
+      "filename": "order-flow.mmd",
+      "storedName": "cafe0001-0000-4000-8000-000000000015.mmd",
+      "mimeType": "text/plain",
+      "size": 69,
+      "alt": "Trace the flow from left to right.",
+      "source": "upload",
+      "createdAt": "2026-12-05T00:00:00.000Z"
+    },
+    {
+      "id": "cafe0001-0000-4000-8000-000000000016",
+      "filename": "order-flow.puml",
+      "storedName": "cafe0001-0000-4000-8000-000000000016.puml",
+      "mimeType": "text/plain",
+      "size": 118,
+      "alt": "Follow the guest, cashier and barista messages. This preview uses PlantUML.",
+      "source": "upload",
+      "createdAt": "2026-12-05T00:00:00.000Z"
+    },
+    {
+      "id": "cafe0001-0000-4000-8000-000000000017",
+      "filename": "order-flow.dot",
+      "storedName": "cafe0001-0000-4000-8000-000000000017.dot",
+      "mimeType": "text/vnd.graphviz",
+      "size": 110,
+      "alt": "Find the Prepare drink step between the two arrows.",
+      "source": "upload",
+      "createdAt": "2026-12-05T00:00:00.000Z"
+    },
+    {
+      "id": "cafe0001-0000-4000-8000-000000000018",
+      "filename": "service.bpmn",
+      "storedName": "cafe0001-0000-4000-8000-000000000018.bpmn",
+      "mimeType": "application/xml",
+      "size": 1131,
+      "alt": "Follow the sequence from taking an order to serving the guest.",
+      "source": "upload",
+      "createdAt": "2026-12-05T00:00:00.000Z"
+    },
+    {
+      "id": "cafe0001-0000-4000-8000-000000000019",
+      "filename": "training.xmind",
+      "storedName": "cafe0001-0000-4000-8000-000000000019.xmind",
+      "mimeType": "application/x-xmind",
+      "size": 581,
+      "alt": "Switch from Opening shift to Counter service.",
+      "source": "upload",
+      "createdAt": "2026-12-05T00:00:00.000Z"
+    },
+    {
+      "id": "cafe0001-0000-4000-8000-000000000020",
+      "filename": "shift-analysis.ipynb",
+      "storedName": "cafe0001-0000-4000-8000-000000000020.ipynb",
+      "mimeType": "application/x-ipynb+json",
+      "size": 1190,
+      "alt": "Read the saved calculation. Saturday sales total $59.",
+      "source": "upload",
+      "createdAt": "2026-12-05T00:00:00.000Z"
+    },
+    {
+      "id": "cafe0001-0000-4000-8000-000000000021",
+      "filename": "sales.vg",
+      "storedName": "cafe0001-0000-4000-8000-000000000021.vg",
+      "mimeType": "application/json",
+      "size": 1862,
+      "alt": "Hover over the Latte bar to see $32.",
+      "source": "upload",
+      "createdAt": "2026-12-05T00:00:00.000Z"
+    },
+    {
+      "id": "cafe0001-0000-4000-8000-000000000022",
+      "filename": "sales.vl",
+      "storedName": "cafe0001-0000-4000-8000-000000000022.vl",
+      "mimeType": "application/json",
+      "size": 815,
+      "alt": "Hover over Latte and compare its $32 with the Vega chart.",
+      "source": "upload",
+      "createdAt": "2026-12-05T00:00:00.000Z"
+    },
+    {
+      "id": "cafe0001-0000-4000-8000-000000000024",
+      "filename": "order-flow.webm",
+      "storedName": "cafe0001-0000-4000-8000-000000000024.webm",
+      "mimeType": "video/webm",
+      "size": 17804,
+      "alt": "Play the same animation in WebM.",
+      "source": "upload",
+      "createdAt": "2026-12-05T00:00:00.000Z"
+    },
+    {
+      "id": "cafe0001-0000-4000-8000-000000000025",
+      "filename": "service-chime.mp3",
+      "storedName": "cafe0001-0000-4000-8000-000000000025.mp3",
+      "mimeType": "audio/mpeg",
+      "size": 8481,
+      "alt": "Listen for the two notes of the service chime.",
+      "source": "upload",
+      "createdAt": "2026-12-05T00:00:00.000Z"
+    },
+    {
+      "id": "cafe0001-0000-4000-8000-000000000027",
+      "filename": "latte-cup.gltf",
+      "storedName": "cafe0001-0000-4000-8000-000000000027.gltf",
+      "mimeType": "model/gltf+json",
+      "size": 70522,
+      "alt": "Drag to rotate the green cup and find its handle.",
+      "source": "upload",
+      "createdAt": "2026-12-05T00:00:00.000Z"
+    },
+    {
+      "id": "cafe0001-0000-4000-8000-000000000028",
+      "filename": "latte-cup.glb",
+      "storedName": "cafe0001-0000-4000-8000-000000000028.glb",
+      "mimeType": "model/gltf-binary",
+      "size": 52600,
+      "alt": "Rotate the cup and double-click to reset the view.",
+      "source": "upload",
+      "createdAt": "2026-12-05T00:00:00.000Z"
+    },
+    {
+      "id": "cafe0001-0000-4000-8000-000000000029",
+      "filename": "latte-cup.stl",
+      "storedName": "cafe0001-0000-4000-8000-000000000029.stl",
+      "mimeType": "model/stl",
+      "size": 36084,
+      "alt": "Zoom in to inspect the shape of the rim.",
+      "source": "upload",
+      "createdAt": "2026-12-05T00:00:00.000Z"
+    },
+    {
+      "id": "cafe0001-0000-4000-8000-000000000030",
+      "filename": "delivery.geojson",
+      "storedName": "cafe0001-0000-4000-8000-000000000030.geojson",
+      "mimeType": "application/geo+json",
+      "size": 1178,
+      "alt": "Select the easternmost stop to see Bookshop.",
+      "source": "upload",
+      "createdAt": "2026-12-05T00:00:00.000Z"
     }
   ],
   "folders": [
@@ -80,6 +360,12 @@
       "path": "ordering",
       "title": "Ordering app",
       "icon": "code",
+      "imageId": null
+    },
+    {
+      "path": "viewers",
+      "title": "File viewers",
+      "icon": "folder",
       "imageId": null
     }
   ],

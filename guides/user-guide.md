@@ -84,6 +84,25 @@ Open a document from the library tree. Use **Contents** to jump to headings. **C
 
 Follow document links and inspect incoming links to related articles. Open images or diagrams to inspect them at a larger size. Markdown can include tables and Mermaid diagrams; OpenAPI files have an endpoint viewer, SQL files have a schema viewer, and YAML/JSON can be read as source. A displayed API definition does not mean a live API service is supplied.
 
+## File previews
+
+Open a file from an in-place project tree or select an upload in Resources. Use the preview header to expand it or download the original. Text files also offer Source and Split. In Markdown, insert a supported file from Resources or reference a file beside the document:
+
+```artifact
+{"name":"sales.csv","src":"sales.csv"}
+```
+
+- HTML runs inline scripts in an isolated frame. Local stylesheets, scripts and images can be resolved in folder projects. SVG opens as an image.
+- DOCX displays pages. XLSX, CSV and TSV display searchable tables. Use the sheet selector for workbooks. PPTX converts to PDF and supports PDF download.
+- JSON, YAML and XML display expandable trees. SQLite supports table selection. Parquet and SQLite support filtering and paging.
+- Mermaid, PlantUML, Graphviz, BPMN, Draw.io, Excalidraw and XMind display diagrams. XMind includes a sheet selector. PlantUML also supports SVG download.
+- Jupyter displays saved cells and outputs. Vega and Vega-Lite support chart interaction and image export. Files ending in JSON are recognized from their schema or type.
+- MP4, WebM, MP3 and WAV use the media player. Playback depends on browser codec support. Rotate glTF, GLB or STL models by dragging, zoom with the wheel, and double-click to reset. Open multi-file glTF models from a project folder. GeoJSON displays local geometry and feature properties.
+
+### Local converters
+
+For PPTX, install LibreOffice and put `soffice` on PATH or set `ATLAS_SOFFICE` to its executable. For PlantUML, install Java and set `ATLAS_PLANTUML_JAR` to a local PlantUML jar, or put the PlantUML launcher on PATH. Install Graphviz for diagram types that use dot. Restart Atlas after changing these settings. Run `atlas-docs doctor` to check availability. The Docker image includes these tools.
+
 ## Search
 
 Open **Search** to find folders, documents, and comments. Use **Search in folder** from a folder's actions to narrow the scope, then **Search all** to clear it. Use the find-in-document command for the current article.

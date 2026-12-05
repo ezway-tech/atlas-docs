@@ -1,4 +1,6 @@
 'use client';
+import ArtifactViewer from './artifacts/ArtifactViewer';
+import {viewerFor} from '@/lib/viewer-registry';
 import React,{useRef} from 'react';
 import type {DocKind} from '@/lib/types';
 import {looksLikeOpenApi} from '@/lib/spec';
@@ -9,7 +11,8 @@ import SqlView from './SqlView';
 
 export default function DocBody({kind,source,dark,compact}:{kind:DocKind;source:string;dark:boolean;compact?:boolean}){
   const apiRef=useRef<EditorRef|null>(null);
-  const openApi=kind!=='sql'&&kind!=='json'&&looksLikeOpenApi(source);
+  const openApi=kind!=='sql'&&looksLikeOpenApi(source);
+  if(!openApi&&kind!=='sql'&&viewerFor('document.'+kind))return <ArtifactViewer name={'document.'+kind} source={source} dark={dark}/>;
   return <ExpandablePreview title={openApi?'OpenAPI':kind.toUpperCase()}>{expanded=>{
     if(kind==='sql')return <SqlView source={source} dark={dark} diagramOnly={compact&&!expanded}/>;
     if(openApi)return <OpenApiView source={source} dark={dark}/>;

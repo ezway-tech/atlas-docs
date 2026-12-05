@@ -5,7 +5,9 @@ import path from 'node:path';
 // Also recognizes JSON/JavaScript escaped separators. Never print matched values.
 export function hasUserPath(text) {
   const normalized = text.replace(/\\+(?:u002[fF]|u005[cC])/g, '/').replace(/\\+/g, '/');
-  return /(?:[a-z]:\/Users\/|\/(?:Users|home)\/)[^/\s"'<>]+/i.test(normalized);
+  // Exact upstream literals: Emscripten's virtual home and Monaco's ISO reference URL.
+  const localPaths = normalized.replaceAll('http://www.currency-iso.org/en/home/tables/table-a1.html', '').replaceAll('"/home/web_user"', '""');
+  return /(?:[a-z]:\/Users\/|\/(?:Users|home)\/)[^/\s"'<>]+/i.test(localPaths);
 }
 
 export async function assertPrivatePathFreeTarball(file) {

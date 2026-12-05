@@ -16,6 +16,10 @@ test('detects home paths across platforms and escaping levels', () => {
       encoded = JSON.stringify(encoded);
     }
   }
+  assert.equal(hasUserPath('mkdir("/home/web_user")'), false);
+  assert.equal(hasUserPath('http://www.currency-iso.org/en/home/tables/table-a1.html'), false);
+  assert.equal(hasUserPath('"/home/web_user/repo"'), true);
+  assert.equal(hasUserPath('mkdir("/home/web_user"); const path="/home/tester/repo"'), true);
   assert.equal(hasUserPath('C:/atlas-build/atlas-docs/app'), false);
   assert.equal(hasUserPath('/atlas-build/atlas-docs/app'), false);
   assert.equal(hasUserPath('https://example.org/docs'), false);

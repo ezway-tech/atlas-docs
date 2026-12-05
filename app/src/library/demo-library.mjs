@@ -22,7 +22,7 @@ export async function readExampleProject({allowedRoots, env = process.env} = {})
  * Ensure the durable Example project exists once under the libraries directory.
  * Reuses the saved pointer when the project is still openable; never overwrites edits.
  */
-export async function ensureDemoLibrary({allowedRoots, seed, env = process.env, remember = true} = {}) {
+export async function ensureDemoLibrary({allowedRoots, seed, updateExample, env = process.env, remember = true} = {}) {
   const registry = resolveRegistryDir(env);
   const lock = await acquireLibraryLock(path.join(registry, 'demo-state'), 'demo');
   const file = path.join(registry, 'demo-state', 'source.json');
@@ -40,8 +40,16 @@ export async function ensureDemoLibrary({allowedRoots, seed, env = process.env, 
           path: inspected.root,
           displayName: 'Example',
         };
-        if (saved.displayName !== 'Example') {
-          await writeFile(file + '.tmp', JSON.stringify(dest));
+        let updated = false;
+        if (updateExample && !saved.viewerEdition && inspected.inspection.state === 'ready' && !inspected.inspection.db?.layout) {
+          const projectLock = await acquireLibraryLock(dest.path, 'example-update');
+          try {
+            await updateExample(dest.path);
+            updated = true;
+          } finally { await projectLock.release(); }
+        }
+        if (updated || saved.displayName !== 'Example') {
+          await writeFile(file + '.tmp', JSON.stringify({...saved, ...dest, ...(updated ? {viewerEdition: 1} : {})}));
           await rename(file + '.tmp', file);
         }
         if (remember) {
@@ -56,7 +64,7 @@ export async function ensureDemoLibrary({allowedRoots, seed, env = process.env, 
     const dest = await uniqueDemoPath(undefined, allowedRoots, env);
     await seed(dest.path);
     const payload = {path: dest.path, displayName: dest.displayName || 'Example'};
-    await writeFile(file + '.tmp', JSON.stringify(payload));
+    await writeFile(file + '.tmp', JSON.stringify({...payload, ...(updateExample ? {viewerEdition: 1} : {})}));
     await rename(file + '.tmp', file);
     if (remember) {
       await rememberSuccessfulOpen(payload.path, {displayName: payload.displayName, env});

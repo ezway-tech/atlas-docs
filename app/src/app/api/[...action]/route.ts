@@ -1,3 +1,5 @@
+import {convertArtifact} from '@/lib/artifact-conversion';
+import {viewerFor} from '@/lib/viewer-registry';
 import {folderWorkspaceRequest} from '@/lib/folder-workspace-api';
 import {loadCore} from '@/lib/load-core';
 import {ensureLibraryPrepared} from '@/lib/runtime-prepare';
@@ -131,7 +133,8 @@ async function handler(req:NextRequest,c:Params){const seg=await parts(c),name=s
    if(method==='GET'&&seg.length===2){
      const asset=(await readDB()).assets.find(a=>a.id===mediaId(seg[1]));if(!asset)return new Response('Not found',{status:404});
      const filename=path.join(mediaRoot,asset.storedName),size=(await stat(filename)).size;
-     const inline=['image','video','audio'].includes(assetKind(asset.mimeType))||asset.mimeType==='application/pdf';
+     if(query.has('convert'))return convertArtifact(filename,viewerFor(asset.filename)?.engine||'');
+     const inline=asset.mimeType!=='image/svg+xml'&&['image','video','audio'].includes(assetKind(asset.mimeType))||asset.mimeType==='application/pdf';
      const headers:Record<string,string>={'Content-Type':asset.mimeType,'Cache-Control':'no-cache','X-Content-Type-Options':'nosniff','Content-Disposition':`${query.get('download')==='1'||!inline?'attachment':'inline'}; filename="download.${assetExtension(asset.storedName)}"; filename*=UTF-8''${encodeURIComponent(asset.filename).replace(/['()]/g,c=>'%'+c.charCodeAt(0).toString(16))}`};
      const ranged=['video','audio'].includes(assetKind(asset.mimeType));if(ranged)headers['Accept-Ranges']='bytes';
      const range=ranged?req.headers.get('range'):null;

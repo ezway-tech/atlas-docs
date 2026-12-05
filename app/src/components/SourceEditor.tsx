@@ -6,7 +6,11 @@ import type {OnMount} from '@monaco-editor/react';
 import type {editor as MonacoEditor} from 'monaco-editor';
 import {useLocale} from './LocaleProvider';
 
-const Monaco=dynamic(()=>import('@monaco-editor/react'),{ssr:false});
+const Monaco=dynamic(async()=>{
+  const module=await import('@monaco-editor/react');
+  module.loader.config({paths:{vs:'/atlas-viewers/monaco/vs'}});
+  return module.default;
+},{ssr:false});
 
 export type Format='paragraph'|'h1'|'h2'|'h3'|'h4'|'h5'|'h6'|'bold'|'italic'|'link'|'list'|'number'|'task'|'quote'|'code'|'table'|'mermaid'|'divider';
 export type SourceLang='markdown'|'yaml'|'sql'|'json';

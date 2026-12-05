@@ -1,6 +1,10 @@
 'use client';
 import {Button as UiButton} from './ui/controls';
 
+import {Collapsible} from './ui/patterns';
+import ArtifactViewer from './artifacts/ArtifactViewer';
+import {viewerFor} from '@/lib/viewer-registry';
+import {projectFile} from './artifacts/load-preview';
 import React,{useEffect,useRef,useState} from 'react';
 import Link from 'next/link';
 import ReactMarkdown from 'react-markdown';import remarkGfm from 'remark-gfm';import rehypeSlug from 'rehype-slug';
@@ -126,7 +130,7 @@ function folderLink(id:string,href:string,image=false){
   if(!session?.folderMode||!href||/^(?:[a-z]+:|[/#?])/i.test(href))return null;
   const parts=id.split('/').slice(0,-1);
   const [pathname,fragment]=href.split('#');
-  if(!image&&!/\.(?:md|markdown|ya?ml|sql|json)$/i.test(pathname))return null;
+  if(!image&&!viewerFor(pathname)&&!/\.(?:md|markdown|ya?ml|sql|json)$/i.test(pathname))return null;
   for(const raw of pathname.split('/')){
     let name;
     try{name=decodeURIComponent(raw);}catch{return null;}
@@ -174,6 +178,21 @@ export default function Markdown({content,docId,comments=[],activeId,onComment,f
     table:({node:_,...props}:any)=><ExpandablePreview title={t('editor.format.table')}>{()=><div className="markdown-table-scroll"><table {...props}/></div>}</ExpandablePreview>,
     pre:({children}:any)=>{
       const code=children as React.ReactElement<{children:React.ReactNode;className?:string}>;
+      if(React.isValidElement(code)){
+        const lang=code.props.className?.replace('language-',''),source=String(code.props.children||'').trimEnd();
+        if(lang==='artifact'){
+          try{
+            const spec=JSON.parse(source);
+            if(typeof spec.name==='string'&&typeof spec.src==='string'&&viewerFor(spec.name)){
+              const src=/^\/api\/media\/[0-9a-f-]{36}$/i.test(spec.src)?withMediaSession(spec.src,peekAtlasSession()||{}):
+                /^\/api\/docs\/project\/(?:[\w~.% -]+\/)*[\w~.% -]+$/.test(spec.src)?spec.src+'?bytes=1':projectFile('/api/docs/'+docId,spec.src);
+              const preview=<ArtifactViewer name={spec.name} src={src} dark={dark}/>;
+              return spec.collapsed===true?<Collapsible summary={spec.name}>{preview}</Collapsible>:preview;
+            }
+          }catch{/* Keep incomplete embed definitions readable while editing. */}
+        }
+        if(lang&&['vega','vega-lite','html','svg','dot','bpmn','geojson','csv','tsv','excalidraw'].includes(lang))return <ArtifactViewer name={'preview.'+lang} source={source} dark={dark}/>;
+      }
       return React.isValidElement(code)?<Code language={code.props.className?.replace('language-','')||'text'} onZoom={(svg,mode)=>openZoom({svg,mode})} dark={dark}>{code.props.children}</Code>:<ExpandablePreview title="TEXT">{()=><pre>{children}</pre>}</ExpandablePreview>;
     },
     a:({href,children}:any)=>{

@@ -8,6 +8,9 @@ Little Café is a fictional neighborhood café with six tables, three drinks, an
 
 ![Little Café menu board](/api/media/cafe0000-0000-4000-8000-000000000001)
 
+## Try the file viewers
+Open [Try the file viewers](file-viewers.md) to filter sales, use the menu and rotate a latte cup.
+
 ## Your first visit
 Start with [Explore Atlas Docs](explore.md), then open the [menu](../menu/menu.md). Follow a drink from its [recipe](../menu/latte.md) through the [order flow](../operations/order-flow.md).
 

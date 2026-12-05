@@ -23,7 +23,7 @@ async function server(dir,p){
 async function json(url){const r=await fetch(origin+url);assert.equal(r.status,200,await r.clone().text());return r.json();}
 try{
  await seedDemo(root);await server(root,port);
- const docs=await json('/api/docs');assert.equal(docs.length,13);
+ const docs=await json('/api/docs');assert.equal(docs.length,21);
  const links=await json('/api/links?id=menu/latte');assert.ok(links.incoming.length);assert.ok(links.outgoing.length);
  assert.equal((await json('/api/history?id=menu/latte')).versions.length,2);
  assert.equal((await json('/api/comments?docId=menu/latte')).length,1);
@@ -95,7 +95,7 @@ try{
  await page.getByPlaceholder('Nhập văn bản, sau đó nhấp vào một vị trí trên hình ảnh').fill('Try oat milk');await canvas.click({position:{x:50,y:50}});
  await page.getByRole('button',{name:'Hoàn tác',exact:true}).click();await page.getByRole('button',{name:'Làm lại',exact:true}).click();
  await page.getByRole('button',{name:'Lưu và chèn',exact:true}).click();
- await expect.poll(async()=>(await json('/api/media')).length).toBe(6);
+ await expect.poll(async()=>(await json('/api/media')).length).toBe(JSON.parse(await readFile(path.join(demoRoot,'db.json'),'utf8')).assets.length+1);
  const copy=(await json('/api/media')).find(a=>a.filename==='latte-layers-edited.png');assert.ok(copy);
  await page.getByRole('button',{name:'Lưu',exact:true}).click();
  await expect.poll(async()=>(await json('/api/docs/menu/latte')).raw.includes('/api/media/'+copy.id)).toBe(true);
@@ -154,7 +154,7 @@ try{
  // Process locks are not backup content and differ between the two running servers.
  for(const f of (await sampleFiles(root)).filter(f=>f!=='.atlas-docs.lock'))assert.deepEqual(await readFile(path.join(restored,f)),await readFile(path.join(root,f)),f);
  for(const [f,bytes] of baseline)assert.deepEqual(await readFile(path.join(demoRoot,f)),bytes,'Source demo changed: '+f);
- console.log('PASS: 13 docs, H2–H6 TOC, editor modes, embedded SQL/OpenAPI, wiki links, image-copy editing, history, comments, media playback, byte-for-byte backup restore; source demo unchanged');
+ console.log('PASS: 21 docs, H2–H6 TOC, editor modes, embedded SQL/OpenAPI, wiki links, image-copy editing, history, comments, media playback, byte-for-byte backup restore; source demo unchanged');
 }finally{
  if(browser)await browser.close();
  for(const child of children){child.kill();await new Promise(resolve=>{if(child.exitCode!==null)resolve();else child.once('exit',resolve);});}

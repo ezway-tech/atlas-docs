@@ -1,7 +1,9 @@
+import {viewerRegistry,viewerFor} from './viewer-registry';
 import {AppError} from './i18n/errors';
 
 export const MAX_ASSET_SIZE = 50 * 1024 * 1024;
 export const ASSET_TYPES: Record<string, string> = {
+  ...Object.fromEntries(viewerRegistry.flatMap(v=>v.extensions.map(ext=>[ext,v.mime]))),
   png:'image/png', jpg:'image/jpeg', jpeg:'image/jpeg', webp:'image/webp', gif:'image/gif',
   pdf:'application/pdf', doc:'application/msword', docx:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
   xls:'application/vnd.ms-excel', xlsx:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
@@ -24,7 +26,9 @@ export function validateAsset(file:{name:string;size:number;type:string},imagesO
   const ext=assetExtension(file.name), mime=ASSET_TYPES[ext];
   if(!mime || (imagesOnly&&assetKind(mime)!=='image')) throw new AppError('errors.asset.unsupportedType');
   const aliases:Record<string,string[]>={zip:['application/x-zip-compressed'],wav:['audio/x-wav','audio/wave'],csv:['application/vnd.ms-excel','text/plain'],json:['text/plain']};
-  if(file.type && file.type!=='application/octet-stream' && file.type!==mime && !aliases[ext]?.includes(file.type)) throw new AppError('errors.asset.extensionMismatch');
+  const viewer=viewerFor(file.name);
+  const textAlias=viewer?.text&&['text/plain','text/xml','application/json','text/yaml','application/x-yaml'].includes(file.type);
+  if(!textAlias && file.type && file.type!=='application/octet-stream' && file.type!==mime && !aliases[ext]?.includes(file.type)) throw new AppError('errors.asset.extensionMismatch');
   if(file.name.length>180 || /[\x00-\x1f/\\]/.test(file.name)) throw new AppError('errors.asset.invalidName');
   return {ext:'.'+ext,mime};
 }

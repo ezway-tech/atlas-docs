@@ -209,6 +209,7 @@ const messages:Messages={
  "editor.mode.visual":"Visual",
  "editor.mode.source":"Source",
  "editor.mode.split":"Split",
+ "viewer.embed":"复制嵌入代码",
  "editor.mode.preview":"Preview",
  "editor.mode.view":"看法",
  "editor.eyebrow.markdown":"降价编辑器",

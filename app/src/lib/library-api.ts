@@ -404,7 +404,7 @@ async function handleLibraryRequest(req: NextRequest, seg: string[], method: str
     const allowed = core.resolveAllowedRoots(process.env, process.platform);
     const seed = await loadSeedDemo();
     const dest: {path: string; displayName: string} = await prepareSource(() =>
-      core.ensureDemoLibrary({allowedRoots: allowed, seed: seed.seedDemo}),
+      core.ensureDemoLibrary({allowedRoots: allowed, seed: seed.seedDemo, updateExample: seed.updateExample}),
     );
     const libraryId = core.libraryIdentityKey(dest.path);
     const result = await requestManagedSwitch({

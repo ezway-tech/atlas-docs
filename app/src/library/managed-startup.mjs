@@ -21,7 +21,7 @@ async function loadSeedDemo(packageRoot, env) {
       const module = await import(pathToFileURL(candidate).href);
       const sample = env.ATLAS_DEMO_ROOT || (packageRoot && candidate === path.join(packageRoot, 'demo', 'seed-demo.mjs')
         ? path.join(packageRoot, 'demo', 'little-cafe') : module.demoRoot);
-      return {seedDemo: root => module.seedDemo(root, sample)};
+      return {seedDemo: root => module.seedDemo(root, sample), updateExample: root => module.updateExample(root, sample)};
     } catch {
       // try next
     }
@@ -70,7 +70,7 @@ export async function resolveManagedStartupProject({
     }
     try {
       const seedMod = seed || await loadSeedDemo(packageRoot, env);
-      await ensureDemoLibrary({allowedRoots, seed: seedMod.seedDemo, env, remember: false});
+      await ensureDemoLibrary({allowedRoots, seed: seedMod.seedDemo, updateExample: seedMod.updateExample, env, remember: false});
     } catch (error) {
       // The read-only project list exposes unavailable Example state; keep the chosen project open.
       console.warn(`[Atlas Docs] Example unavailable: ${error.message}`);
@@ -91,7 +91,7 @@ export async function resolveManagedStartupProject({
         const seedMod = seed || (await loadSeedDemo(packageRoot, env));
         await ensureDemoLibrary({
           allowedRoots,
-          seed: seedMod.seedDemo,
+          seed: seedMod.seedDemo, updateExample: seedMod.updateExample,
           env,
           remember: false,
         });
@@ -110,7 +110,7 @@ export async function resolveManagedStartupProject({
   const seedMod = seed || (await loadSeedDemo(packageRoot, env));
   const example = await ensureDemoLibrary({
     allowedRoots,
-    seed: seedMod.seedDemo,
+    seed: seedMod.seedDemo, updateExample: seedMod.updateExample,
     env,
     remember: true,
   });

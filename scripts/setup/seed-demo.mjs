@@ -1,5 +1,5 @@
 import {constants} from 'node:fs';
-import {mkdir,readdir,readFile,lstat,copyFile,rm,rename,rmdir,writeFile} from 'node:fs/promises';
+import {mkdir,readdir,readFile,lstat,link,copyFile,rm,rename,rmdir,writeFile} from 'node:fs/promises';
 import {randomUUID} from 'node:crypto';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -103,6 +103,66 @@ export async function seedDemo(root,sample=demoRoot){
     for(const dir of [...createdDirs].reverse())await rmdir(dir).catch(()=>{});
     throw e;
   }finally{await rm(pendingDb,{force:true});}
+}
+
+// Called only for the registered Example while its project lock is held.
+export async function updateExample(root, sample = demoRoot) {
+  const files = await validateDemo(sample);
+  const pages = files.filter(file => file === 'docs/start/file-viewers.md' || file.startsWith('docs/viewers/'));
+  const bundled = JSON.parse(await readFile(path.join(sample, 'db.json'), 'utf8'));
+  const target = path.join(root, 'db.json');
+  for (const dir of ['docs', 'uploads', 'history']) {
+    if (!(await lstat(path.join(root, dir))).isDirectory()) throw Error('Invalid Example directory: ' + dir);
+  }
+  if (!(await lstat(target)).isFile()) throw Error('Invalid Example database');
+  const db = JSON.parse(await readFile(target, 'utf8'));
+  const required = new Set();
+  for (const page of pages) {
+    const raw = await readFile(path.join(sample, page), 'utf8');
+    for (const match of raw.matchAll(/\/api\/media\/([0-9a-f-]{36})/g)) required.add(match[1]);
+  }
+  async function atomicWrite(file, bytes, replace) {
+    const temp = path.join(path.dirname(file), '.example-' + randomUUID() + '.tmp');
+    try {
+      await writeFile(temp, bytes, {flag:'wx'});
+      if (replace) await rename(temp, file);
+      else await link(temp, file);
+    } finally { await rm(temp, {force:true}); }
+  }
+  async function existing(file) {
+    const info = await lstat(file).catch(error => {if (error.code !== 'ENOENT') throw error;});
+    if (info && !info.isFile()) throw Error('Expected a regular Example file: ' + file);
+    return !!info;
+  }
+  for (const asset of bundled.assets.filter(item => required.has(item.id))) {
+    if (db.assets.some(item => item.id === asset.id)) continue;
+    const file = path.join(root, 'uploads', asset.storedName);
+    const bytes = await readFile(path.join(sample, 'uploads', asset.storedName));
+    if (await existing(file)) {
+      if (!(await readFile(file)).equals(bytes)) throw Error('Conflicting Example upload: ' + asset.filename);
+    } else await atomicWrite(file, bytes, false);
+    db.assets.push(asset);
+  }
+  for (const name of ['start', 'viewers']) {
+    const dir = path.join(root, 'docs', name);
+    await mkdir(dir).catch(error => {if (error.code !== 'EEXIST') throw error;});
+    if (!(await lstat(dir)).isDirectory()) throw Error('Invalid Example folder: ' + name);
+    if (!db.folders.some(item => item.path === name)) db.folders.push(bundled.folders.find(item => item.path === name));
+  }
+  await atomicWrite(target, JSON.stringify(db, null, 2) + '\n', true);
+  for (const page of pages) {
+    const dest = path.join(root, page);
+    if (!await existing(dest)) await atomicWrite(dest, await readFile(path.join(sample, page)), false);
+  }
+  const welcome = path.join(root, 'docs/start/welcome.md');
+  if (await existing(welcome)) {
+    const current = await readFile(welcome, 'utf8');
+    const next = (await readFile(path.join(sample, 'docs/start/welcome.md'), 'utf8')).replaceAll('\r\n','\n');
+    const old = next.replace(/## Try the file viewers\n[^\n]+\n\n/, '');
+    if (current.replaceAll('\r\n','\n') === old) {
+      await atomicWrite(welcome, current.includes('\r\n') ? next.replaceAll('\n','\r\n') : next, true);
+    }
+  }
 }
 
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){

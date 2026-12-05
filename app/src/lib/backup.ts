@@ -1,11 +1,11 @@
-import {createReadStream,createWriteStream,closeSync,mkdirSync,openSync,writeSync} from 'node:fs';
+import {createReadStream,createWriteStream} from 'node:fs';
 import {mkdir,open,readdir,readFile,rename,rm,stat,writeFile} from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
 import {once} from 'node:events';
 import {createHash,randomUUID} from 'node:crypto';
-import {Zip,ZipPassThrough,Unzip,UnzipInflate,UnzipPassThrough} from 'fflate';
-import type {UnzipFile} from 'fflate';
+import {Zip,ZipPassThrough} from 'fflate';
+import {openPromise} from 'yauzl';
 import {ROOT,invalidateLibrary,readDB,withLibraryLock,historyOverLimit} from './store';
 import {assertDatabaseShape,assertLimits,assertManifest,classifyEntry,effectiveBackupLimits,tooManyBytes,tooManyFiles,zipTooBig,type BackupLimits,type BackupManifest} from './backup-policy';
 import {JOURNAL_PATH,recoverInterruptedImport,writeImportJournal,type ImportJournal} from './import-journal';
@@ -157,57 +157,40 @@ function inside(root:string,rel:string){
 
 async function extractZip(zipPath:string,stage:string,limits:BackupLimits,box:{peak:number}){
  const hashes=new Map<string,string>();
- let uncompressed=0,count=0,manifestPath='',unfinished=0;
- let fatal:Error|null=null;
- const stop=(error:Error)=>{if(!fatal)fatal=error;};
- const unzipper=new Unzip();
- unzipper.register(UnzipInflate);unzipper.register(UnzipPassThrough);
- unzipper.onfile=(file:UnzipFile)=>{
-  const kind=classifyEntry(file.name);
-  if(kind==='invalid'){stop(new AppError('errors.backup.unsafePath',400,{rel:file.name}));file.ondata=()=>{};try{file.start();}catch(e){stop(e as Error);}return;}
-  let fd=-1;const hash=createHash('sha256');
-  unfinished++;
-  if(kind!=='directory'){const dest=inside(stage,file.name);mkdirSync(path.dirname(dest),{recursive:true});fd=openSync(dest,'w');}
-  file.ondata=(err,data,final)=>{
-   if(fatal)return;
-   if(err){stop(err instanceof Error?err:Error(String(err)));return;}
-   try{
-    if(data?.length&&kind!=='directory'){
-     uncompressed+=data.length;sample(box);
-     if(uncompressed>limits.maxUncompressedBytes)throw tooManyBytes(uncompressed,limits.maxUncompressedBytes);
-     hash.update(data);writeSync(fd,data);
-    }
-    if(final){
-     unfinished--;
-     if(fd>=0){closeSync(fd);fd=-1;}
-     if(kind==='directory')return;
-     if(kind==='manifest'){manifestPath=inside(stage,file.name);return;}
-     if(hashes.has(file.name))throw new AppError('errors.backup.duplicateName',400,{name:file.name});
-     count++;
-     if(count>limits.maxDataFiles)throw tooManyFiles(count,limits.maxDataFiles);
-     hashes.set(file.name,hash.digest('hex'));
-    }
-   }catch(e){if(fd>=0){try{closeSync(fd);}catch{}fd=-1;}stop(e as Error);}
-  };
-  try{file.start();}catch(e){if(fd>=0){try{closeSync(fd);}catch{}fd=-1;}stop(e as Error);}
- };
- const input=createReadStream(zipPath,{highWaterMark:CHUNK});
+ let uncompressed=0,count=0,manifestPath='';
+ const archive=await openPromise(zipPath,{lazyEntries:true,autoClose:false,strictFileNames:true})
+   .catch(()=>{throw new AppError('errors.backup.zipCorrupt');});
  try{
-  for await(const chunk of input){
-   unzipper.push(new Uint8Array(chunk as Buffer));
-   sample(box);
-   if(fatal)throw fatal;
+  for await(const entry of archive.eachEntry()){
+   const name=entry.fileName,kind=classifyEntry(name);
+   if(kind==='invalid')throw new AppError('errors.backup.unsafePath',400,{rel:name});
+   if(kind==='directory'){
+    if(entry.uncompressedSize!==0)throw new AppError('errors.backup.zipCorrupt');
+    continue;
+   }
+   if(hashes.has(name)||(kind==='manifest'&&manifestPath))throw new AppError('errors.backup.duplicateName',400,{name});
+   if(kind==='data'&&++count>limits.maxDataFiles)throw tooManyFiles(count,limits.maxDataFiles);
+   if(uncompressed+entry.uncompressedSize>limits.maxUncompressedBytes)throw tooManyBytes(uncompressed+entry.uncompressedSize,limits.maxUncompressedBytes);
+   if(kind==='manifest'&&entry.uncompressedSize>8*1024*1024)throw new AppError('errors.backup.manifestTooBig');
+   const dest=inside(stage,name),hash=createHash('sha256');
+   await mkdir(path.dirname(dest),{recursive:true});
+   const output=await open(dest,'wx');
+   try{
+    const input=await archive.openReadStreamPromise(entry);
+    for await(const chunk of input){
+     uncompressed+=chunk.length;sample(box);
+     if(uncompressed>limits.maxUncompressedBytes)throw tooManyBytes(uncompressed,limits.maxUncompressedBytes);
+     hash.update(chunk);
+     await output.writeFile(chunk);
+    }
+   }finally{await output.close();}
+   if(kind==='manifest')manifestPath=dest;
+   else hashes.set(name,hash.digest('hex'));
   }
-  unzipper.push(new Uint8Array(),true);
-  if(fatal)throw fatal;
- }catch(e){
-  input.destroy();
-  if(fatal)throw fatal;
-  if(isAppError(e))throw e;
+ }catch(error){
+  if(isAppError(error))throw error;
   throw new AppError('errors.backup.zipCorrupt');
- }
- if(fatal)throw fatal;
- if(unfinished)throw new AppError('errors.backup.zipCorrupt');
+ }finally{archive.close();}
  if(!manifestPath)throw new AppError('errors.backup.notAtlas');
  const manifestStat=await stat(manifestPath);
  if(manifestStat.size>8*1024*1024)throw new AppError('errors.backup.manifestTooBig');

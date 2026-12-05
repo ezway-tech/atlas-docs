@@ -13,6 +13,8 @@ ENV ATLAS_CORE_PATH=/core/index.mjs ATLAS_DOCS_MIGRATE_YES=1
 RUN npm run build
 RUN node /scripts/build/prepare-agent-kit.mjs /agent-kit
 FROM node:22-alpine
+RUN apk add --no-cache libreoffice openjdk17-jre graphviz curl && curl -fsSL https://repo.maven.apache.org/maven2/net/sourceforge/plantuml/plantuml/1.2025.4/plantuml-1.2025.4.jar -o /opt/plantuml.jar
+ENV ATLAS_PLANTUML_JAR=/opt/plantuml.jar
 WORKDIR /app
 ENV NODE_ENV=production \
     ATLAS_DOCS_INSTALL=docker \

@@ -1,0 +1,5 @@
+@startuml
+Guest -> Cashier : Place order
+Cashier -> Barista : Prepare drink
+Barista -> Guest : Serve drink
+@enduml

@@ -1,0 +1,1 @@
+digraph orders {rankdir=LR; node [shape=box,style=rounded]; "Take order" -> "Prepare drink" -> "Serve guest";}

@@ -209,6 +209,7 @@ const messages:Messages={
  "editor.mode.visual":"Visual",
  "editor.mode.source":"Source",
  "editor.mode.split":"Split",
+ "viewer.embed":"埋め込みをコピー",
  "editor.mode.preview":"Preview",
  "editor.mode.view":"View",
  "editor.eyebrow.markdown":"MARKDOWN EDITOR",

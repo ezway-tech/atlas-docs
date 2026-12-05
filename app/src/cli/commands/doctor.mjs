@@ -1,4 +1,5 @@
 import {readFile} from 'node:fs/promises';
+import {spawnSync} from 'node:child_process';
 import path from 'node:path';
 import {resolveLibraryPath, inspectLibrary, readLibraryLock, CURRENT_SCHEMA_VERSION, SUPPORTED_SCHEMAS} from '../../library/index.mjs';
 
@@ -14,6 +15,14 @@ export async function runDoctor(packageRoot, options, manifest) {
 
   console.log(`Supported schema:${SUPPORTED_SCHEMAS.join(', ')} (current ${CURRENT_SCHEMA_VERSION})`);
 
+  for(const [name,cmd,args] of [
+    ['LibreOffice',process.env.ATLAS_SOFFICE||'soffice',['--version']],
+    ['PlantUML',process.env.ATLAS_PLANTUML_JAR?'java':'plantuml',process.env.ATLAS_PLANTUML_JAR?['-jar',process.env.ATLAS_PLANTUML_JAR,'-version']:['-version']],
+    ['Graphviz','dot',['-V']]
+  ]){
+    const check=spawnSync(cmd,args,{timeout:5000,windowsHide:true,stdio:'ignore'});
+    console.log(name+' preview tool: '+(check.status===0?'available':'unavailable'));
+  }
   let resolved;
   try {
     resolved = await resolveLibraryPath({

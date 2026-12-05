@@ -71,6 +71,13 @@ try{
  await store.createFolder('','Notes',null);
  await store.createDoc('notes','Hello');
  await store.saveDoc('notes/hello','---\ntitle: "Hello"\n---\n\n# Hello\n');
+ // Office and XMind are nested ZIP containers. Their internal names are opaque upload bytes.
+ const demo=path.resolve(app,'../examples/little-cafe');
+ const {assets}=JSON.parse(await readFile(path.join(demo,'db.json'),'utf8'));
+ for(const ext of ['docx','xlsx','pptx','xmind']){
+  const asset=assets.find(item=>item.filename.endsWith('.'+ext));
+  await writeFile(path.join(root,'uploads',asset.storedName),await readFile(path.join(demo,'uploads',asset.storedName)));
+ }
  const listed=await backup.listDataFiles(root);
  const bytes=listed.reduce((sum,file)=>sum+file.size,0);
  await assert.rejects(()=>backup.exportZip({limits:{...huge,maxDataFiles:listed.length-1}}),/tệp dữ liệu|Too many data files|data files/i);

@@ -1,0 +1,107 @@
+import { atlasFetch } from '@/lib/atlas-client';
+import { viewerFor } from '@/lib/viewer-registry';
+const noNetwork =
+  "default-src 'none'; img-src data: blob:; style-src 'unsafe-inline' data:; font-src data:; media-src data: blob:; script-src 'unsafe-inline' data:; frame-src about:; form-action 'none'; base-uri 'none'";
+export function projectFile(base: string, relative: string) {
+  if (!base.startsWith('/api/docs/project/') || /^[a-z]+:|^[\\/#?]|[\\\x00]/i.test(relative))
+    throw Error('Choose a relative project file.');
+  const parts = base.split('?')[0].split('/').slice(0, -1);
+  for (const part of relative.split('/')) {
+    const name = decodeURIComponent(part);
+    if (name === '..') {
+      if (parts.length <= 4) throw Error('Outside project');
+      parts.pop();
+      continue;
+    }
+    if (!name || name === '.') continue;
+    if (name.startsWith('.') || /[\\/:]/.test(name)) throw Error('Invalid project file.');
+    const code = /^[a-zA-Z0-9_. -]+$/.test(name)
+      ? name
+      : '~' +
+        btoa(Array.from(new TextEncoder().encode(name), (b) => String.fromCharCode(b)).join(''))
+          .replaceAll('+', '-')
+          .replaceAll('/', '_')
+          .replace(/=+$/, '');
+    parts.push(encodeURIComponent(code));
+  }
+  return parts.join('/') + '?bytes=1';
+}
+async function read(url: string, signal: AbortSignal, atlas = true) {
+  const res = await (atlas ? atlasFetch(url, { signal }) : fetch(url, { signal }));
+  if (!res.ok) throw Error((await res.text()).slice(0, 300) || res.statusText);
+  return res;
+}
+function dataUrl(blob: Blob) {
+  return new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = reject;
+    reader.readAsDataURL(blob);
+  });
+}
+export async function loadPreview(
+  name: string,
+  src: string | undefined,
+  source: string | undefined,
+  signal: AbortSignal,
+  onSource: (text: string) => void,
+) {
+  const initial = viewerFor(name)!;
+  const bytes =
+    source !== undefined
+      ? new TextEncoder().encode(source).buffer
+      : await (await read(src!, signal)).arrayBuffer();
+  const text = initial.text ? new TextDecoder().decode(bytes) : '';
+  if (initial.text) onSource(text);
+  const format = viewerFor(name, text)!;
+  const { engine } = format;
+  const assets: Record<string, ArrayBuffer> = Object.create(null);
+  const original = new Blob([bytes], { type: format.mime });
+  const result = { bytes, text, name, engine, assets, original, frame: '', output: null as Blob | null };
+  if (engine === 'html') {
+    const template = document.createElement('template');
+    template.innerHTML = text;
+    if (src?.startsWith('/api/docs/project/')) {
+      for (const el of template.content.querySelectorAll('img[src],script[src],link[rel=stylesheet][href]')) {
+        const attr = el.tagName === 'LINK' ? 'href' : 'src',
+          ref = el.getAttribute(attr)!;
+        if (!ref || /^(?:[a-z]+:|\/|#)/i.test(ref)) continue;
+        const content = await read(projectFile(src, ref), signal);
+        const type =
+          el.tagName === 'SCRIPT'
+            ? 'text/javascript'
+            : el.tagName === 'LINK'
+              ? 'text/css'
+              : viewerFor(ref)?.mime || 'image/' + (ref.split('.').pop() || 'png');
+        el.setAttribute(attr, await dataUrl(new Blob([await content.arrayBuffer()], { type })));
+      }
+    }
+    const child = document.createElement('iframe');
+    child.setAttribute('sandbox', 'allow-scripts');
+    child.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0';
+    child.srcdoc =
+      '<meta http-equiv="Content-Security-Policy" content="' + noNetwork + '">' + template.innerHTML;
+    result.frame =
+      '<meta http-equiv="Content-Security-Policy" content="' + noNetwork + '">' + child.outerHTML;
+    return result;
+  }
+  if (engine === 'media' || engine === 'svg') {
+    result.output = original;
+    return result;
+  }
+  if (engine === 'pptx' || engine === 'plantuml') {
+    if (!src) throw Error('Open the original file to convert it.');
+    result.output = await (await read(src + (src.includes('?') ? '&' : '?') + 'convert=1', signal)).blob();
+    return result;
+  }
+  if (engine === 'model' && /\.gltf$/i.test(name)) {
+    const model = JSON.parse(text);
+    for (const item of [...(model.buffers || []), ...(model.images || [])]) {
+      if (!item.uri || item.uri.startsWith('data:') || assets[item.uri]) continue;
+      if (!src) throw Error('Open the model in its project folder to load ' + item.uri);
+      assets[item.uri] = await (await read(projectFile(src, item.uri), signal)).arrayBuffer();
+    }
+  }
+  result.frame = await (await read('/atlas-viewers/' + engine + '.txt', signal, false)).text();
+  return result;
+}

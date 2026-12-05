@@ -209,6 +209,7 @@ const messages:Messages={
  "editor.mode.visual":"Visual",
  "editor.mode.source":"Source",
  "editor.mode.split":"Split",
+ "viewer.embed":"Sao chép mã nhúng",
  "editor.mode.preview":"Preview",
  "editor.mode.view":"Xem",
  "editor.eyebrow.markdown":"BIÊN TẬP ĐÁNH DẤU",

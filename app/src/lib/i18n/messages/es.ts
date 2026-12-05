@@ -209,6 +209,7 @@ const messages:Messages={
  "editor.mode.visual":"Visual",
  "editor.mode.source":"Source",
  "editor.mode.split":"Split",
+ "viewer.embed":"Copiar inserción",
  "editor.mode.preview":"Preview",
  "editor.mode.view":"Vista",
  "editor.eyebrow.markdown":"EDITOR DE OBSERVACIONES",

@@ -1,0 +1,98 @@
+{
+  "$schema": "https://vega.github.io/schema/vega/v6.json",
+  "width": 280,
+  "height": 160,
+  "padding": 8,
+  "title": "Saturday sales (USD)",
+  "data": [
+    {
+      "name": "sales",
+      "values": [
+        {
+          "day": "Saturday",
+          "drink": "Espresso",
+          "cups": 6,
+          "sales_usd": 15.0
+        },
+        {
+          "day": "Saturday",
+          "drink": "Latte",
+          "cups": 8,
+          "sales_usd": 32
+        },
+        {
+          "day": "Saturday",
+          "drink": "Iced tea",
+          "cups": 4,
+          "sales_usd": 12
+        }
+      ]
+    }
+  ],
+  "scales": [
+    {
+      "name": "x",
+      "type": "band",
+      "range": "width",
+      "domain": {
+        "data": "sales",
+        "field": "drink"
+      },
+      "padding": 0.2
+    },
+    {
+      "name": "y",
+      "type": "linear",
+      "range": "height",
+      "domain": {
+        "data": "sales",
+        "field": "sales_usd"
+      },
+      "zero": true
+    }
+  ],
+  "axes": [
+    {
+      "orient": "bottom",
+      "scale": "x"
+    },
+    {
+      "orient": "left",
+      "scale": "y"
+    }
+  ],
+  "marks": [
+    {
+      "type": "rect",
+      "from": {
+        "data": "sales"
+      },
+      "encode": {
+        "enter": {
+          "x": {
+            "scale": "x",
+            "field": "drink"
+          },
+          "width": {
+            "scale": "x",
+            "band": 1
+          },
+          "y": {
+            "scale": "y",
+            "field": "sales_usd"
+          },
+          "y2": {
+            "scale": "y",
+            "value": 0
+          },
+          "fill": {
+            "value": "#286053"
+          },
+          "tooltip": {
+            "signal": "datum.drink + \": $\" + datum.sales_usd"
+          }
+        }
+      }
+    }
+  ]
+}

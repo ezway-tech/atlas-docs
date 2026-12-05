@@ -1,0 +1,43 @@
+{
+  "$schema": "https://vega.github.io/schema/vega-lite/v6.json",
+  "title": "Saturday sales (USD)",
+  "data": {
+    "values": [
+      {
+        "day": "Saturday",
+        "drink": "Espresso",
+        "cups": 6,
+        "sales_usd": 15.0
+      },
+      {
+        "day": "Saturday",
+        "drink": "Latte",
+        "cups": 8,
+        "sales_usd": 32
+      },
+      {
+        "day": "Saturday",
+        "drink": "Iced tea",
+        "cups": 4,
+        "sales_usd": 12
+      }
+    ]
+  },
+  "mark": {
+    "type": "bar",
+    "tooltip": true,
+    "color": "#286053"
+  },
+  "encoding": {
+    "x": {
+      "field": "drink",
+      "type": "nominal",
+      "title": "Drink"
+    },
+    "y": {
+      "field": "sales_usd",
+      "type": "quantitative",
+      "title": "USD"
+    }
+  }
+}

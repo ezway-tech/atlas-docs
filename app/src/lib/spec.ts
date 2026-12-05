@@ -1,1 +1,1 @@
-export function looksLikeOpenApi(source:string){return /(^|\n)\s*(openapi|swagger)\s*:/.test(source);}
+export function looksLikeOpenApi(source:string){if(source.trimStart().startsWith('{')){try{const doc=JSON.parse(source);return typeof doc?.openapi==='string'||typeof doc?.swagger==='string';}catch{return false;}}return /(^|\n)\s*(openapi|swagger)\s*:/.test(source);}

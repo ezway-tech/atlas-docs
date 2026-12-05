@@ -1,3 +1,5 @@
+import {viewerFor} from './viewer-registry';
+import {convertArtifact} from './artifact-conversion';
 import path from 'node:path';
 import {mkdir, readFile, realpath, unlink, rmdir, writeFile, stat} from 'node:fs/promises';
 import type {NextRequest} from 'next/server';
@@ -26,10 +28,20 @@ export async function folderWorkspaceRequest(root:string,readOnly:boolean,seg:st
   const core=await loadCore();
   async function document(id:string){
     const file=filePath(id);
+    const format=viewerFor(file);
+    if(format&&!/\.(?:json|ya?ml)$/i.test(file)){
+      const target=await artifactPath(file),info=await stat(target);
+      return {id,title:path.basename(file),category:id.split('/').slice(0,-1).join('/'),kind:'md' as const,artifact:true,description:'',order:999,updatedAt:info.mtime.toISOString(),text:'',headings:[],raw:'',content:''};
+    }
     const {raw,version}=await core.readFolderDocument(root,file);
     const info=await stat(path.join(root,file));
     const doc=mapDoc(id,raw,info.mtime.toISOString());
     return {...doc,title:doc.title===id.split('/').at(-1)?path.basename(file):doc.title,version};
+  }
+  async function artifactPath(file:string){
+    const target=path.join(root,file);
+    if(file.split('/')[0].toLowerCase()==='db.json'||await realpath(target)!==target||!(await stat(target)).isFile())throw Error('Unavailable project file.');
+    return target;
   }
   async function directory(id:string){
     const target=!id||id==='project'?root:path.join(root,filePath(id));
@@ -78,9 +90,18 @@ export async function folderWorkspaceRequest(root:string,readOnly:boolean,seg:st
   }
   if(name==='docs'&&tail.length){
     const id=tail.join('/');
+    if(method==='GET'&&query.has('bytes')){
+      const file=filePath(id),format=viewerFor(file);
+      const sidecar=/\.(?:bin|png|jpe?g|webp|js|css)$/i.test(file);
+      if(!format&&!sidecar)return response({error:'Unsupported file.'},415);
+      const target=await artifactPath(file);
+      if((await stat(target)).size>50*1024*1024)return response({error:'File exceeds 50 MiB.'},413);
+      if(query.has('convert'))return convertArtifact(target,format?.engine||'');
+      return new Response(new Uint8Array(await readFile(target)),{headers:{'Content-Type':format?.mime||'application/octet-stream','Content-Disposition':'attachment','X-Content-Type-Options':'nosniff','Cache-Control':'no-store'}});
+    }
     if(method==='GET')return response(await document(id));
     if(method==='DELETE'){
-      await document(id);
+      if((await document(id)).artifact)return response({error:'Preview only.'},405);
       await unlink(path.join(root,filePath(id)));
       return response({ok:true});
     }
@@ -110,7 +131,7 @@ export async function folderWorkspaceRequest(root:string,readOnly:boolean,seg:st
         parent+='/'+segment(dir);
         folders.set(parent,{path:parent,title:dir,depth:index+2,icon:null,imageId:null});
       }
-      if(name==='folders'||!file.supported)continue;
+      if(name==='folders'||(!file.supported&&!viewerFor(file.path)))continue;
       try{
         if(name==='dashboard'){documentCount++;continue;}
         const {raw,content,...summary}=await document(parent+'/'+segment(parts.at(-1)!));
