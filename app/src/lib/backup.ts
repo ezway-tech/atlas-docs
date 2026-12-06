@@ -218,7 +218,7 @@ async function prepareImportStageFromCore(stage:string){
 
 async function libraryEmpty(){
  const db=await readDB();
- if(db.comments.length||db.assets.length||db.folders.length)return false;
+ if(db.terms?.length||db.comments.length||db.assets.length||db.folders.length)return false;
  for(const name of DIRS){
   try{if((await readdir(path.join(ROOT,name))).length)return false;}catch(e){if((e as NodeJS.ErrnoException).code!=='ENOENT')throw e;}
  }

@@ -44,6 +44,14 @@ export function assertDatabaseShape(value) {
   if (!Array.isArray(db.comments) || !Array.isArray(db.folders) || !Array.isArray(db.assets)) {
     throw new AtlasError('library.dbInvalid', 'Library database is missing required arrays.');
   }
+  if (db.terms != null && (!Array.isArray(db.terms) || db.terms.some(term =>
+    !term || !['id','name','definition','docId'].every(key => typeof term[key] === 'string')))) {
+    throw new AtlasError('library.dbInvalid', 'Library terms must contain valid dictionary entries.');
+  }
+  if (db.docTitles != null && (typeof db.docTitles !== 'object' || Array.isArray(db.docTitles) ||
+    Object.values(db.docTitles).some(title => typeof title !== 'string'))) {
+    throw new AtlasError('library.dbInvalid', 'Document display labels must be text.');
+  }
   if (db.navigationOrder != null && (typeof db.navigationOrder !== 'object' || Array.isArray(db.navigationOrder))) {
     throw new AtlasError('library.dbInvalid', 'Library navigationOrder must be an object.');
   }

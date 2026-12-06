@@ -88,13 +88,13 @@ export async function atlasFetch(input: string, init: RequestInit = {}) {
 
 export async function atlasJson<T>(input: string, init?: RequestInit): Promise<T> {
   const resp = await atlasFetch(input, init);
-  let data: {error?: string} = {};
+  let data: {error?: string;errorKey?:string} = {};
   try {
     data = await resp.json();
   } catch {
     throw Error('Response is not JSON');
   }
-  if (!resp.ok) throw Error(data.error || resp.statusText);
+  if (!resp.ok) throw Object.assign(Error(data.error || resp.statusText), {errorKey:data.errorKey});
   return data as T;
 }
 

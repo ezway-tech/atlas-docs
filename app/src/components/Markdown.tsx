@@ -23,6 +23,20 @@ import {useUiAppearance} from '@/lib/ui-theme';
 import {peekAtlasSession} from '@/lib/atlas-client';
 import {withMediaSession} from '@/lib/media-url';
 
+type Cell=React.ReactElement<{children?:React.ReactNode;rowSpan?:number;colSpan?:number}>;
+function elements(children:React.ReactNode){return React.Children.toArray(children).filter(React.isValidElement) as Cell[];}
+function ReadingTable({children}:{children:React.ReactNode}){
+ const {t}=useLocale(),[mode,setMode]=useState('grid'),[pinned,setPinned]=useState(false);
+ const sections=elements(children);
+ const rows=(tag:string)=>sections.filter(s=>s.type===tag).flatMap(s=>elements(s.props.children).map(row=>elements(row.props.children)));
+ const heads=rows('thead'),columns=heads[0]??[],body=rows('tbody');
+ const simple=heads.length===1&&columns.length>0&&body.every(row=>row.length===columns.length)&&[columns,...body].every(row=>row.every(c=>!(Number(c.props.colSpan)>1||Number(c.props.rowSpan)>1)));
+ const actions=<>{simple&&<select aria-label={t('view.mode')} value={mode} onChange={e=>setMode(e.target.value)}>{['grid','record','transpose'].map(v=><option key={v} value={v}>{t('view.'+v)}</option>)}</select>}
+ {mode==='grid'&&<UiButton aria-pressed={pinned} onClick={()=>setPinned(v=>!v)}>{t('view.pin')}</UiButton>}</>;
+ return <ExpandablePreview title={t('editor.format.table')} actions={actions}>{()=>mode==='record'&&simple?<div className="record-list">{body.map((row,i)=><dl key={i}>{row.map((cell,j)=><React.Fragment key={j}><dt>{columns[j].props.children}</dt><dd>{cell.props.children}</dd></React.Fragment>)}</dl>)}</div>:<div className={'markdown-table-scroll reading-table'+(pinned?' pin-first':'')} tabIndex={0}>
+ {mode==='transpose'&&simple?<table><tbody>{columns.map((col,j)=><tr key={j}><th scope="row">{col.props.children}</th>{body.map((row,i)=><td key={i}>{row[j].props.children}</td>)}</tr>)}</tbody></table>:<table>{children}</table>}</div>}</ExpandablePreview>;
+}
+
 function hash(t:string){let n=2166136261;for(const c of t){n=Math.imul(n^c.charCodeAt(0),16777619);}return (n>>>0).toString(36);}
 export function plain(node:React.ReactNode):string{if(typeof node==='string'||typeof node==='number')return String(node);if(Array.isArray(node))return node.map(plain).join('');if(React.isValidElement<{children?:React.ReactNode}>(node))return plain(node.props.children);return '';}
 export function blockId(value:string){return 'block-'+hash(value.slice(0,1000));}
@@ -92,18 +106,20 @@ function Diagram({code,onZoom,dark}:{code:string;onZoom:(svg:string,mode:ZoomMod
     })();
     return()=>{cancelled=true;};
   },[code,dark,paletteId]);
+  const [fit,setFit]=useState(false);
   const open=(mode:ZoomMode)=>{const html=ref.current?.innerHTML||'';if(html.includes('<svg'))onZoom(html,mode);};
-  return <div className="preview-card"><PreviewHeader title="Mermaid" expandLabel={t('reader.zoomDiagramFullscreen')} onExpand={error?undefined:()=>open('fullscreen')}/><div className="diagram">{error?<pre>{error}</pre>:<><UiButton type="button" className="diagram-open" aria-label={t('reader.zoomDiagram')} onClick={()=>open('medium')}><div className="diagram-scroll"><div ref={ref}/></div></UiButton></>}</div></div>;
+  return <div className="preview-card"><PreviewHeader title="Mermaid" actions={<UiButton aria-pressed={fit} onClick={()=>setFit(v=>!v)}>{t('view.fit')}</UiButton>} expandLabel={t('reader.zoomDiagramFullscreen')} onExpand={error?undefined:()=>open('fullscreen')}/><div className="diagram">{error?<pre>{error}</pre>:<><UiButton type="button" className="diagram-open" aria-label={t('reader.zoomDiagram')} onClick={()=>open('medium')}><div className={fit?'diagram-scroll fit-diagram':'diagram-scroll'}><div ref={ref}/></div></UiButton></>}</div></div>;
 }
 
-function FenceMonaco({value,language,dark,expanded}:{value:string;language:string;dark:boolean;expanded:boolean}){
+function FenceMonaco({value,language,dark,expanded,wrap}:{wrap:boolean;value:string;language:string;dark:boolean;expanded:boolean}){
   const apiRef=useRef<EditorRef|null>(null);
   const {scale}=useUiAppearance();
-  return <div className="md-monaco"><SourceEditor value={value} onChange={()=>{}} apiRef={apiRef} dark={dark} language={language} readOnly height={expanded?"calc(90dvh - 105px)":embedHeight(value,360,120,Math.round(18*scale))}/></div>;
+  return <div className="md-monaco"><SourceEditor value={value} onChange={()=>{}} apiRef={apiRef} wordWrap={wrap} dark={dark} language={language} readOnly height={expanded?"calc(90dvh - 105px)":embedHeight(value,360,120,Math.round(18*scale))}/></div>;
 }
 
 function Code({children,language,onZoom,dark}:{children:React.ReactNode;language:string;onZoom:(svg:string,mode:ZoomMode)=>void;dark:boolean}){
   const {t}=useLocale();
+  const [wrap,setWrap]=useState(false);
   const [copied,setCopied]=useState(false),value=String(children||'').replace(/\n$/,'');
   const lang=language.trim().toLowerCase();
   if(lang==='mermaid')return <Diagram code={value} onZoom={onZoom} dark={dark}/>;
@@ -112,8 +128,8 @@ function Code({children,language,onZoom,dark}:{children:React.ReactNode;language
   const monacoLang=monacoLanguage(lang);
   const copyTip=copied?t('common.copied'):t('common.copy');
   const copyButton=<Tooltip content={copyTip}><UiButton type="button" className="preview-icon-btn" aria-label={t('common.copy')} onClick={async()=>{await navigator.clipboard.writeText(value);setCopied(true);setTimeout(()=>setCopied(false),1100);}}>{copied?<Check size={14}/>:<Copy size={14}/>}</UiButton></Tooltip>;
-  return <ExpandablePreview title={language.toUpperCase()||'TEXT'} actions={copyButton}>{expanded=><div className={'code-block'+(monacoLang?' md-code-monaco':'')}>
-    {monacoLang?<FenceMonaco value={value} language={monacoLang} dark={dark} expanded={expanded}/>:<pre><code>{value}</code></pre>}
+  return <ExpandablePreview title={language.toUpperCase()||'TEXT'} actions={<><UiButton aria-pressed={wrap} onClick={()=>setWrap(v=>!v)}>{t('view.wrap')}</UiButton>{copyButton}</>}>{expanded=><div className={'code-block'+(monacoLang?' md-code-monaco':'')}>
+    {monacoLang?<FenceMonaco value={value} language={monacoLang} dark={dark} expanded={expanded} wrap={wrap}/>:<pre style={wrap?{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}:undefined}><code>{value}</code></pre>}
   </div>}</ExpandablePreview>;
 }
 
@@ -178,7 +194,7 @@ export default function Markdown({content,docId,comments=[],activeId,onComment,f
     h3:({children,...rest}:any)=>annotate('h3',children,rest),
     li:({children,...rest}:any)=>annotate('li',children,rest),
     blockquote:({children,...rest}:any)=>annotate('blockquote',children,rest),
-    table:({node:_,...props}:any)=><ExpandablePreview title={t('editor.format.table')}>{()=><div className="markdown-table-scroll"><table {...props}/></div>}</ExpandablePreview>,
+    table:({children}:any)=><ReadingTable>{children}</ReadingTable>,
     pre:({children}:any)=>{
       const code=children as React.ReactElement<{children:React.ReactNode;className?:string}>;
       if(React.isValidElement(code)){

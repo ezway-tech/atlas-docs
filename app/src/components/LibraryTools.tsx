@@ -4,6 +4,7 @@ import type {ReactNode} from 'react';
 import {useRouter} from 'next/navigation';
 import {
   Archive,
+  BookA,
   ChevronDown,
   Globe,
   HardDrive,
@@ -53,6 +54,9 @@ export default function LibraryTools({
         <>
           <MenuItem onSelect={() => router.push('/media')}>
             <Paperclip size={16} /> {t('utilities.menu.attachments')}
+          </MenuItem>
+          <MenuItem onSelect={() => router.push('/dictionary')}>
+            <BookA size={16} /> {t('terms.title')}
           </MenuItem>
           <MenuItem onSelect={onBackup}>
             <Archive size={16} /> {t('utilities.menu.backup')}

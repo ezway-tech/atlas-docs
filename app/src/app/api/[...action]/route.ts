@@ -1,3 +1,4 @@
+import {jsonRename} from '@/lib/document-label';
 import {folderWorkspaceRequest} from '@/lib/folder-workspace-api';
 import {loadCore} from '@/lib/load-core';
 import {ensureLibraryPrepared} from '@/lib/runtime-prepare';
@@ -29,7 +30,7 @@ type Params={params:Promise<{action:string[]}>};
 let updatePending=false;
 const json=(x:unknown,status=200)=>Response.json(x,{status,headers:{'Cache-Control':'no-store'}});
 const parts=async(c:Params)=>(await c.params).action;
-const DATA_ACTIONS=new Set(['folder-image','folder-files','docs','folders','settings','order','comments','history','links','dashboard','media','storage','backup']);
+const DATA_ACTIONS=new Set(['terms','folder-image','folder-files','docs','folders','settings','order','comments','history','links','dashboard','media','storage','backup']);
 /** GET /api/media/{uuid} bytes — browser img/video use rt/lib query instead of custom headers. */
 function isMediaBytesGet(name:string,method:string,seg:string[]){
   if(name==='folder-image'&&method==='GET')return true;
@@ -92,10 +93,30 @@ async function handler(req:NextRequest,c:Params){const seg=await parts(c),name=s
      }
    }
  }
+ if(name==='terms'){
+   if(method==='GET'&&seg.length===1)return json((await readDB()).terms??[]);
+   if(!((method==='POST'&&seg.length===1)||(['PATCH','DELETE'].includes(method)&&seg.length===2)))return json({error:'Unsupported dictionary operation.'},405);
+   const input=method==='DELETE'?{}:await body();
+   const clean=(value:unknown)=>typeof value==='string'?value.trim().normalize('NFC'):'';
+   const title=clean(input.name).replace(/\s+/g,' '),definition=clean(input.definition),docId=clean(input.docId);
+   if(method!=='DELETE'&&(!title||title.length>180||!definition||definition.length>10000||docId.length>2000))return json({errorKey:'terms.invalid'},400);
+   return withLibraryLock(()=>writeDB(db=>{
+     const terms=db.terms??=[],id=seg[1],item=terms.find(term=>term.id===id);
+     if(method!=='POST'&&!item)throw new AppError('terms.missing',404);
+     if(method==='DELETE')db.terms=terms.filter(term=>term.id!==id);
+     else{
+       if(terms.some(term=>term.id!==id&&term.name.toLowerCase()===title.toLowerCase()))throw new AppError('terms.duplicate',409);
+       const next={id:item?.id??crypto.randomUUID(),name:title,definition,docId};
+       db.terms=item?terms.map(term=>term.id===id?next:term):[...terms,next];
+     }
+     return json(db.terms);
+   }));
+ }
  if(name==='docs'){
    if(method==='GET'&&seg.length===1)return json(await listDocs(localeFromRequest(req)));
    if(method==='POST'&&seg.length===1){const o=await body();const kind=o.kind==='yaml'||o.kind==='sql'||o.kind==='json'?o.kind:'md';return json(await createDoc(String(o.folder),String(o.title),kind));}
    const id=seg.slice(1).join('/');safeDoc(id);
+   if(method==='PATCH')return jsonRename(id,(await req.json()).title,getDoc);
    if(method==='GET')return json(await getDoc(id));if(method==='PUT'){const o=await body();return json(await saveDoc(id,String(o.raw)));}if(method==='DELETE')return json(await deleteDoc(id));
  }
  if(name==='folders'){

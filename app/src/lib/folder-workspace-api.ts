@@ -1,3 +1,4 @@
+import {jsonRename} from '@/lib/document-label';
 import {viewerFor} from './viewer-registry';
 import path from 'node:path';
 import {mkdir, readFile, realpath, unlink, rmdir, writeFile, stat} from 'node:fs/promises';
@@ -24,6 +25,16 @@ const response=(data:unknown,status=200)=>Response.json(data,{status});
 export async function folderWorkspaceRequest(root:string,readOnly:boolean,seg:string[],req:NextRequest){
   const [name,...tail]=seg, method=req.method, query=req.nextUrl.searchParams;
   if(readOnly&&method!=='GET')return response({error:'This folder is read only. Grant write access and reopen it to make changes.'},403);
+  async function metadata(){
+    if(!readOnly)return readDB();
+    try{
+      const target=path.join(root,'db.json');
+      if(await realpath(target)!==target)return {};
+      const data=JSON.parse(await readFile(target,'utf8'));
+      return data?.schemaVersion===2&&data.layout==='atlas-folder-v1'?data:{};
+    }catch{return {};}
+  }
+  if(name==='terms')return readOnly?response((await metadata()).terms??[]):null;
   const core=await loadCore();
   async function document(id:string){
     const file=filePath(id);
@@ -37,6 +48,7 @@ export async function folderWorkspaceRequest(root:string,readOnly:boolean,seg:st
     const doc=mapDoc(id,raw,info.mtime.toISOString());
     return {...doc,title:doc.title===id.split('/').at(-1)?path.basename(file):doc.title,version};
   }
+  async function namedDocument(id:string){const doc=await document(id);return {...doc,title:(await metadata()).docTitles?.[id]??doc.title};}
   async function artifactPath(file:string){
     const target=path.join(root,file);
     if(file.split('/')[0].toLowerCase()==='db.json'||await realpath(target)!==target||!(await stat(target)).isFile())throw Error('Unavailable project file.');
@@ -97,10 +109,12 @@ export async function folderWorkspaceRequest(root:string,readOnly:boolean,seg:st
       if((await stat(target)).size>50*1024*1024)return response({error:'File exceeds 50 MiB.'},413);
       return new Response(new Uint8Array(await readFile(target)),{headers:{'Content-Type':format?.mime||'application/octet-stream','Content-Disposition':'attachment','X-Content-Type-Options':'nosniff','Cache-Control':'no-store'}});
     }
-    if(method==='GET')return response(await document(id));
+    if(method==='PATCH')return jsonRename(id,(await req.json()).title,document);
+    if(method==='GET')return response(await namedDocument(id));
     if(method==='DELETE'){
       if((await document(id)).artifact)return response({error:'Preview only.'},405);
       await unlink(path.join(root,filePath(id)));
+      await writeDB(db=>{if(db.docTitles)delete db.docTitles[id];db.settings.pinnedFolders=db.settings.pinnedFolders.filter(key=>key!=='doc:'+id);for(const list of Object.values(db.navigationOrder)){const i=list.indexOf('doc:'+id);if(i>=0)list.splice(i,1);}});
       return response({ok:true});
     }
     if(method==='PUT'){
@@ -108,7 +122,7 @@ export async function folderWorkspaceRequest(root:string,readOnly:boolean,seg:st
       if(typeof raw!=='string'||typeof version!=='string')return response({error:'Reload the document before saving.'},400);
       return withLibraryLock(async()=>{
         const result=await core.saveFolderDocument(root,filePath(id),raw,version);
-        return result.conflict?response({error:'The file changed on disk. Copy your draft before reloading.'},409):response(await document(id));
+        return result.conflict?response({error:'The file changed on disk. Copy your draft before reloading.'},409):response(await namedDocument(id));
       });
     }
   }
@@ -139,10 +153,10 @@ export async function folderWorkspaceRequest(root:string,readOnly:boolean,seg:st
         docs.push({id,title:parts.at(-1)!,category:parent,kind:'md',description:'Cannot read this file. Check its permissions, size and UTF-8 encoding, then reopen it.',order:999,updatedAt:'',text:'',headings:[]});
       }
     }
-    if(name==='docs')return response(docs);
+    if(name==='docs'){const titles=(await metadata()).docTitles;return response(docs.map(doc=>({...doc,title:titles?.[doc.id]??doc.title})));}
     if(name==='folders'){
-      const saved=readOnly?[]:(await readDB()).folders;
-      return response([...folders.values()].map(folder=>({...folder,...saved.find(item=>item.path===folder.path)})));
+      const saved=(await metadata()).folders??[];
+      return response([...folders.values()].map(folder=>({...folder,...saved.find((item:Folder)=>item.path===folder.path)})));
     }
     const db=readOnly?null:await readDB();
     return response({docs:documentCount,folders:folders.size,topics:1,assets:db?.assets.length||0,comments:db?.comments.length||0});
@@ -153,7 +167,7 @@ export async function folderWorkspaceRequest(root:string,readOnly:boolean,seg:st
       return withLibraryLock(async()=>{
         const file=filePath(id), revision=await core.folderRevision(root,file,version);
         const saved=await core.saveFolderDocument(root,file,revision.raw,baseHash);
-        return saved.conflict?response({error:'The file changed on disk.'},409):response(await document(id));
+        return saved.conflict?response({error:'The file changed on disk.'},409):response(await namedDocument(id));
       });
     }
     const file=filePath(query.get('id')||'');
@@ -165,12 +179,20 @@ export async function folderWorkspaceRequest(root:string,readOnly:boolean,seg:st
   }
   if(name==='order'&&method==='PUT'){
     const {kind,parent,items}=await req.json();
-    if(!['docs','folders'].includes(kind)||typeof parent!=='string'||!Array.isArray(items)||!items.every(item=>typeof item==='string'))return response({error:'Invalid order.'},400);
+    if(!['docs','folders','mixed'].includes(kind)||typeof parent!=='string'||!Array.isArray(items)||new Set(items).size!==items.length||!items.every(item=>typeof item==='string'))return response({error:'Invalid order.'},400);
+    if(kind==='mixed'){
+      const listing=await core.listFolderFiles(root);
+      const nodeId=(relative:string)=>'project/'+relative.split('/').map(segment).join('/');
+      const keys=['folder:project',...(listing.directories??[]).map((dir:string)=>'folder:'+nodeId(dir)),...listing.files.filter((file:{path:string;supported:boolean})=>file.supported||viewerFor(file.path)).map((file:{path:string})=>'doc:'+nodeId(file.path))];
+      const expected=keys.filter(key=>key.slice(key.indexOf(':')+1).split('/').slice(0,-1).join('/')===parent);
+      const requested=new Set(items);
+      if(expected.length!==items.length||expected.some(key=>!requested.has(key)))return response({error:'Order must contain all siblings.'},409);
+    }
     return response(await writeDB(db=>{db.navigationOrder[kind+':'+parent]=items;return items;}));
   }
   if(['settings','order','comments'].includes(name)){
     if(!readOnly)return null;
-    return response(name==='settings'?defaults:name==='order'?{}:[]);
+    const saved=await metadata();return response(name==='settings'?{...defaults,...saved.settings}:name==='order'?saved.navigationOrder??{}:[]);
   }
   if(name==='links'){
     const id=query.get('id')||'', source=filePath(id);

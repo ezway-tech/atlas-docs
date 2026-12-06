@@ -13,7 +13,18 @@ export async function history(id:string){safeDoc(id);const dir=fsPath.join(histo
 export async function historyDetail(id:string,cursor?:string|null){const versions=await history(id);const dir=fsPath.join(historyRoot,...id.split('/'));const sizes=await Promise.all(versions.map(async n=>{try{return(await stat(fsPath.join(dir,n))).size;}catch{return 0;} }));const totalBytes=sizes.reduce((a,b)=>a+b,0);let start=0;if(cursor){const idx=versions.indexOf(cursor);if(idx>=0)start=idx+1;}const slice=versions.slice(start,start+PAGE);const items:HistoryItem[]=await Promise.all(slice.map(async(name,i)=>{const meta=await readMeta(dir,name);return{id:name,capturedAt:meta.capturedAt,reason:meta.reason,sizeBytes:sizes[start+i]};}));return{items,totalCount:versions.length,totalBytes,limits:effectiveHistoryLimits((await readDB()).settings),nextCursor:start+PAGE<versions.length&&items.length?items[items.length-1].id:null};}
 export async function revisionRaw(id:string,name:string){safeDoc(id);if(!/^[\w-]+_[0-9a-f-]{36}\.md$/.test(name)||name.includes('..'))throw Error('Invalid revision');try{return await readFile(fsPath.join(historyRoot,...id.split('/'),name),'utf8');}catch(e){if((e as NodeJS.ErrnoException).code==='ENOENT')throw new HttpError('Revision not found',404);throw e;}}
 export async function restore(id:string,name:string,baseHash?:string){return saveDoc(id,await revisionRaw(id,name),'restore',baseHash);}
-export async function reorder(parent:string,kind:'docs'|'folders',items:string[]){return withLibraryLock(async()=>{if(parent)safeFolder(parent);if(!['docs','folders'].includes(kind)||!Array.isArray(items)||new Set(items).size!==items.length)throw Error('Invalid order');const siblings=kind==='docs'?(await listDocs()).filter(x=>x.id.split('/').slice(0,-1).join('/')===parent).map(x=>x.id):(await listFolders()).filter(x=>x.path.split('/').slice(0,-1).join('/')===parent).map(x=>x.path);if(siblings.length!==items.length||siblings.some(x=>!items.includes(x)))throw Error('Order must contain all siblings');return writeDB(d=>{d.navigationOrder[`${kind}:${parent}`]=items;return items;});});}
+export async function reorder(parent:string,kind:'docs'|'folders'|'mixed',items:string[]){
+ return withLibraryLock(async()=>{
+   if(parent)safeFolder(parent);
+   if(!['docs','folders','mixed'].includes(kind)||!Array.isArray(items)||new Set(items).size!==items.length)throw Error('Invalid order');
+   const documents=kind==='folders'?[]:(await listDocs()).filter(doc=>doc.category===parent);
+   const folders=kind==='docs'?[]:(await listFolders()).filter(folder=>path.dirname(folder.path)===(parent||'.'));
+   const siblings=[...documents.map(doc=>kind==='mixed'?'doc:'+doc.id:doc.id),...folders.map(folder=>kind==='mixed'?'folder:'+folder.path:folder.path)];
+   const requested=new Set(items);
+   if(siblings.length!==items.length||siblings.some(key=>!requested.has(key)))throw Error('Order must contain all siblings');
+   return writeDB(db=>{db.navigationOrder[kind+':'+parent]=items;return items;});
+ });
+}
 function normalize(target:string,docId:string,known:Set<string>){let name=target.split(/[?#]/)[0].replace(/\.md$/i,'').trim();if(name.startsWith('http')||!name)return null;let resolved=name.startsWith('/docs/')?name.slice(6):name.startsWith('/')?name.slice(1):path.normalize(path.join(path.dirname(docId),name));if(known.has(name))resolved=name;return known.has(resolved)?resolved:null;}
 let linkCache:{version:number;edges:Map<string,Set<string>>}|null=null;
 function brief(doc:DocInfo){const {content:_c,raw:_r,...summary}=doc;return summary;}

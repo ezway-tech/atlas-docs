@@ -136,6 +136,7 @@ export async function inspectLibrary(libraryRoot) {
     dbInfo.db.assets.length === 0 &&
     dbInfo.db.folders.length === 0 &&
     dbInfo.db.comments.length === 0 &&
+    !dbInfo.db.terms?.length &&
     !anyDataContent;
 
   if (version == null) {

@@ -7,7 +7,7 @@ Atlas Docs organizes a local document library. The interface supports Vietnamese
 
 Use the **?** button in the folder tree or comments panel to open its tips. Press **Escape** to return to the workspace.
 
-Use the expand button to view a table, code block, diagram or media preview in a larger window. Press Escape to return. Wide tables scroll sideways on small screens.
+Use the expand button to view a table, code block, diagram or media preview in a larger window. Press Escape to return. Use the table view selector to read each row as labeled fields or swap rows and columns. Grid view keeps the column headers visible and can pin the first column. Code previews offer line wrapping, and Mermaid diagrams can fit the available width.
 
 ## Manage projects
 
@@ -66,7 +66,7 @@ For two projects at once, start two CLI processes with different `--data-dir` an
 The numbered outlines locate the library navigation and the reading side panel. Use the tree to open an article, then its contents to jump to a heading.
 
 
-Use folder actions to create a **Subfolder**, change **Rename / cover**, or choose an icon. The library supports up to three folder levels. Drag sibling **folders** or **documents** in the library tree to change their order (saved in the project). Drag the right-panel tabs (**Contents** / **Comments**) to reorder them on this browser. You can also drag the sidebar section headers (Hidden / Pinned / Topics) and items in the Pinned or Hidden lists.
+Use folder actions to create a **Subfolder**, change **Rename / cover**, or choose an icon. The library supports up to three folder levels. Drag the grip beside a folder or document and drop it above or below another item with the same parent. Folders and documents can be mixed. The row menu also has **Move up** and **Move down**. Open a document row menu to rename its display label, copy its link, or pin it. Renaming the label preserves its file name and links. Drag the right-panel tabs (**Contents** / **Comments**) to reorder them on this browser. You can also drag the sidebar section headers (Hidden / Pinned / Topics) and items in the Pinned or Hidden lists.
 
 Use **Pin** for frequent destinations and **Hide from sidebar** to reduce clutter. Hidden folders remain in the library and can be shown again from the dashboard. Hiding is not access control or deletion. A folder must be empty before it can be deleted.
 
@@ -98,6 +98,10 @@ Open a file from an in-place project tree or select an upload in Resources. Use 
 - Mermaid, PlantUML, Graphviz, BPMN, Draw.io, Excalidraw and XMind run directly in the browser with pan/zoom, node search, inspector panels, and SVG or PNG export.
 - Jupyter displays saved cells with a heading outline, code/output toggles, and code copy. Vega and Vega-Lite support chart interaction and image export.
 - MP4, WebM, MP3 and WAV use the media player. Playback depends on browser codec support. Rotate glTF, GLB or STL models by dragging, switch wireframe/grid/camera presets, or double-click to reset. GeoJSON displays a searchable feature list, local geometry, and feature properties.
+
+## Project dictionary
+
+Open **Utilities → Project dictionary** to find, add, edit, or delete terms. Each term has a definition and can link to a project document. Select text while reading Markdown and choose **Look up term**. If no term matches, search the project documents. Read-only projects support lookup.
 
 ## Search
 

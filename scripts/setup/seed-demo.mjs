@@ -71,7 +71,7 @@ async function assertEmpty(root){
     if(entry.name==='.atlas'&&entry.isDirectory())continue;
     if(entry.name==='db.json'&&entry.isFile()){
       const db=JSON.parse(await readFile(path.join(root,entry.name),'utf8'));
-      if(!['assets','folders','comments'].every(k=>Array.isArray(db[k])&&db[k].length===0))throw Error('Library is not empty');
+      if(db.terms?.length||!['assets','folders','comments'].every(k=>Array.isArray(db[k])&&db[k].length===0))throw Error('Library is not empty');
     }else if(['docs','uploads','history'].includes(entry.name)&&entry.isDirectory()){
       if((await readdir(path.join(root,entry.name))).length)throw Error('Library is not empty');
     }else throw Error('Library contains existing files: '+entry.name);

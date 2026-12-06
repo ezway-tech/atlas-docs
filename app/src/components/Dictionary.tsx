@@ -1,0 +1,274 @@
+'use client';
+import {useCallback,useEffect,useMemo,useRef,useState,type RefObject} from 'react';
+import Link from 'next/link';
+import {AlertCircle,ArrowRight,BookA,FileText,MessageSquarePlus,Pencil,Plus,Search,Trash2,X} from 'lucide-react';
+import {atlasJson} from '@/lib/atlas-client';
+import type {DocInfo,Term} from '@/lib/types';
+import {useApiError,useLocale} from './LocaleProvider';
+import {Tooltip} from './Tooltip';
+import {ConfirmDialog,Dialog} from './ui/dialog';
+import {Button,Field,IconButton,Input,Textarea} from './ui/controls';
+import {Select} from './ui/select';
+
+export function SelectionTools({reader,lookup,comment}:{reader:RefObject<HTMLDivElement|null>;lookup:(q:string)=>void;comment?:()=>void}){
+ const {t}=useLocale();
+ const [hit,setHit]=useState<{q:string;x:number;y:number}|null>(null);
+ useEffect(()=>{
+  const update=()=>{
+   const s=window.getSelection(),q=s?.toString().trim();
+   if(!s?.rangeCount||!q||q.length>500||!reader.current?.contains(s.anchorNode)||!reader.current.contains(s.focusNode)){setHit(null);return;}
+   const range=s.getRangeAt(0),node=range.commonAncestorContainer;
+   if(!(node instanceof Element?node:node.parentElement)?.closest('.markdown-body')){setHit(null);return;}
+   const box=range.getBoundingClientRect();
+   if(!box.width&&!box.height){setHit(null);return;}
+   const width=comment?88:48;
+   const x=Math.max(8,Math.min(box.left,innerWidth-width-8));
+   const y=box.top>=54?box.top-48:Math.min(innerHeight-52,box.bottom+8);
+   setHit({q,x,y});
+  };
+  const hide=()=>setHit(null);
+  document.addEventListener('selectionchange',update);
+  window.addEventListener('scroll',hide,true);
+  window.addEventListener('resize',hide);
+  return ()=>{
+   document.removeEventListener('selectionchange',update);
+   window.removeEventListener('scroll',hide,true);
+   window.removeEventListener('resize',hide);
+  };
+ },[reader,comment]);
+ if(!hit)return null;
+ return (
+  <div className="term-selection" role="toolbar" aria-label={t('terms.title')} style={{left:hit.x,top:hit.y}} onMouseDown={e=>e.preventDefault()}>
+   <Tooltip content={t('terms.lookup')}>
+    <IconButton label={t('terms.lookup')} onClick={()=>{lookup(hit.q);setHit(null);}}>
+     <BookA size={16}/>
+    </IconButton>
+   </Tooltip>
+   {comment&&(
+    <Tooltip content={t('terms.comment')}>
+     <IconButton label={t('terms.comment')} onClick={()=>{comment();setHit(null);}}>
+      <MessageSquarePlus size={16}/>
+     </IconButton>
+    </Tooltip>
+   )}
+  </div>
+ );
+}
+
+const EMPTY_TERM:Term={id:'',name:'',definition:'',docId:''};
+const NO_DOC='__none__';
+
+export default function Dictionary({initialQuery,docs,readOnly,search}:{initialQuery:string;docs:DocInfo[];readOnly:boolean;search:(q:string)=>void}){
+ const {t,compareText,lowerText}=useLocale();
+ const formatError=useApiError();
+ const [terms,setTerms]=useState<Term[]>([]);
+ const [q,setQ]=useState(initialQuery);
+ const [draft,setDraft]=useState<Term|null>(null);
+ const [remove,setRemove]=useState<Term|null>(null);
+ const [error,setError]=useState('');
+ const [modalError,setModalError]=useState('');
+ const [busy,setBusy]=useState(false);
+ const [loading,setLoading]=useState(true);
+ const searchRef=useRef<HTMLInputElement>(null);
+
+ useEffect(()=>{setQ(initialQuery);},[initialQuery]);
+
+ const refresh=useCallback(async()=>{
+  setError('');
+  setLoading(true);
+  try{
+   setTerms(await atlasJson<Term[]>('/api/terms'));
+  }catch(e){
+   setError(formatError(e));
+  }finally{
+   setLoading(false);
+  }
+ },[formatError]);
+
+ useEffect(()=>{void refresh();},[refresh]);
+
+ const docMap=useMemo(()=>new Map(docs.map(d=>[d.id,d])),[docs]);
+ const needle=lowerText(q.trim().normalize());
+ const matches=useMemo(()=>
+  terms
+   .filter(x=>!needle||lowerText(x.name).includes(needle)||lowerText(x.definition).includes(needle))
+   .sort((a,b)=>Number(lowerText(b.name)===needle)-Number(lowerText(a.name)===needle)||compareText(a.name,b.name)),
+  [terms,needle,lowerText,compareText]
+ );
+
+ const openDraft=(term:Term)=>{
+  setModalError('');
+  setDraft({...term});
+ };
+
+ const closeDraft=()=>{
+  if(busy)return;
+  setModalError('');
+  setDraft(null);
+ };
+
+ const save=async(term:Term,method:'POST'|'PATCH'|'DELETE')=>{
+  setBusy(true);
+  if(method==='DELETE')setError('');
+  else setModalError('');
+  try{
+   const rows=await atlasJson<Term[]>('/api/terms'+(term.id?'/'+term.id:''),{
+    method,
+    headers:{'Content-Type':'application/json'},
+    body:method==='DELETE'?undefined:JSON.stringify(term),
+   });
+   setTerms(rows);
+   if(method!=='DELETE'&&needle&&!lowerText(term.name).includes(needle)&&!lowerText(term.definition).includes(needle))setQ('');
+   setDraft(null);
+   setRemove(null);
+  }catch(e){
+   const msg=formatError(e);
+   if(method==='DELETE'){setError(msg);setRemove(null);}
+   else setModalError(msg);
+  }finally{
+   setBusy(false);
+  }
+ };
+
+ return (
+  <div className="resource-library dictionary-page">
+   <div className="resource-header">
+    <div>
+     <span className="resource-eyebrow">{t('terms.eyebrow')}</span>
+     <h1>{t('terms.title')}</h1>
+     <p>{t('terms.blurb')}</p>
+    </div>
+    {!readOnly&&(
+     <div className="resource-header-actions">
+      <Button variant="primary" disabled={loading} onClick={()=>openDraft({...EMPTY_TERM,name:q.trim()})}>
+       <Plus size={17}/> {t('terms.add')}
+      </Button>
+     </div>
+    )}
+   </div>
+
+   <div className="resource-summary">
+    <span>{t('terms.summary.count',{count:terms.length})}</span>
+    {needle&&<span>{t('terms.summary.matches',{count:matches.length})}</span>}
+   </div>
+
+   <div className="resource-toolbar dictionary-toolbar">
+    <label className="resource-search">
+     <Search size={18}/>
+     <Input ref={searchRef} aria-label={t('terms.lookup')} placeholder={t('terms.lookup')} value={q} onChange={e=>setQ(e.target.value)}/>
+     {q&&(
+      <IconButton label={t('common.close')} className="dictionary-clear" onClick={()=>{setQ('');searchRef.current?.focus();}}>
+       <X size={15}/>
+      </IconButton>
+     )}
+    </label>
+    {q.trim()&&(
+     <Button variant="secondary" onClick={()=>search(q.trim())}>
+      <Search size={15}/> {t('terms.searchDocs')}
+     </Button>
+    )}
+   </div>
+
+   {error?(
+    <div className="resource-empty" role="alert">
+     <AlertCircle size={32}/>
+     <p>{error}</p>
+     <Button variant="ghost" onClick={()=>void refresh()}>{t('common.retry')}</Button>
+    </div>
+   ):loading?(
+    <div className="resource-empty" role="status">{t('common.loading')}</div>
+   ):!matches.length?(
+    <div className="resource-empty">
+     <BookA size={42}/>
+     <h3>{needle?t('terms.missing'):t('terms.empty')}</h3>
+     <p>{needle?t('terms.missingHint'):t('terms.emptyHint')}</p>
+     <div className="dictionary-empty-actions">
+      {q.trim()&&(
+       <Button variant="secondary" onClick={()=>search(q.trim())}>
+        <Search size={15}/> {t('terms.searchDocs')}
+       </Button>
+      )}
+      {!readOnly&&(
+       <Button variant="primary" onClick={()=>openDraft({...EMPTY_TERM,name:q.trim()})}>
+        <Plus size={16}/> {t('terms.add')}
+       </Button>
+      )}
+     </div>
+    </div>
+   ):(
+    <div className="dictionary-list">
+     {matches.map(term=>{
+      const linkedDoc=term.docId?docMap.get(term.docId):undefined;
+      return (
+       <article className="dictionary-card" key={term.id}>
+        <div className="dictionary-card-head">
+         <h2>{term.name}</h2>
+         {!readOnly&&(
+          <div className="dictionary-card-actions">
+           <Tooltip content={t('common.edit')}>
+            <IconButton label={t('common.edit')} onClick={()=>openDraft(term)}>
+             <Pencil size={15}/>
+            </IconButton>
+           </Tooltip>
+           <Tooltip content={t('common.delete')}>
+            <IconButton label={t('common.delete')} className="resource-delete" onClick={()=>setRemove(term)}>
+             <Trash2 size={15}/>
+            </IconButton>
+           </Tooltip>
+          </div>
+         )}
+        </div>
+        <p className="dictionary-definition">{term.definition}</p>
+        {linkedDoc&&(
+         <Link className="dictionary-doc-link" href={'/docs/'+linkedDoc.id}>
+          <FileText size={14}/>
+          <span>{linkedDoc.title}</span>
+          <ArrowRight size={13}/>
+         </Link>
+        )}
+       </article>
+      );
+     })}
+    </div>
+   )}
+
+   {draft&&(
+    <Dialog title={draft.id?t('terms.edit'):t('terms.add')} busy={busy} onOpenChange={v=>{if(!v)closeDraft();}}>
+     <form className="modal dictionary-modal" data-ui-block-shortcuts="" onSubmit={e=>{e.preventDefault();void save(draft,draft.id?'PATCH':'POST');}}>
+      <div className="modal-heading">
+       <h2>{draft.id?t('terms.edit'):t('terms.add')}</h2>
+       <IconButton label={t('common.close')} disabled={busy} onClick={closeDraft}>
+        <X size={18}/>
+       </IconButton>
+      </div>
+      {modalError&&<p className="dictionary-error" role="alert">{modalError}</p>}
+      <Field label={t('terms.name')}>
+       <Input autoFocus required maxLength={180} value={draft.name} onChange={e=>setDraft({...draft,name:e.target.value})}/>
+      </Field>
+      <Field label={t('terms.definition')}>
+       <Textarea required maxLength={10000} rows={5} value={draft.definition} onChange={e=>setDraft({...draft,definition:e.target.value})}/>
+      </Field>
+      <Field label={t('terms.document')}>
+       <Select
+        label={t('terms.document')}
+        value={draft.docId||NO_DOC}
+        onValueChange={v=>setDraft({...draft,docId:v===NO_DOC?'':v})}
+        options={[{value:NO_DOC,label:'—'},...docs.map(d=>({value:d.id,label:d.title}))]}
+       />
+      </Field>
+      <div className="modal-actions">
+       <Button variant="ghost" disabled={busy} onClick={closeDraft}>{t('common.cancel')}</Button>
+       <Button variant="primary" disabled={busy||!draft.name.trim()||!draft.definition.trim()} type="submit">{t('common.save')}</Button>
+      </div>
+     </form>
+    </Dialog>
+   )}
+
+   {remove&&(
+    <ConfirmDialog title={t('common.delete')} danger busy={busy} onCancel={()=>setRemove(null)} onConfirm={()=>void save(remove,'DELETE')}>
+     <p>{remove.name}</p>
+    </ConfirmDialog>
+   )}
+  </div>
+ );
+}
