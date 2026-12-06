@@ -905,6 +905,7 @@ const messages:Messages={
  "preview.zoom.fullscreen":"全屏",
  "preview.zoom.medium":"中框",
  "preview.zoom.scaleAria":"缩放级别",
+ "preview.zoom.pan":"拖动与缩放（中键拖动、Alt+拖动或空格+拖动）",
  "docKind.openapi.loading":"开张大摇大摆…",
  "docKind.openapi.notDoc":"YAML 不是单个文档",
  "docKind.openapi.invalid":"无效的 YAML",

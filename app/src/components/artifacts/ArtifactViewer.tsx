@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, ChevronLeft, ChevronRight, Copy, Download } from 'lucide-react';
 import { viewerFor } from '@/lib/viewer-registry';
 import { PALETTE_MAP } from '@/lib/ui-appearance-tokens';
@@ -12,7 +12,21 @@ import { Button, IconButton } from '../ui/controls';
 import { Select } from '../ui/select';
 import { Tooltip } from '../Tooltip';
 import { useLocale } from '../LocaleProvider';
+import { PreviewZoomStage, usePreviewZoom, type PreviewZoomHandle } from '../PreviewZoom';
 import { loadPreview } from './load-preview';
+
+const BUILTIN_ZOOM_ENGINES = new Set([
+  'mermaid',
+  'dot',
+  'plantuml',
+  'excalidraw',
+  'xmind',
+  'bpmn',
+  'drawio',
+  'docx',
+  'geo',
+  'model',
+]);
 type ViewerAction = { id: string; label: string; pressed?: boolean };
 type ViewerControls = {
   select?: { label: string; value: string; options: { value: string; label: string }[] } | null;
@@ -47,6 +61,9 @@ export default function ArtifactViewer({
     [url, setUrl] = useState(''),
     [error, setError] = useState('');
   const [viewerControls, setViewerControls] = useState<ViewerControls | null>(null);
+  const [builtinZoom, setBuiltinZoom] = useState({ scale: 1, min: 0.1, max: 5 });
+  const stageZoom = usePreviewZoom();
+  const { setScale: setStageScale, setPanMode: setStagePan } = stageZoom;
   useEffect(() => {
     const abort = new AbortController();
     let object = '';
@@ -57,6 +74,9 @@ export default function ArtifactViewer({
     setUrl('');
     setMode('preview');
     setViewerControls(null);
+    setBuiltinZoom({ scale: 1, min: 0.1, max: 5 });
+    setStageScale(1);
+    setStagePan(false);
     loadPreview(name, src, source, abort.signal, (text) => {
       if (!abort.signal.aborted) setRaw(text);
     })
@@ -93,6 +113,11 @@ export default function ArtifactViewer({
           nav: event.data.nav || null,
           actions: Array.isArray(event.data.actions) ? event.data.actions : null,
         });
+      } else if (event.data?.action === 'zoomState') {
+        const scale = Number(event.data.scale || 1);
+        const min = Number(event.data.min || 0.1);
+        const max = Number(event.data.max || 5);
+        setBuiltinZoom({ scale, min, max });
       }
     }
     window.addEventListener('message', onMessage);
@@ -128,23 +153,23 @@ export default function ArtifactViewer({
       setError((e as Error).message);
     }
   }
+  const modeControls = viewerFor(name)?.text ? (
+    <span className="preview-mode-group" role="group" aria-label={t('editor.mode.label')}>
+      {(['source', 'preview', 'split'] as const).map((m) => (
+        <Button key={m} className="preview-mode-btn" aria-pressed={m === mode} onClick={() => setMode(m)}>
+          {t(
+            m === 'source'
+              ? 'editor.mode.source'
+              : m === 'split'
+                ? 'editor.mode.split'
+                : 'editor.mode.preview',
+          )}
+        </Button>
+      ))}
+    </span>
+  ) : null;
   const actions = (
     <>
-      {viewerFor(name)?.text && (
-        <span className="preview-mode-group" role="group" aria-label={t('editor.mode.label')}>
-          {(['source', 'preview', 'split'] as const).map((m) => (
-            <Button key={m} className="preview-mode-btn" aria-pressed={m === mode} onClick={() => setMode(m)}>
-              {t(
-                m === 'source'
-                  ? 'editor.mode.source'
-                  : m === 'split'
-                    ? 'editor.mode.split'
-                    : 'editor.mode.preview',
-              )}
-            </Button>
-          ))}
-        </span>
-      )}
       {data &&
         mode !== 'source' &&
         ['bpmn', 'dot', 'drawio', 'excalidraw', 'mermaid', 'plantuml', 'xmind'].includes(data.engine) && (
@@ -181,13 +206,51 @@ export default function ArtifactViewer({
       </Tooltip>
     </>
   );
+  const isBuiltinZoom = Boolean(data && BUILTIN_ZOOM_ENGINES.has(data.engine));
+  const builtinZoomHandle = useMemo<PreviewZoomHandle>(
+    () => ({
+      scale: builtinZoom.scale,
+      min: builtinZoom.min,
+      max: builtinZoom.max,
+      onZoomOut: () => frame.current?.contentWindow?.postMessage({ action: 'zoomOut' }, '*'),
+      onZoomIn: () => frame.current?.contentWindow?.postMessage({ action: 'zoomIn' }, '*'),
+      onReset: () => frame.current?.contentWindow?.postMessage({ action: 'zoomReset' }, '*'),
+    }),
+    [builtinZoom],
+  );
+  const zoomHandle = mode !== 'source' && data ? (isBuiltinZoom ? builtinZoomHandle : stageZoom.handle) : undefined;
+  const showSubbar =
+    mode !== 'source' && Boolean(viewerControls?.select || viewerControls?.nav || viewerControls?.actions?.length);
+  const renderIframe = (fullHeight = false) => (
+    <iframe
+      ref={frame}
+      title={name}
+      referrerPolicy="no-referrer"
+      sandbox={data?.engine === 'html' ? 'allow-scripts' : 'allow-scripts allow-downloads'}
+      style={{
+        width: '100%',
+        height: fullHeight ? '100%' : '52vh',
+        border: 0,
+        display: 'block',
+      }}
+      srcDoc={data?.frame}
+      onLoad={(e) => {
+        if (data?.engine === 'html' || e.currentTarget.dataset.sent || !data) return;
+        e.currentTarget.dataset.sent = 'true';
+        e.currentTarget.contentWindow?.postMessage(
+          { name, text: data.text, bytes: data.bytes, assets: data.assets, dark: effectiveDark, theme: themeTokens },
+          '*',
+        );
+      }}
+    />
+  );
   return (
-    <ExpandablePreview title={name} actions={actions} pauseInline>
+    <ExpandablePreview title={name} center={modeControls} actions={actions} zoom={zoomHandle} pauseInline>
       {(expanded) => (
         <div className="artifact-body">
-          {mode !== 'source' && (viewerControls?.select || viewerControls?.nav || viewerControls?.actions?.length) && (
+          {showSubbar && (
             <div className="artifact-subbar">
-              {viewerControls.nav && (
+              {viewerControls?.nav && (
                 <Tooltip content={t('editor.find.prev')}>
                   <IconButton
                     label={t('editor.find.prev')}
@@ -199,7 +262,7 @@ export default function ArtifactViewer({
                   </IconButton>
                 </Tooltip>
               )}
-              {viewerControls.select && (
+              {viewerControls?.select && (
                 <Select
                   label={viewerControls.select.label}
                   value={viewerControls.select.value}
@@ -212,7 +275,7 @@ export default function ArtifactViewer({
                   }}
                 />
               )}
-              {viewerControls.nav && (
+              {viewerControls?.nav && (
                 <>
                   <Tooltip content={t('editor.find.next')}>
                     <IconButton
@@ -227,7 +290,7 @@ export default function ArtifactViewer({
                   <span className="artifact-subbar-status">{viewerControls.nav.status}</span>
                 </>
               )}
-              {viewerControls.actions?.length ? (
+              {viewerControls?.actions?.length ? (
                 <div className="artifact-subbar-actions">
                   {viewerControls.actions.map((act) => (
                     <Button
@@ -263,32 +326,42 @@ export default function ArtifactViewer({
             {data &&
               mode !== 'source' &&
               (data.engine === 'media' ? (
-                <MediaPlayer
-                  kind={data.original.type.startsWith('video') ? 'video' : 'audio'}
-                  src={url}
-                  label={name}
-                />
+                <PreviewZoomStage
+                  mode="content"
+                  scale={stageZoom.scale}
+                  panMode={stageZoom.panMode}
+                  onScaleChange={stageZoom.setScale}
+                >
+                  <MediaPlayer
+                    kind={data.original.type.startsWith('video') ? 'video' : 'audio'}
+                    src={url}
+                    label={name}
+                  />
+                </PreviewZoomStage>
               ) : data.engine === 'svg' ? (
-                <div className="artifact-svg-stage paper-surface">
-                  <img src={url} alt={name} />
-                </div>
+                <PreviewZoomStage
+                  mode="content"
+                  scale={stageZoom.scale}
+                  panMode={stageZoom.panMode}
+                  onScaleChange={stageZoom.setScale}
+                >
+                  <div className="artifact-svg-stage paper-surface">
+                    <img src={url} alt={name} />
+                  </div>
+                </PreviewZoomStage>
+              ) : isBuiltinZoom ? (
+                renderIframe(expanded)
               ) : (
-                <iframe
-                  ref={frame}
-                  title={name}
-                  referrerPolicy="no-referrer"
-                  sandbox={data.engine === 'html' ? 'allow-scripts' : 'allow-scripts allow-downloads'}
-                  style={{ width: '100%', height: expanded ? '100%' : '52vh', border: 0 }}
-                  srcDoc={data.frame}
-                  onLoad={(e) => {
-                    if (data.engine === 'html' || e.currentTarget.dataset.sent) return;
-                    e.currentTarget.dataset.sent = 'true';
-                    e.currentTarget.contentWindow?.postMessage(
-                      { name, text: data.text, bytes: data.bytes, assets: data.assets, dark: effectiveDark, theme: themeTokens },
-                      '*',
-                    );
-                  }}
-                />
+                <PreviewZoomStage
+                  mode="iframe"
+                  viewportClassName="artifact-iframe-viewport"
+                  iframeRef={frame}
+                  scale={stageZoom.scale}
+                  panMode={stageZoom.panMode}
+                  onScaleChange={stageZoom.setScale}
+                >
+                  {renderIframe(true)}
+                </PreviewZoomStage>
               ))}
           </div>
         </div>

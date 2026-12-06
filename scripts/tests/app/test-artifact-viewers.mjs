@@ -66,9 +66,91 @@ try {
       const html = frame.frameLocator('iframe');
       await html.getByText('Try').click();
       await html.getByText('42', { exact: true }).waitFor();
+      const headerZoom = page.locator('.preview-header-actions .preview-zoom-group').first();
+      const zoomIn = headerZoom.getByRole('button', { name: 'Zoom in', exact: true });
+      const zoomOut = headerZoom.getByRole('button', { name: 'Zoom out', exact: true });
+      const resetBtn = headerZoom.getByRole('button', { name: /Zoom level:/ });
+      const panBtn = headerZoom.getByRole('button', { name: /^Pan & zoom/ });
+      await resetBtn.waitFor();
+      assert.equal(await resetBtn.textContent(), '100%');
+      const headerLayout = await page.locator('.preview-header').first().evaluate((hdr) => {
+        const lbl = hdr.querySelector('.preview-header-label')?.getBoundingClientRect();
+        const ctr = hdr.querySelector('.preview-header-center')?.getBoundingClientRect();
+        const act = hdr.querySelector('.preview-header-actions')?.getBoundingClientRect();
+        return { lblRight: lbl?.right || 0, ctrLeft: ctr?.left || 0, ctrRight: ctr?.right || 0, actLeft: act?.left || 0 };
+      });
+      assert.ok(headerLayout.lblRight <= headerLayout.ctrLeft + 1, 'label should sit left of mode controls');
+      assert.ok(headerLayout.ctrRight <= headerLayout.actLeft + 1, 'mode controls should sit left of right actions');
+      await zoomIn.click();
+      assert.equal(await resetBtn.textContent(), '120%');
+      const scaledBox = await page
+        .locator('.preview-zoom-viewport .preview-zoom-content')
+        .first()
+        .evaluate((el) => el.style.transform);
+      assert.match(scaledBox, /scale\(1\.2\)/);
+      await zoomOut.click();
+      assert.equal(await resetBtn.textContent(), '100%');
+      await zoomOut.click();
+      assert.equal(await resetBtn.textContent(), '83%');
+      const zoomedOutLayout = await page.locator('.artifact-iframe-viewport').first().evaluate((vp) => {
+        const inner = vp.querySelector('.preview-zoom-content');
+        return { vpWidth: vp.clientWidth, innerWidth: inner ? parseFloat(inner.style.width) : 0 };
+      });
+      assert.ok(zoomedOutLayout.innerWidth > zoomedOutLayout.vpWidth, 'zooming out should widen virtual iframe');
+      await panBtn.click();
+      assert.equal(await panBtn.getAttribute('aria-pressed'), 'true');
+      await panBtn.click();
+      assert.equal(await panBtn.getAttribute('aria-pressed'), 'false');
+      await resetBtn.click();
+      assert.equal(await resetBtn.textContent(), '100%');
+      // Verify Ctrl+wheel and middle-mouse drag over zoomed HTML canvas.
+      const vpBox = await page.locator('.artifact-iframe-viewport').first().boundingBox();
+      assert.ok(vpBox);
+      await page.mouse.move(vpBox.x + vpBox.width / 2, vpBox.y + vpBox.height / 2);
+      await page.keyboard.down('Control');
+      await page.mouse.wheel(0, -120);
+      await page.keyboard.up('Control');
+      assert.notEqual(await resetBtn.textContent(), '100%');
+      const beforePan = await page.locator('.artifact-iframe-viewport').first().evaluate((vp) => vp.scrollTop);
+      await page.mouse.down({ button: 'middle' });
+      await page.mouse.move(vpBox.x + vpBox.width / 2, vpBox.y + vpBox.height / 2 - 40);
+      await page.mouse.up({ button: 'middle' });
+      const afterPan = await page.locator('.artifact-iframe-viewport').first().evaluate((vp) => vp.scrollTop);
+      assert.ok(afterPan > beforePan, 'middle-mouse drag should pan downward on tall zoomed canvas');
+      await page.keyboard.down('Alt');
+      await page.mouse.move(vpBox.x + vpBox.width / 2, vpBox.y + vpBox.height / 2);
+      await page.mouse.down({ button: 'left' });
+      await page.mouse.move(vpBox.x + vpBox.width / 2, vpBox.y + vpBox.height / 2 + 25);
+      await page.mouse.up({ button: 'left' });
+      await page.keyboard.up('Alt');
+      const afterAltPan = await page.locator('.artifact-iframe-viewport').first().evaluate((vp) => vp.scrollTop);
+      assert.ok(afterAltPan < afterPan, 'Alt+drag should pan back upward');
+      await page.getByRole('button', { name: 'Expand preview', exact: true }).first().click();
+      const modalOrder = await page.locator('.expanded-preview .preview-header-actions').evaluate((act) => {
+        const zoom = act.querySelector('.preview-zoom-group')?.getBoundingClientRect();
+        const close = act.querySelector('button[aria-label="Close"]')?.getBoundingClientRect();
+        return { zoomRight: zoom?.right || 0, closeLeft: close?.left || 0 };
+      });
+      assert.ok(modalOrder.closeLeft >= modalOrder.zoomRight - 1, 'Close button must sit right of zoom controls');
+      await page.keyboard.press('Escape');
+      await resetBtn.click();
+      assert.equal(await resetBtn.textContent(), '100%');
     } else {
       await frame.locator('body[data-ready]').waitFor();
+      await page.locator('.preview-header-actions .preview-zoom-group').first().waitFor();
       if(file==='chart.dot'||file==='flow.puml'){
+        const headerZoom = page.locator('.preview-header-actions .preview-zoom-group').first();
+        const pctBtn = headerZoom.getByRole('button', { name: /Zoom level:/ });
+        const beforePct = await pctBtn.textContent();
+        await headerZoom.getByRole('button', { name: 'Zoom in', exact: true }).click();
+        await page.waitForFunction(
+          ([prev]) => {
+            const b = document.querySelector('.preview-header-actions .preview-zoom-reset');
+            return Boolean(b && b.textContent !== prev);
+          },
+          [beforePct],
+        );
+        assert.notEqual(await pctBtn.textContent(), beforePct, `${file} header zoom should update viewer zoom`);
         if(file==='flow.puml'){
           await frame.locator('svg').first().waitFor();
           await frame.getByText('Hello').first().waitFor();

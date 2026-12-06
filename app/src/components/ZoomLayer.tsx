@@ -80,6 +80,7 @@ export default function ZoomLayer({image,svg,onClose,initialMode='fullscreen'}:P
   const ready=useRef(false);
   const fitMode=useRef(true);
   const frameSize=useRef({w:0,h:0});
+  const frameCleanup=useRef<(() => void) | null>(null);
   const km=useKeymap();
   const zoomSvg=useMemo(()=>svg?prefixSvgIds(svg):'',[svg]);
 
@@ -129,13 +130,32 @@ export default function ZoomLayer({image,svg,onClose,initialMode='fullscreen'}:P
   },[]);
 
   const bindFrame=useCallback((el:HTMLDivElement|null)=>{
+    frameCleanup.current?.();
+    frameCleanup.current=null;
     frame.current=el;if(!el)return;
     const onWheel=(e:WheelEvent)=>{
       e.preventDefault();
       const rect=el.getBoundingClientRect();
       zoomAt(e.deltaY<0?1.2:1/1.2,{x:e.clientX-rect.left,y:e.clientY-rect.top});
     };
+    const onMouseDown=(e:MouseEvent)=>{
+      if(e.button!==0&&e.button!==1)return;
+      e.preventDefault();
+      fitMode.current=false;
+      drag.current={px:e.clientX,py:e.clientY,x:viewRef.current.x,y:viewRef.current.y};
+    };
+    const onAuxClick=(e:MouseEvent)=>{if(e.button===1)e.preventDefault();};
+    const onMouseMove=(e:MouseEvent)=>{
+      const current=drag.current;if(!current)return;
+      if(e.buttons===0){drag.current=null;return;}
+      setView(v=>({...v,x:current.x+e.clientX-current.px,y:current.y+e.clientY-current.py}));
+    };
+    const onMouseUp=()=>{drag.current=null;};
     el.addEventListener('wheel',onWheel,{passive:false});
+    el.addEventListener('mousedown',onMouseDown,{capture:true,passive:false});
+    el.addEventListener('auxclick',onAuxClick,{capture:true,passive:false});
+    window.addEventListener('mousemove',onMouseMove,true);
+    window.addEventListener('mouseup',onMouseUp,true);
     ready.current=false;fitMode.current=true;scheduleFit();
     frameSize.current={w:el.clientWidth,h:el.clientHeight};
     const ro=new ResizeObserver(()=>{
@@ -146,7 +166,14 @@ export default function ZoomLayer({image,svg,onClose,initialMode='fullscreen'}:P
       else setView(v=>({...v,x:v.x+(next.w-prev.w)/2,y:v.y+(next.h-prev.h)/2}));
     });
     ro.observe(el);
-    return ()=>{el.removeEventListener('wheel',onWheel);ro.disconnect();};
+    frameCleanup.current=()=>{
+      el.removeEventListener('wheel',onWheel);
+      el.removeEventListener('mousedown',onMouseDown,true);
+      el.removeEventListener('auxclick',onAuxClick,true);
+      window.removeEventListener('mousemove',onMouseMove,true);
+      window.removeEventListener('mouseup',onMouseUp,true);
+      ro.disconnect();
+    };
   },[zoomAt,fit,scheduleFit,zoomSvg]);
 
   useEffect(()=>km.pushLayer('zoom',70,()=>{onClose();return true;}),[km,onClose]);
@@ -161,13 +188,7 @@ export default function ZoomLayer({image,svg,onClose,initialMode='fullscreen'}:P
         <UiButton aria-label={mode==='medium'?t('preview.zoom.fullscreen'):t('preview.zoom.medium')} onClick={()=>{fitMode.current=true;setMode(v=>v==='medium'?'fullscreen':'medium');scheduleFit();}}>{mode==='medium'?<Expand size={18}/>:<Minimize size={18}/>}</UiButton>
         <Tooltip content={t('common.close')}><UiButton type="button" className="zoom-icon" aria-label={t('common.close')} onClick={onClose}><X size={18}/></UiButton></Tooltip>
       </div>
-      <div className="zoom-frame" ref={bindFrame}
-        onPointerDown={e=>{if(e.button!==0)return;fitMode.current=false;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);drag.current={px:e.clientX,py:e.clientY,x:viewRef.current.x,y:viewRef.current.y};}}
-        onPointerMove={e=>{const current=drag.current;if(!current)return;setView(v=>({...v,x:current.x+e.clientX-current.px,y:current.y+e.clientY-current.py}));}}
-        onPointerUp={()=>{drag.current=null;}}
-        onPointerCancel={()=>{drag.current=null;}}
-        onLostPointerCapture={()=>{drag.current=null;}}
-      >
+      <div className="zoom-frame" ref={bindFrame}>
         <div ref={box} className="zoom-content" style={{transform:`translate(${view.x}px, ${view.y}px) scale(${view.scale})`}}>
           {image
             ?<img src={image.src} alt={image.alt} draggable={false} onLoad={()=>scheduleFit()}/>

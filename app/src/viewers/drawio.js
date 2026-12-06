@@ -1,6 +1,6 @@
 import mxgraph from 'mxgraph';
 import { inflateSync, strFromU8 } from 'fflate';
-import { element, hostControls, xml } from './dom';
+import { bindHostZoom, element, emitZoomState, enableMiddlePan, hostControls, xml } from './dom';
 
 export function render({ text }) {
   document.body.classList.add('viewer-bleed');
@@ -45,15 +45,6 @@ export function render({ text }) {
     const viewport = element('div', null, shell);
     viewport.className = 'viewer-stage-viewport drawio-viewport';
 
-    const zoomBar = element('div', null, viewport);
-    zoomBar.className = 'viewer-zoom-bar';
-    const zoomOut = element('button', '−', zoomBar);
-    zoomOut.setAttribute('aria-label', 'Zoom out');
-    const fitBtn = element('button', 'Fit', zoomBar);
-    fitBtn.setAttribute('aria-label', 'Fit to view');
-    const zoomIn = element('button', '+', zoomBar);
-    zoomIn.setAttribute('aria-label', 'Zoom in');
-
     const host = element('div', null, viewport);
     host.className = 'drawio-host';
 
@@ -67,6 +58,8 @@ export function render({ text }) {
     graph.centerZoom = true;
     new mxCodec(model.ownerDocument).decode(model, graph.getModel());
 
+    const syncZoom = () => emitZoomState(graph.getView().scale, 0.1, 5);
+
     function fit() {
       graph.fit(28, false, 0, true, false, false);
       const bounds = graph.getGraphBounds();
@@ -79,11 +72,32 @@ export function render({ text }) {
         const dy = Math.max(0, (vh - bounds.height) / 2 - bounds.y + view.translate.y * s) / s;
         view.setTranslate(dx, dy);
       }
+      syncZoom();
     }
 
-    zoomOut.onclick = () => graph.zoomOut();
-    zoomIn.onclick = () => graph.zoomIn();
-    fitBtn.onclick = () => fit();
+    bindHostZoom({
+      onZoomOut: () => {
+        graph.zoomOut();
+        syncZoom();
+      },
+      onZoomIn: () => {
+        graph.zoomIn();
+        syncZoom();
+      },
+      onReset: () => fit(),
+    });
+    enableMiddlePan(host);
+    host.addEventListener(
+      'wheel',
+      (e) => {
+        if (!e.ctrlKey && !e.metaKey) return;
+        e.preventDefault();
+        if (e.deltaY < 0) graph.zoomIn();
+        else graph.zoomOut();
+        syncZoom();
+      },
+      { passive: false },
+    );
 
     requestAnimationFrame(fit);
     new ResizeObserver(() => fit()).observe(host);

@@ -1,6 +1,6 @@
 import JSZip from 'jszip';
 import { renderAsync } from 'docx-preview';
-import { element, hostControls, searchInput } from './dom';
+import { bindHostZoom, element, emitZoomState, enableMiddlePan, hostControls, searchInput } from './dom';
 
 const svgNS = 'http://www.w3.org/2000/svg';
 function icon(d) {
@@ -205,18 +205,6 @@ export async function render({ bytes }) {
   nextHit.setAttribute('aria-label', 'Next match');
   nextHit.append(icon('M9 18l6-6-6-6'));
 
-  const zoomGroup = element('div', null, bar);
-  zoomGroup.className = 'docx-zoom-group';
-  const zoomOut = element('button', '−', zoomGroup);
-  zoomOut.className = 'ui-button ui-icon-button';
-  zoomOut.setAttribute('aria-label', 'Zoom out');
-  const zoomFit = element('button', 'Fit', zoomGroup);
-  zoomFit.className = 'ui-button btn ghost ui-size-sm';
-  zoomFit.setAttribute('aria-label', 'Fit width');
-  const zoomIn = element('button', '+', zoomGroup);
-  zoomIn.className = 'ui-button ui-icon-button';
-  zoomIn.setAttribute('aria-label', 'Zoom in');
-
   const statsEl = element('span', '', bar);
   statsEl.className = 'docx-stats';
 
@@ -276,7 +264,7 @@ export async function render({ bytes }) {
     zoomScale = Math.min(2, Math.max(0.45, nextScale));
     fitMode = isFit;
     stage.style.zoom = String(zoomScale);
-    zoomFit.textContent = isFit ? 'Fit' : `${Math.round(zoomScale * 100)}%`;
+    emitZoomState(zoomScale, 0.45, 2);
   }
 
   function computeFitScale() {
@@ -381,9 +369,21 @@ export async function render({ bytes }) {
   });
   updateHitState();
 
-  zoomOut.onclick = () => applyZoom(zoomScale - 0.15, false);
-  zoomIn.onclick = () => applyZoom(zoomScale + 0.15, false);
-  zoomFit.onclick = () => applyZoom(computeFitScale(), true);
+  bindHostZoom({
+    onZoomOut: () => applyZoom(zoomScale - 0.15, false),
+    onZoomIn: () => applyZoom(zoomScale + 0.15, false),
+    onReset: () => applyZoom(computeFitScale(), true),
+  });
+  enableMiddlePan(main);
+  main.addEventListener(
+    'wheel',
+    (e) => {
+      if (!e.ctrlKey && !e.metaKey) return;
+      e.preventDefault();
+      applyZoom(zoomScale * (e.deltaY < 0 ? 1.15 : 1 / 1.15), false);
+    },
+    { passive: false },
+  );
 
   let scrollTimer = 0;
   main.addEventListener('scroll', () => {

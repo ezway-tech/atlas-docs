@@ -2,7 +2,7 @@ import * as T from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { STLLoader } from 'three/addons/loaders/STLLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { element, hostControls } from './dom';
+import { bindHostZoom, element, emitZoomState, hostControls } from './dom';
 
 export async function render({ bytes, name, assets, dark }) {
   document.body.classList.add('viewer-bleed');
@@ -133,8 +133,32 @@ export async function render({ bytes, name, assets, dark }) {
       renderer.render(scene, camera);
     }
   });
-  controls.addEventListener('change', () => renderer.render(scene, camera));
+  const baseDistance = Math.max(0.001, Math.hypot(r, r, 2 * r));
+  function emitModelZoom() {
+    const dist = Math.max(0.001, camera.position.distanceTo(controls.target));
+    emitZoomState(baseDistance / dist, 0.25, 4);
+  }
+  function dollyModel(factor) {
+    const offset = camera.position.clone().sub(controls.target).multiplyScalar(factor);
+    camera.position.copy(controls.target).add(offset);
+    controls.update();
+    renderer.render(scene, camera);
+    emitModelZoom();
+  }
+  bindHostZoom({
+    onZoomIn: () => dollyModel(1 / 1.2),
+    onZoomOut: () => dollyModel(1.2),
+    onReset: () => {
+      setCameraPreset('iso');
+      emitModelZoom();
+    },
+  });
+  controls.addEventListener('change', () => {
+    renderer.render(scene, camera);
+    emitModelZoom();
+  });
   addEventListener('resize', resize);
   resize();
   syncUi();
+  emitModelZoom();
 }

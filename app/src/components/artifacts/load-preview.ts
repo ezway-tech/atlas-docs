@@ -111,13 +111,25 @@ export async function loadPreview(
         el.setAttribute(attr, await dataUrl(new Blob([await content.arrayBuffer()], { type })));
       }
     }
+    const childGestureScript =
+      '<script>(function(){var d=null,sp=false;function panKey(e){return e.button===1||(e.button===0&&(e.altKey||sp));}addEventListener("keydown",function(e){if(e.code==="Space"&&!e.ctrlKey&&!e.metaKey&&!e.altKey){sp=true;}},true);addEventListener("keyup",function(e){if(e.code==="Space"){sp=false;}},true);addEventListener("blur",function(){sp=false;d=null;});addEventListener("mousedown",function(e){if(!panKey(e))return;e.preventDefault();e.stopPropagation();d={x:e.clientX,y:e.clientY};},{capture:true,passive:false});addEventListener("auxclick",function(e){if(e.button===1)e.preventDefault();},{capture:true,passive:false});addEventListener("click",function(e){if(e.button===1)e.preventDefault();},{capture:true,passive:false});addEventListener("mousemove",function(e){if(!d)return;if(e.buttons===0){d=null;return;}var dx=e.clientX-d.x,dy=e.clientY-d.y;d={x:e.clientX,y:e.clientY};if(dx!==0||dy!==0)parent.postMessage({__atlasHtmlGesture:true,type:"panMove",dx:dx,dy:dy},"*");},true);addEventListener("mouseup",function(){d=null;},true);addEventListener("wheel",function(e){if(!e.ctrlKey&&!e.metaKey)return;e.preventDefault();parent.postMessage({__atlasHtmlGesture:true,type:"wheelZoom",deltaY:e.deltaY,clientX:e.clientX,clientY:e.clientY},"*");},{passive:false,capture:true});})();</script>';
+    const hostForwardScript =
+      '<script>addEventListener("message",function(e){if(e.data&&e.data.__atlasHtmlGesture)parent.postMessage(e.data,"*");});</script>';
     const child = document.createElement('iframe');
     child.setAttribute('sandbox', 'allow-scripts');
     child.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0';
     child.srcdoc =
-      '<meta http-equiv="Content-Security-Policy" content="' + noNetwork + '">' + template.innerHTML;
+      '<meta http-equiv="Content-Security-Policy" content="' +
+      noNetwork +
+      '">' +
+      template.innerHTML +
+      childGestureScript;
     result.frame =
-      '<meta http-equiv="Content-Security-Policy" content="' + noNetwork + '">' + child.outerHTML;
+      '<meta http-equiv="Content-Security-Policy" content="' +
+      noNetwork +
+      '">' +
+      child.outerHTML +
+      hostForwardScript;
     return result;
   }
   if (engine === 'media' || engine === 'svg') {

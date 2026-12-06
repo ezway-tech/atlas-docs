@@ -19,6 +19,7 @@ function svgIcon(d, size = 16) {
 let selectHandler = null;
 let navHandler = null;
 let actionHandler = null;
+let zoomHandlers = null;
 let listening = false;
 function ensureControlListener() {
   if (listening) return;
@@ -28,7 +29,91 @@ function ensureControlListener() {
     if (event.data?.action === 'select' && selectHandler) selectHandler(event.data.value);
     if (event.data?.action === 'nav' && navHandler) navHandler(Number(event.data.delta || 0));
     if (event.data?.action === 'subbarAction' && actionHandler) actionHandler(event.data.id);
+    if (event.data?.action === 'zoomIn' && zoomHandlers?.onZoomIn) zoomHandlers.onZoomIn();
+    if (event.data?.action === 'zoomOut' && zoomHandlers?.onZoomOut) zoomHandlers.onZoomOut();
+    if (event.data?.action === 'zoomReset' && zoomHandlers?.onReset) zoomHandlers.onReset();
   });
+}
+export function bindHostZoom(handlers) {
+  window.__atlasHasOwnZoom = true;
+  ensureControlListener();
+  zoomHandlers = handlers;
+}
+export function emitZoomState(scale, min = 0.1, max = 5) {
+  parent.postMessage({ action: 'zoomState', scale, min, max }, '*');
+}
+export function enableMiddlePan(el, onPan) {
+  let drag = null;
+  let spaceHeld = false;
+  const isPanKey = (e) => e.button === 1 || (e.button === 0 && (e.altKey || spaceHeld));
+  addEventListener('keydown', (e) => {
+    const tag = document.activeElement?.tagName;
+    if (e.code === 'Space' && !e.ctrlKey && !e.metaKey && !e.altKey && tag !== 'INPUT' && tag !== 'TEXTAREA') {
+      spaceHeld = true;
+    }
+  });
+  addEventListener('keyup', (e) => {
+    if (e.code === 'Space') spaceHeld = false;
+  });
+  addEventListener('blur', () => {
+    spaceHeld = false;
+    drag = null;
+    el.classList.remove('is-dragging');
+  });
+  el.addEventListener(
+    'mousedown',
+    (e) => {
+      if (!isPanKey(e)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      drag = { x: e.clientX, y: e.clientY };
+      el.classList.add('is-dragging');
+    },
+    { capture: true, passive: false },
+  );
+  el.addEventListener(
+    'auxclick',
+    (e) => {
+      if (e.button === 1) e.preventDefault();
+    },
+    { capture: true, passive: false },
+  );
+  el.addEventListener(
+    'click',
+    (e) => {
+      if (e.button === 1) e.preventDefault();
+    },
+    { capture: true, passive: false },
+  );
+  addEventListener(
+    'mousemove',
+    (e) => {
+      if (!drag) return;
+      if (e.buttons === 0) {
+        drag = null;
+        el.classList.remove('is-dragging');
+        return;
+      }
+      const dx = e.clientX - drag.x;
+      const dy = e.clientY - drag.y;
+      drag = { x: e.clientX, y: e.clientY };
+      if (onPan) onPan(dx, dy);
+      else {
+        el.scrollLeft -= dx;
+        el.scrollTop -= dy;
+      }
+    },
+    true,
+  );
+  addEventListener(
+    'mouseup',
+    () => {
+      if (!drag) return;
+      drag = null;
+      el.classList.remove('is-dragging');
+    },
+    true,
+  );
 }
 export function hostControls({
   select = null,
@@ -358,14 +443,6 @@ export function panZoomStage(node, options = {}) {
   findBox.placeholder = 'Find';
   findBox.setAttribute('aria-label', 'Find node');
   findBox.className = 'viewer-zoom-find is-hidden';
-  const zoomOut = element('button', '−', zoomBar);
-  zoomOut.setAttribute('aria-label', 'Zoom out');
-  const fitBtn = element('button', 'Fit', zoomBar);
-  fitBtn.setAttribute('aria-label', 'Fit to view');
-  const zoomPct = element('span', '100%', zoomBar);
-  zoomPct.className = 'viewer-zoom-pct';
-  const zoomIn = element('button', '+', zoomBar);
-  zoomIn.setAttribute('aria-label', 'Zoom in');
 
   const content = element('div', null, viewport);
   content.className = 'viewer-stage-content';
@@ -380,7 +457,7 @@ export function panZoomStage(node, options = {}) {
 
   function apply() {
     content.style.transform = `translate(${tx}px, ${ty}px) scale(${scale})`;
-    zoomPct.textContent = `${Math.round(scale * 100)}%`;
+    emitZoomState(scale, 0.1, 5);
   }
 
   function measure() {
@@ -438,9 +515,11 @@ export function panZoomStage(node, options = {}) {
     apply();
   }
 
-  zoomOut.onclick = () => zoomAt(1 / 1.2);
-  zoomIn.onclick = () => zoomAt(1.2);
-  fitBtn.onclick = () => fit();
+  bindHostZoom({
+    onZoomOut: () => zoomAt(1 / 1.2),
+    onZoomIn: () => zoomAt(1.2),
+    onReset: () => fit(),
+  });
 
   findBtn.onclick = () => {
     const hidden = findBox.classList.toggle('is-hidden');
@@ -511,25 +590,63 @@ export function panZoomStage(node, options = {}) {
   );
 
   let drag = null;
-  viewport.onpointerdown = (e) => {
-    if (e.button !== 0 || e.target.closest('.viewer-zoom-bar')) return;
-    fitLocked = false;
-    viewport.setPointerCapture(e.pointerId);
-    drag = { px: e.clientX, py: e.clientY, x: tx, y: ty };
-    viewport.classList.add('is-dragging');
-  };
-  viewport.onpointermove = (e) => {
-    if (!drag) return;
-    tx = drag.x + (e.clientX - drag.px);
-    ty = drag.y + (e.clientY - drag.py);
-    apply();
-  };
-  const endDrag = () => {
+  let spaceHeld = false;
+  addEventListener('keydown', (e) => {
+    const tag = document.activeElement?.tagName;
+    if (e.code === 'Space' && !e.ctrlKey && !e.metaKey && !e.altKey && tag !== 'INPUT' && tag !== 'TEXTAREA') {
+      spaceHeld = true;
+    }
+  });
+  addEventListener('keyup', (e) => {
+    if (e.code === 'Space') spaceHeld = false;
+  });
+  addEventListener('blur', () => {
+    spaceHeld = false;
     drag = null;
     viewport.classList.remove('is-dragging');
-  };
-  viewport.onpointerup = endDrag;
-  viewport.onpointercancel = endDrag;
+  });
+  viewport.addEventListener(
+    'mousedown',
+    (e) => {
+      if ((e.button !== 0 && e.button !== 1) || e.target.closest('.viewer-zoom-bar')) return;
+      if (e.button === 1 || e.altKey || spaceHeld) e.preventDefault();
+      fitLocked = false;
+      drag = { px: e.clientX, py: e.clientY, x: tx, y: ty };
+      viewport.classList.add('is-dragging');
+    },
+    { capture: true, passive: false },
+  );
+  viewport.addEventListener(
+    'auxclick',
+    (e) => {
+      if (e.button === 1) e.preventDefault();
+    },
+    { capture: true, passive: false },
+  );
+  addEventListener(
+    'mousemove',
+    (e) => {
+      if (!drag) return;
+      if (e.buttons === 0) {
+        drag = null;
+        viewport.classList.remove('is-dragging');
+        return;
+      }
+      tx = drag.x + (e.clientX - drag.px);
+      ty = drag.y + (e.clientY - drag.py);
+      apply();
+    },
+    true,
+  );
+  addEventListener(
+    'mouseup',
+    () => {
+      if (!drag) return;
+      drag = null;
+      viewport.classList.remove('is-dragging');
+    },
+    true,
+  );
 
   const ro = new ResizeObserver(() => {
     if (fitLocked) fit();

@@ -16,6 +16,7 @@ import {looksLikeOpenApi} from '@/lib/spec';
 import {Tooltip} from './Tooltip';
 import ExpandablePreview,{PreviewHeader} from './ExpandablePreview';
 import ZoomLayer,{type ZoomMode} from './ZoomLayer';
+import {PreviewZoomStage,usePreviewZoom,type PreviewZoomHandle} from './PreviewZoom';
 import SourceEditor,{embedHeight,monacoLanguage,type EditorRef} from './SourceEditor';
 import OpenApiView from './OpenApiView';
 import SqlView from './SqlView';
@@ -28,14 +29,15 @@ type Cell=React.ReactElement<{children?:React.ReactNode;rowSpan?:number;colSpan?
 function elements(children:React.ReactNode){return React.Children.toArray(children).filter(React.isValidElement) as Cell[];}
 function ReadingTable({children}:{children:React.ReactNode}){
  const {t}=useLocale(),[mode,setMode]=useState('grid'),[pinned,setPinned]=useState(false);
+ const zoom=usePreviewZoom();
  const sections=elements(children);
  const rows=(tag:string)=>sections.filter(s=>s.type===tag).flatMap(s=>elements(s.props.children).map(row=>elements(row.props.children)));
  const heads=rows('thead'),columns=heads[0]??[],body=rows('tbody');
  const simple=heads.length===1&&columns.length>0&&body.every(row=>row.length===columns.length)&&[columns,...body].every(row=>row.every(c=>!(Number(c.props.colSpan)>1||Number(c.props.rowSpan)>1)));
  const actions=<>{simple&&<select aria-label={t('view.mode')} value={mode} onChange={e=>setMode(e.target.value)}>{['grid','record','transpose'].map(v=><option key={v} value={v}>{t('view.'+v)}</option>)}</select>}
  {mode==='grid'&&<UiButton aria-pressed={pinned} onClick={()=>setPinned(v=>!v)}>{t('view.pin')}</UiButton>}</>;
- return <ExpandablePreview title={t('editor.format.table')} actions={actions}>{()=>mode==='record'&&simple?<div className="record-list">{body.map((row,i)=><dl key={i}>{row.map((cell,j)=><React.Fragment key={j}><dt>{columns[j].props.children}</dt><dd>{cell.props.children}</dd></React.Fragment>)}</dl>)}</div>:<div className={'markdown-table-scroll reading-table'+(pinned?' pin-first':'')} tabIndex={0}>
- {mode==='transpose'&&simple?<table><tbody>{columns.map((col,j)=><tr key={j}><th scope="row">{col.props.children}</th>{body.map((row,i)=><td key={i}>{row[j].props.children}</td>)}</tr>)}</tbody></table>:<table>{children}</table>}</div>}</ExpandablePreview>;
+ return <ExpandablePreview title={t('editor.format.table')} actions={actions} zoom={zoom.handle}>{()=><PreviewZoomStage mode="content" fluidContent scale={zoom.scale} panMode={zoom.panMode} onScaleChange={zoom.setScale}>{mode==='record'&&simple?<div className="record-list">{body.map((row,i)=><dl key={i}>{row.map((cell,j)=><React.Fragment key={j}><dt>{columns[j].props.children}</dt><dd>{cell.props.children}</dd></React.Fragment>)}</dl>)}</div>:<div className={'markdown-table-scroll reading-table'+(pinned?' pin-first':'')} tabIndex={0}>
+ {mode==='transpose'&&simple?<table><tbody>{columns.map((col,j)=><tr key={j}><th scope="row">{col.props.children}</th>{body.map((row,i)=><td key={i}>{row[j].props.children}</td>)}</tr>)}</tbody></table>:<table>{children}</table>}</div>}</PreviewZoomStage>}</ExpandablePreview>;
 }
 
 function hash(t:string){let n=2166136261;for(const c of t){n=Math.imul(n^c.charCodeAt(0),16777619);}return (n>>>0).toString(36);}
@@ -108,8 +110,9 @@ function Diagram({code,onZoom,dark}:{code:string;onZoom:(svg:string,mode:ZoomMod
     return()=>{cancelled=true;};
   },[code,dark,paletteId]);
   const [fit,setFit]=useState(false);
+  const zoom=usePreviewZoom();
   const open=(mode:ZoomMode)=>{const html=ref.current?.innerHTML||'';if(html.includes('<svg'))onZoom(html,mode);};
-  return <div className="preview-card"><PreviewHeader title="Mermaid" actions={<UiButton aria-pressed={fit} onClick={()=>setFit(v=>!v)}>{t('view.fit')}</UiButton>} expandLabel={t('reader.zoomDiagramFullscreen')} onExpand={error?undefined:()=>open('fullscreen')}/><div className="diagram">{error?<pre>{error}</pre>:<><UiButton type="button" className="diagram-open" aria-label={t('reader.zoomDiagram')} onClick={()=>open('medium')}><div className={fit?'diagram-scroll fit-diagram':'diagram-scroll'}><div ref={ref}/></div></UiButton></>}</div></div>;
+  return <div className="preview-card"><PreviewHeader title="Mermaid" actions={<UiButton aria-pressed={fit} onClick={()=>setFit(v=>!v)}>{t('view.fit')}</UiButton>} zoom={zoom.handle} expandLabel={t('reader.zoomDiagramFullscreen')} onExpand={error?undefined:()=>open('fullscreen')}/><div className="diagram">{error?<pre>{error}</pre>:<PreviewZoomStage mode="content" scale={zoom.scale} panMode={zoom.panMode} onScaleChange={zoom.setScale} viewportClassName={fit&&zoom.scale===1?'diagram-scroll fit-diagram':'diagram-scroll'}><UiButton type="button" className="diagram-open" aria-label={t('reader.zoomDiagram')} onClick={()=>open('medium')}><div ref={ref}/></UiButton></PreviewZoomStage>}</div></div>;
 }
 
 function FenceMonaco({value,language,dark,expanded,wrap}:{wrap:boolean;value:string;language:string;dark:boolean;expanded:boolean}){
@@ -118,21 +121,37 @@ function FenceMonaco({value,language,dark,expanded,wrap}:{wrap:boolean;value:str
   return <div className="md-monaco"><SourceEditor value={value} onChange={()=>{}} apiRef={apiRef} wordWrap={wrap} dark={dark} language={language} readOnly height={expanded?"calc(90dvh - 105px)":embedHeight(value,360,120,Math.round(18*scale))}/></div>;
 }
 
+function SqlBlock({value,dark}:{value:string;dark:boolean}){
+  const [sqlZoom,setSqlZoom]=useState<PreviewZoomHandle|null>(null);
+  return <ExpandablePreview title="SQL" zoom={sqlZoom??undefined}>{expanded=><div className="md-embed md-sql"><SqlView source={value} dark={dark} diagramOnly={!expanded} compact={!expanded} onZoomChange={setSqlZoom}/></div>}</ExpandablePreview>;
+}
+
+function OpenApiBlock({value,dark}:{value:string;dark:boolean}){
+  const zoom=usePreviewZoom();
+  return <ExpandablePreview title="OpenAPI" zoom={zoom.handle}>{()=><PreviewZoomStage mode="content" fluidContent scale={zoom.scale} panMode={zoom.panMode} onScaleChange={zoom.setScale}><div className="md-embed md-openapi"><OpenApiView source={value} dark={dark}/></div></PreviewZoomStage>}</ExpandablePreview>;
+}
+
+function MarkdownImage({mediaSrc,altText,alt,zoomLabel,expandLabel,onOpen}:{mediaSrc:string;altText:string;alt?:string;zoomLabel:string;expandLabel:string;onOpen:(mode:ZoomMode)=>void}){
+  const zoom=usePreviewZoom();
+  return <span className="preview-card image-preview"><PreviewHeader title={altText} zoom={zoom.handle} expandLabel={expandLabel} onExpand={()=>onOpen('fullscreen')}/><PreviewZoomStage mode="content" scale={zoom.scale} panMode={zoom.panMode} onScaleChange={zoom.setScale}><UiButton type="button" className="zoom-hit" aria-label={alt?zoomLabel:expandLabel} onClick={()=>onOpen('medium')}><img className="md-image" src={mediaSrc} alt={altText}/></UiButton></PreviewZoomStage></span>;
+}
+
 function Code({children,language,onZoom,dark}:{children:React.ReactNode;language:string;onZoom:(svg:string,mode:ZoomMode)=>void;dark:boolean}){
   const {t}=useLocale();
   const [wrap,setWrap]=useState(false);
   const [copied,setCopied]=useState(false),value=String(children||'').replace(/\n$/,'');
+  const zoom=usePreviewZoom();
   const lang=language.trim().toLowerCase();
   if(lang==='d2')return <D2Diagram source={value}/>;
   if(lang==='mermaid')return <Diagram code={value} onZoom={onZoom} dark={dark}/>;
-  if(lang==='sql')return <ExpandablePreview title="SQL">{expanded=><div className="md-embed md-sql"><SqlView source={value} dark={dark} diagramOnly={!expanded} compact={!expanded}/></div>}</ExpandablePreview>;
-  if((lang==='yaml'||lang==='yml')&&looksLikeOpenApi(value))return <ExpandablePreview title="OpenAPI">{()=><div className="md-embed md-openapi"><OpenApiView source={value} dark={dark}/></div>}</ExpandablePreview>;
+  if(lang==='sql')return <SqlBlock value={value} dark={dark}/>;
+  if((lang==='yaml'||lang==='yml')&&looksLikeOpenApi(value))return <OpenApiBlock value={value} dark={dark}/>;
   const monacoLang=monacoLanguage(lang);
   const copyTip=copied?t('common.copied'):t('common.copy');
   const copyButton=<Tooltip content={copyTip}><UiButton type="button" className="preview-icon-btn" aria-label={t('common.copy')} onClick={async()=>{await navigator.clipboard.writeText(value);setCopied(true);setTimeout(()=>setCopied(false),1100);}}>{copied?<Check size={14}/>:<Copy size={14}/>}</UiButton></Tooltip>;
-  return <ExpandablePreview title={language.toUpperCase()||'TEXT'} actions={<><UiButton aria-pressed={wrap} onClick={()=>setWrap(v=>!v)}>{t('view.wrap')}</UiButton>{copyButton}</>}>{expanded=><div className={'code-block'+(monacoLang?' md-code-monaco':'')}>
+  return <ExpandablePreview title={language.toUpperCase()||'TEXT'} zoom={zoom.handle} actions={<><UiButton aria-pressed={wrap} onClick={()=>setWrap(v=>!v)}>{t('view.wrap')}</UiButton>{copyButton}</>}>{expanded=><PreviewZoomStage mode="content" fluidContent scale={zoom.scale} panMode={zoom.panMode} onScaleChange={zoom.setScale}><div className={'code-block'+(monacoLang?' md-code-monaco':'')}>
     {monacoLang?<FenceMonaco value={value} language={monacoLang} dark={dark} expanded={expanded} wrap={wrap}/>:<pre style={wrap?{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}:undefined}><code>{value}</code></pre>}
-  </div>}</ExpandablePreview>;
+  </div></PreviewZoomStage>}</ExpandablePreview>;
 }
 
 function highlight(children:React.ReactNode,comments:Comment[],open:(id:string)=>void,goLabel:string):React.ReactNode{
@@ -223,7 +242,7 @@ export default function Markdown({content,docId,comments=[],activeId,onComment,f
       const url=withMediaSession(String(href||''),session||{});
       return <a href={url} target={url.startsWith('http')?'_blank':undefined} rel="noreferrer">{children}</a>;
     },
-    img:({src,alt}:any)=>{const session=peekAtlasSession();const mediaSrc=folderLink(docId,String(src||''),true)||withMediaSession(String(src||''),session||{});const altText=String(alt||t('reader.imageAltDefault'));return <span className="preview-card image-preview"><PreviewHeader title={altText} expandLabel={t('reader.zoomFullscreen')} onExpand={()=>openZoom({mode:'fullscreen',image:{src:mediaSrc,alt:altText}})}/><UiButton type="button" className="zoom-hit" aria-label={alt?t('reader.zoomImageNamed',{alt:String(alt)}):t('reader.zoomImage')} onClick={()=>openZoom({mode:'medium',image:{src:mediaSrc,alt:altText}})}><img className="md-image" src={mediaSrc} alt={altText}/></UiButton></span>;},
+    img:({src,alt}:any)=>{const session=peekAtlasSession();const mediaSrc=folderLink(docId,String(src||''),true)||withMediaSession(String(src||''),session||{});const altText=String(alt||t('reader.imageAltDefault'));return <MarkdownImage mediaSrc={mediaSrc} altText={altText} alt={alt} zoomLabel={alt?t('reader.zoomImageNamed',{alt:String(alt)}):t('reader.zoomImage')} expandLabel={t('reader.zoomFullscreen')} onOpen={mode=>openZoom({mode,image:{src:mediaSrc,alt:altText}})}/>;},
     code:({children,className,...rest}:any)=><code className={className} {...rest}>{children}</code>
   };
   const wiki=markdownWiki(content);

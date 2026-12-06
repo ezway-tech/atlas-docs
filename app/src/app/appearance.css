@@ -836,11 +836,19 @@ h2 {
   min-width: 24px;
   min-height: 24px;
 }
-.preview-header-actions .preview-mode-btn {
+.preview-header .preview-mode-btn {
   height: calc(28px * var(--ui-scale));
   min-height: calc(28px * var(--ui-scale));
   padding: 0 calc(9px * var(--ui-scale));
   font-size: calc(12px * var(--ui-scale));
+}
+.preview-header-actions .preview-mode-btn.preview-zoom-btn {
+  padding: 0 calc(7px * var(--ui-scale));
+  min-width: max(22px, calc(26px * var(--ui-scale)));
+}
+.preview-header-actions .preview-mode-btn.preview-zoom-reset {
+  min-width: calc(46px * var(--ui-scale));
+  padding: 0 calc(6px * var(--ui-scale));
 }
 .preview-header-actions .preview-action-btn {
   height: calc(30px * var(--ui-scale));

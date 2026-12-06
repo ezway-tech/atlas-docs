@@ -905,6 +905,7 @@ const messages:Messages={
  "preview.zoom.fullscreen":"Toàn màn hình",
  "preview.zoom.medium":"Khung vừa",
  "preview.zoom.scaleAria":"Tỷ lệ phóng to",
+ "preview.zoom.pan":"Kéo & thu phóng (Chuột giữa, Alt+kéo, hoặc Space+kéo)",
  "docKind.openapi.loading":"Đang mở Swagger…",
  "docKind.openapi.notDoc":"YAML không phải là một tài liệu duy nhất",
  "docKind.openapi.invalid":"YAML không hợp lệ",

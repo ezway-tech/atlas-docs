@@ -905,6 +905,7 @@ const messages:Messages={
  "preview.zoom.fullscreen":"Fullscreen",
  "preview.zoom.medium":"Marco mediano",
  "preview.zoom.scaleAria":"Zoom level",
+ "preview.zoom.pan":"Desplazar y zoom (Botón central, Alt+arrastrar o Espacio+arrastrar)",
  "docKind.openapi.loading":"Abriendo arrogancia...",
  "docKind.openapi.notDoc":"YAML no es un documento único",
  "docKind.openapi.invalid":"YAML no válido",

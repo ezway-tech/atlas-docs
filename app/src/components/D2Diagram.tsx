@@ -4,6 +4,7 @@ import {useEffect, useState} from 'react';
 import ExpandablePreview from './ExpandablePreview';
 import {Button} from './ui/controls';
 import {useLocale} from './LocaleProvider';
+import {PreviewZoomStage, usePreviewZoom} from './PreviewZoom';
 
 interface Engine {
   renderSVG(source: string): Promise<string>;
@@ -45,7 +46,9 @@ async function renderDiagram(source: string) {
 
 export default function D2Diagram({source}: {source:string}) {
   const {t} = useLocale();
-  const [fit, setFit] = useState(true);
+  const [resetKey, setResetKey] = useState(0);
+  const zoom = usePreviewZoom();
+  const fit = () => { zoom.reset(); setResetKey(key => key + 1); };
   const [preview, setPreview] = useState({url:'', error:''});
   useEffect(() => {
     let active = true;
@@ -63,9 +66,9 @@ export default function D2Diagram({source}: {source:string}) {
     return () => { active = false; clearTimeout(timer); if (url) URL.revokeObjectURL(url); };
   }, [source]);
 
-  return <ExpandablePreview title="D2" actions={<Button aria-pressed={fit} onClick={() => setFit(!fit)}>{t('view.fit')}</Button>}>
-    {() => <div className="diagram-scroll">{preview.error
+  return <ExpandablePreview title="D2" zoom={{...zoom.handle,onReset:fit}} actions={<Button className="preview-mode-btn" onClick={fit}>{t('view.fit')}</Button>}>
+    {() => <PreviewZoomStage key={resetKey} freePan mode="content" scale={zoom.scale} panMode={zoom.panMode} onScaleChange={zoom.setScale} onTogglePan={zoom.togglePan} viewportClassName="diagram-scroll">{preview.error
       ? <pre role="alert">{preview.error}</pre>
-      : preview.url && <img alt="D2" src={preview.url} style={{maxWidth:fit?'100%':'none', height:'auto'}}/>}</div>}
+      : preview.url && <img draggable={false} alt="D2" src={preview.url} style={{maxWidth:'100%', height:'auto'}}/>}</PreviewZoomStage>}
   </ExpandablePreview>;
 }

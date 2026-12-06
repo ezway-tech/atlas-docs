@@ -1,6 +1,6 @@
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { element, hostControls, searchInput } from './dom';
+import { bindHostZoom, element, emitZoomState, enableMiddlePan, hostControls, searchInput } from './dom';
 
 function buildGridLayer(isDark) {
   const Grid = L.GridLayer.extend({
@@ -130,12 +130,25 @@ export function render({ text, dark, theme }) {
   renderFeatureList();
   search.oninput = () => renderFeatureList(search.value);
 
+  let baseZoom = map.getZoom();
+  function syncGeoZoom() {
+    emitZoomState(Math.pow(2, map.getZoom() - baseZoom), 0.125, 8);
+  }
   function fit() {
     if (layer.getBounds().isValid()) map.fitBounds(layer.getBounds(), { padding: [36, 36], maxZoom: 16 });
     else map.setView([0, 0], 1);
+    baseZoom = map.getZoom();
+    syncGeoZoom();
   }
   fit();
   fitBtn.onclick = fit;
+  map.on('zoomend', syncGeoZoom);
+  bindHostZoom({
+    onZoomOut: () => map.zoomOut(),
+    onZoomIn: () => map.zoomIn(),
+    onReset: () => fit(),
+  });
+  enableMiddlePan(map.getContainer(), (dx, dy) => map.panBy([-dx, -dy], { animate: false }));
 
   function syncUi() {
     hostControls({
