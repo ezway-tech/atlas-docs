@@ -32,7 +32,9 @@ Group documents into folders, pin frequent destinations, and jump through an art
 
 ### Read more than Markdown
 
-Write explanations with Markdown tables, images, and Mermaid diagrams. Browse OpenAPI definitions with a dedicated endpoint viewer and SQL schemas with a schema viewer. Keep YAML and JSON reference files in the same library, with source views for the details.
+Write explanations with Markdown tables, images, and D2 or Mermaid diagrams. Browse OpenAPI definitions with a dedicated endpoint viewer and SQL schemas with a schema viewer. Keep YAML and JSON reference files in the same library, with source views for the details. Open **Example → File viewers** to try the hybrid AWS diagram, Draw.io, spreadsheets, notebooks, maps, and 3D models. The [agent guide](guides/agent-guide.md#choose-a-format-for-the-reader) includes copyable examples.
+
+![A D2 diagram connecting the Little Café store to AWS over a site-to-site VPN](guides/assets/d2-hybrid.png)
 
 ### Write in the mode that fits
 
@@ -42,7 +44,7 @@ Use **Visual** for simple prose, **Source** for direct Markdown editing, **Split
 
 *Editing a document in the Little Café sample library.*
 
-For complex Markdown, such as tables or Mermaid, Visual mode is disabled to protect the syntax. Use Source, Split, or Preview instead. Structured files use source editing and their corresponding view.
+For complex Markdown, such as tables or diagrams, Visual mode is disabled to protect the syntax. Use Source, Split, or Preview instead. Structured files use source editing and their corresponding view.
 
 ### Keep supporting material close
 

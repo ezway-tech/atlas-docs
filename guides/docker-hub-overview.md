@@ -13,7 +13,8 @@ Atlas Docs is a local documentation library for browsing, editing, and searching
 ## Features
 
 - Read and write Markdown with Visual, Source, Split, and Preview modes
-- Mermaid diagrams, OpenAPI and SQL schema viewers, plus YAML and JSON source views
+- Live D2 and Mermaid diagrams, plus OpenAPI and SQL viewers
+- Preview Draw.io, spreadsheets, notebooks, maps, and 3D models from attachments
 - Search documents and comments, browse folders, pin favorites, and use a table of contents
 - Comments, attachments, and revision history saved through the app
 - Light and dark themes, customizable keyboard shortcuts, and UI languages: English, Vietnamese, Simplified Chinese, Spanish, and Japanese
@@ -29,7 +30,7 @@ Save the following as `compose.yaml` (or copy [`docker-compose.hub.yml`](https:/
 ```yaml
 services:
   atlas-docs:
-    image: ezwaytechvn/atlas-docs:${ATLAS_DOCS_VERSION:-6.2.7}
+    image: ezwaytechvn/atlas-docs:${ATLAS_DOCS_VERSION:-6.3.0}
     ports:
       - "127.0.0.1:${ATLAS_DOCS_PORT:-17430}:3000"
     environment:
@@ -117,7 +118,7 @@ docker compose pull
 docker compose up -d
 ```
 
-Use a version tag such as `6.2.7` for predictable updates, or `latest` to follow the latest published image.
+Use a version tag such as `6.3.0` for predictable updates, or `latest` to follow the latest published image.
 
 An older image may not support a library upgraded by a newer release. If the library schema changed, rolling back also requires a compatible backup.
 

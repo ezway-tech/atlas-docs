@@ -68,7 +68,8 @@ For web-only agents, the [public agent guide](https://github.com/ezway-tech/atla
 ## What you get
 
 - Browse folders, search documents and comments, pin destinations, and follow a table of contents.
-- Markdown with Visual, Source, Split, and Preview editing; Mermaid diagrams; OpenAPI and SQL viewers.
+- Edit Markdown in Visual, Source, Split, or Preview mode. Render D2 and Mermaid diagrams and explore OpenAPI and SQL definitions.
+- Open **Example → File viewers** for Draw.io, notebooks, spreadsheets, maps, and 3D previews. The packaged agent guide includes copyable examples and helps agents choose a format.
 - Attachments, comments, and revision history saved through the app.
 
 ![Atlas Docs visual editor with formatting tools and Visual, Source, Split, and Preview modes](https://raw.githubusercontent.com/ezway-tech/atlas-docs/main/guides/assets/originals/editing.png)
@@ -171,7 +172,7 @@ npx atlas-docs@latest --data-dir "/absolute/path/to/library"
 Pin a version when you need to stay on a known release:
 
 ```sh
-npx atlas-docs@6.2.7 --data-dir "/absolute/path/to/library"
+npx atlas-docs@6.3.0 --data-dir "/absolute/path/to/library"
 ```
 
 ### Global install

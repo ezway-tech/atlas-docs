@@ -1,5 +1,12 @@
 # Changelog
 
+## 6.3.0 — 2026-12-06
+
+- Write D2 diagrams directly in Markdown and see edits in Split. Zoom around the pointer and drag large diagrams in either direction.
+- Preview attached diagrams, Office files, notebooks, datasets, media, maps, and 3D models. Browse working previews in the Little Café Example project.
+- Find and reuse project terms with the dictionary.
+- Use the packaged agent guide to choose a format and copy working D2, Mermaid, OpenAPI, and SQL examples.
+
 ## 6.2.7 — 2026-11-29
 
 - Use a shared header for document previews, with labels on the left and actions on the right.
