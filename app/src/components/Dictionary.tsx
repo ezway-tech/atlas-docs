@@ -11,21 +11,31 @@ import {ConfirmDialog,Dialog} from './ui/dialog';
 import {Button,Field,IconButton,Input,Textarea} from './ui/controls';
 import {Select} from './ui/select';
 
-export function SelectionTools({reader,lookup,comment}:{reader:RefObject<HTMLDivElement|null>;lookup:(q:string)=>void;comment?:()=>void}){
+const SELECTION_ALLOWED='.reader-inner, .main-inner, .dictionary-page, .comments-body';
+const SELECTION_BLOCKED='input, textarea, select, button, [contenteditable="true"], .monaco-editor, .find-bar, .format-bar, .editor-scroll, .term-selection, [data-ui-dialog]';
+
+export function SelectionTools({scope,reader,lookup,comment}:{scope:RefObject<HTMLElement|null>;reader:RefObject<HTMLDivElement|null>;lookup:(q:string)=>void;comment?:()=>void}){
  const {t}=useLocale();
- const [hit,setHit]=useState<{q:string;x:number;y:number}|null>(null);
+ const [hit,setHit]=useState<{q:string;x:number;y:number;canComment:boolean}|null>(null);
  useEffect(()=>{
+  const elementOf=(node:Node|null)=>(node instanceof Element?node:node?.parentElement??null);
   const update=()=>{
    const s=window.getSelection(),q=s?.toString().trim();
-   if(!s?.rangeCount||!q||q.length>500||!reader.current?.contains(s.anchorNode)||!reader.current.contains(s.focusNode)){setHit(null);return;}
-   const range=s.getRangeAt(0),node=range.commonAncestorContainer;
-   if(!(node instanceof Element?node:node.parentElement)?.closest('.markdown-body')){setHit(null);return;}
+   if(!s?.rangeCount||s.isCollapsed||!q||q.length>500){setHit(null);return;}
+   const anchor=s.anchorNode,focus=s.focusNode;
+   if(!scope.current?.contains(anchor)||!scope.current.contains(focus)){setHit(null);return;}
+   const range=s.getRangeAt(0);
+   const commonEl=elementOf(range.commonAncestorContainer),anchorEl=elementOf(anchor),focusEl=elementOf(focus);
+   if(!commonEl||!anchorEl||!focusEl)return setHit(null);
+   if(!anchorEl.closest(SELECTION_ALLOWED)||!focusEl.closest(SELECTION_ALLOWED)){setHit(null);return;}
+   if(commonEl.closest(SELECTION_BLOCKED)||anchorEl.closest(SELECTION_BLOCKED)||focusEl.closest(SELECTION_BLOCKED)){setHit(null);return;}
    const box=range.getBoundingClientRect();
    if(!box.width&&!box.height){setHit(null);return;}
-   const width=comment?88:48;
+   const canComment=!!comment&&!!reader.current?.contains(anchor)&&!!reader.current.contains(focus);
+   const width=canComment?88:48;
    const x=Math.max(8,Math.min(box.left,innerWidth-width-8));
-   const y=box.top>=54?box.top-48:Math.min(innerHeight-52,box.bottom+8);
-   setHit({q,x,y});
+   const y=box.top>=110?box.top-48:Math.min(innerHeight-52,box.bottom+8);
+   setHit({q,x,y,canComment});
   };
   const hide=()=>setHit(null);
   document.addEventListener('selectionchange',update);
@@ -36,7 +46,7 @@ export function SelectionTools({reader,lookup,comment}:{reader:RefObject<HTMLDiv
    window.removeEventListener('scroll',hide,true);
    window.removeEventListener('resize',hide);
   };
- },[reader,comment]);
+ },[scope,reader,comment]);
  if(!hit)return null;
  return (
   <div className="term-selection" role="toolbar" aria-label={t('terms.title')} style={{left:hit.x,top:hit.y}} onMouseDown={e=>e.preventDefault()}>
@@ -45,7 +55,7 @@ export function SelectionTools({reader,lookup,comment}:{reader:RefObject<HTMLDiv
      <BookA size={16}/>
     </IconButton>
    </Tooltip>
-   {comment&&(
+   {hit.canComment&&comment&&(
     <Tooltip content={t('terms.comment')}>
      <IconButton label={t('terms.comment')} onClick={()=>{comment();setHit(null);}}>
       <MessageSquarePlus size={16}/>
