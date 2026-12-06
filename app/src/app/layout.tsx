@@ -5,10 +5,12 @@ import {cookies,headers} from 'next/headers';
 import './globals.css';
 import './extras.css';
 import './ui.css';
+import './appearance.css';
 import Shell from '@/components/Shell';
 import {localeFromCookie,normalizeLanguageTag} from '@/lib/i18n/detect';
 import {DEFAULT_LOCALE,LOCALE_COOKIE,type Locale} from '@/lib/i18n/locales';
 import {translate} from '@/lib/i18n/translate';
+import {appearanceFromLegacyTheme,buildAppearanceHeadScript,resolveAppearance,sanitizeAppearance} from '@/lib/ui-appearance-tokens';
 
 const LOCALE_HEADER='x-atlas-locale';
 
@@ -34,15 +36,21 @@ export async function generateMetadata():Promise<Metadata>{
 export default async function RootLayout({children}:{children:React.ReactNode}){
  const locale=await readLocale();
  const manager = isManagerMode();
- const dark = !manager && await readDB().then(db => db.settings.theme === 'dark').catch(() => false);
- return <html className={dark ? 'dark' : undefined} data-project-theme={manager ? undefined : 'true'} lang={locale} suppressHydrationWarning>
-  <head>{manager && <script dangerouslySetInnerHTML={{__html: `try {
-    for (const key of ['atlas-ui-theme','atlas-projects-theme','atlas-help-theme']) {
-      const value = localStorage.getItem(key);
-      if (value === 'light' || value === 'dark') {
-        document.documentElement.classList.toggle('dark', value === 'dark');
-        break;
-      }
-    }
-  } catch {}`}}/>}</head><body><Shell initialLocale={locale}>{children}</Shell></body></html>;
+ const settings = !manager ? await readDB().then(db => db.settings).catch(() => null) : null;
+ const libraryAppearance = sanitizeAppearance(settings?.appearance);
+ const libraryTheme = settings?.theme === 'light' || settings?.theme === 'dark' ? settings.theme : undefined;
+ const initial = libraryAppearance || appearanceFromLegacyTheme(libraryTheme);
+ const resolved = initial ? resolveAppearance(initial, false) : null;
+ return <html
+  className={resolved?.isDark ? 'dark' : undefined}
+  data-ui-size={resolved?.appearance.size}
+  data-ui-mode={resolved?.appearance.mode}
+  data-ui-palette={resolved?.paletteId}
+  data-project-theme={manager ? undefined : 'true'}
+  data-library-theme={libraryTheme}
+  data-library-appearance={libraryAppearance ? JSON.stringify(libraryAppearance) : undefined}
+  lang={locale}
+  suppressHydrationWarning
+ >
+  <head><script dangerouslySetInnerHTML={{__html: buildAppearanceHeadScript()}}/></head><body><Shell initialLocale={locale}>{children}</Shell></body></html>;
 }

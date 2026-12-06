@@ -3,20 +3,20 @@
 import {useEffect, useState} from 'react';
 import {useRouter} from 'next/navigation';
 import {loadAtlasSession, type AtlasSession} from '@/lib/atlas-client';
-import {applyUiTheme, readUiTheme, writeUiTheme} from '@/lib/ui-theme';
+import {readUiTheme} from '@/lib/ui-theme';
 import LibraryManager from './LibraryManager';
 import HelpMenu from './HelpMenu';
 import WorkspaceLoading from './WorkspaceLoading';
 import AppHeader from './AppHeader';
 import AppBrand from './AppBrand';
 import LibraryTools from './LibraryTools';
+import AppearanceDialog from './AppearanceDialog';
 
 export default function ProjectsPage() {
   const router = useRouter();
   const [session, setSession] = useState<AtlasSession | null>(null);
   const [error, setError] = useState('');
-  const [dark, setDark] = useState(false);
-  const [themeReady, setThemeReady] = useState(false);
+  const [appearanceOpen, setAppearanceOpen] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -34,23 +34,8 @@ export default function ProjectsPage() {
 
   useEffect(() => {
     if (!session) return;
-    let cancelled = false;
-    (async () => {
-      const nextDark = await readUiTheme({useSettings: !!session.libraryRoot});
-      if (cancelled) return;
-      setDark(applyUiTheme(nextDark));
-      setThemeReady(true);
-    })();
-    return () => {
-      cancelled = true;
-    };
+    void readUiTheme({useSettings: !!session.libraryRoot});
   }, [session]);
-
-  const toggleTheme = () => {
-    const next = !dark;
-    setDark(next);
-    void writeUiTheme(next, {persistSettings: !!session?.libraryRoot});
-  };
 
   const enter = () => {
     if (!session?.libraryRoot) return;
@@ -67,11 +52,7 @@ export default function ProjectsPage() {
         trail={
           <>
             <HelpMenu dirty={false} />
-            <LibraryTools
-              dark={dark}
-              onToggleTheme={toggleTheme}
-              themeDisabled={!themeReady && !!session}
-            />
+            <LibraryTools onAppearance={() => setAppearanceOpen(true)} />
           </>
         }
       />
@@ -82,6 +63,12 @@ export default function ProjectsPage() {
           <LibraryManager embedded session={session} onEnterCurrent={enter} />
         ) : null}
       </main>
+      {appearanceOpen && (
+        <AppearanceDialog
+          persistSettings={!!session?.libraryRoot}
+          onClose={() => setAppearanceOpen(false)}
+        />
+      )}
     </div>
   );
 }

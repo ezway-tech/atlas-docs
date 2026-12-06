@@ -9,7 +9,7 @@ export const SUPPORTED_SCHEMAS = Object.freeze([1]);
 export const DATA_DIRS = Object.freeze(['docs', 'uploads', 'history']);
 
 export const DEFAULT_SETTINGS = Object.freeze({
-  theme: 'dark',
+  theme: 'system',
   leftWidth: 265,
   rightWidth: 335,
   pinnedFolders: [],

@@ -17,7 +17,7 @@ export default function ErrorPage({error,reset}:{error:Error&{digest?:string};re
  useEffect(()=>{console.error('[Atlas Docs]',error);},[error]);
  return <main style={{padding:40,maxWidth:700,margin:'10vh auto',fontFamily:'system-ui'}}>
   <h1>{t('errors.page.title')}</h1>
-  <pre style={{whiteSpace:'pre-wrap',padding:20,background:'#f0f3f9',color:'#34435e'}}>{error.message}{error.digest?'\n'+t('errors.page.digest',{digest:error.digest}):''}</pre>
+  <pre style={{whiteSpace:'pre-wrap',padding:20,background:'var(--soft,#f0f3f9)',color:'var(--ink,#34435e)',borderRadius:8,border:'1px solid var(--line,#dce3ee)'}}>{error.message}{error.digest?'\n'+t('errors.page.digest',{digest:error.digest}):''}</pre>
   <Button onClick={reset}>{t('common.retry')}</Button>
   <a href="/"> {t('errors.page.home')}</a>
  </main>;

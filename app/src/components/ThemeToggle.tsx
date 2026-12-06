@@ -1,24 +1,28 @@
 'use client';
 
-import {Moon, Sun} from 'lucide-react';
+import {Palette} from 'lucide-react';
 import {Button} from './ui/controls';
 import {useLocale} from './LocaleProvider';
 
-/** Shared top-bar theme control (same chrome as Help / Language). */
+/** Shared top-bar appearance button (same chrome as Help / Language). */
 export default function ThemeToggle({
-  dark,
-  onToggle,
+  onOpen,
   disabled,
 }: {
-  dark: boolean;
-  onToggle: () => void;
+  onOpen: () => void;
   disabled?: boolean;
 }) {
   const {t} = useLocale();
-  const label = dark ? t('utilities.menu.themeLight') : t('utilities.menu.themeDark');
+  const label = t('utilities.menu.appearance');
   return (
-    <Button className="top-help" aria-label={label} disabled={disabled} onClick={onToggle}>
-      {dark ? <Sun size={16} /> : <Moon size={16} />}
+    <Button
+      className="top-help"
+      aria-label={label}
+      aria-haspopup="dialog"
+      disabled={disabled}
+      onClick={onOpen}
+    >
+      <Palette size={16} />
       <span>{label}</span>
     </Button>
   );

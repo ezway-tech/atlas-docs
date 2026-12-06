@@ -40,7 +40,9 @@ try{
  await expect.poll(()=>page.locator('article img').evaluateAll(images=>images.every(i=>i.complete&&i.naturalWidth>0))).toBe(true);
  await mkdir('test-results',{recursive:true});await page.screenshot({path:'test-results/little-cafe-welcome.png',fullPage:true});
  await page.getByRole('button',{name:'Tiện ích',exact:true}).click();
- await page.getByRole('menuitem',{name:'Chuyển sang giao diện sáng',exact:true}).click();
+ await page.getByRole('menuitem',{name:'Giao diện',exact:true}).click();
+ await page.getByRole('dialog',{name:'Giao diện'}).getByRole('radio',{name:'Sáng',exact:true}).click();
+ await page.getByRole('dialog',{name:'Giao diện'}).getByRole('button',{name:'Xong',exact:true}).click();
  await expect.poll(async()=>(await json('/api/settings')).theme).toBe('light');
  await page.goto(origin+'/docs/operations/order-flow');await expect(page.locator('.diagram svg')).toBeVisible();
  await page.goto(origin+'/docs/ordering/openapi.yml');await expect(page.locator('.swagger-ui')).toBeVisible();

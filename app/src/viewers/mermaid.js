@@ -3,7 +3,32 @@ import { element, panZoomStage } from './dom';
 
 let seq = 0;
 
-function mermaidTheme(isDark) {
+function mermaidTheme(isDark, theme) {
+  if (theme && typeof theme === 'object') {
+    return {
+      darkMode: isDark,
+      background: theme.bg || (isDark ? '#0f1724' : '#ffffff'),
+      primaryColor: theme.surface || (isDark ? '#172132' : '#eef2ff'),
+      primaryTextColor: theme.ink || (isDark ? '#eaf0fb' : '#1e2c44'),
+      primaryBorderColor: theme.line || (isDark ? '#293b54' : '#dce3ee'),
+      secondaryColor: theme.soft || (isDark ? '#1e2d42' : '#f4f7fc'),
+      secondaryTextColor: theme.body || (isDark ? '#bdcade' : '#455570'),
+      secondaryBorderColor: theme.line || (isDark ? '#293b54' : '#d2dce9'),
+      tertiaryColor: theme.accentSoft || (isDark ? '#253557' : '#ebefff'),
+      tertiaryTextColor: theme.ink || (isDark ? '#eaf0fb' : '#1e2c44'),
+      tertiaryBorderColor: theme.accent || (isDark ? '#9baeff' : '#4460dc'),
+      lineColor: theme.muted || (isDark ? '#8ea1bd' : '#596880'),
+      textColor: theme.body || (isDark ? '#bdcade' : '#455570'),
+      mainBkg: theme.surface || (isDark ? '#172132' : '#ffffff'),
+      nodeBorder: theme.line || (isDark ? '#293b54' : '#dce3ee'),
+      clusterBkg: theme.soft || (isDark ? '#1e2d42' : '#f7f9fd'),
+      clusterBorder: theme.line || (isDark ? '#293b54' : '#dce3ee'),
+      titleColor: theme.ink || (isDark ? '#eaf0fb' : '#1e2c44'),
+      edgeLabelBackground: theme.bg || (isDark ? '#0f1724' : '#ffffff'),
+      fontFamily: 'system-ui, -apple-system, sans-serif',
+      fontSize: '15px',
+    };
+  }
   return isDark
     ? {
         darkMode: true,
@@ -51,8 +76,9 @@ function mermaidTheme(isDark) {
       };
 }
 
-export async function render({ text, dark }) {
+export async function render({ text, dark, theme }) {
   let isDark = Boolean(dark);
+  let activeTheme = theme || null;
 
   async function draw() {
     document.body.replaceChildren();
@@ -60,7 +86,7 @@ export async function render({ text, dark }) {
       startOnLoad: false,
       securityLevel: 'strict',
       theme: 'base',
-      themeVariables: mermaidTheme(isDark),
+      themeVariables: mermaidTheme(isDark, activeTheme),
       themeCSS: '.node rect,.node polygon,.node circle,.node ellipse{rx:8px;ry:8px}',
       flowchart: { htmlLabels: false, curve: 'basis' },
     });
@@ -79,6 +105,7 @@ export async function render({ text, dark }) {
   addEventListener('message', (event) => {
     if (event.source === parent && event.data?.action === 'theme') {
       isDark = Boolean(event.data.dark);
+      activeTheme = event.data.theme || null;
       void draw();
     }
   });

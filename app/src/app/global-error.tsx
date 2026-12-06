@@ -13,7 +13,7 @@ function readCookieLocale():Locale{
 export default function GlobalError({error,reset}:{error:Error;reset:()=>void}){
  const locale=readCookieLocale();
  const t=(key:string)=>translate(locale,key);
- return <html lang={locale}><body style={{fontFamily:'system-ui',padding:40}}>
+ return <html lang={locale}><body style={{fontFamily:'system-ui',padding:40,background:'var(--bg,#f7f9fd)',color:'var(--ink,#1e2c44)'}}>
   <h1>{t('errors.page.globalTitle')}</h1>
   <pre>{error.message}</pre>
   <Button onClick={reset}>{t('common.retry')}</Button>

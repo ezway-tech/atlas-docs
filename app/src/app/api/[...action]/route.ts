@@ -16,6 +16,7 @@ import {parseHistoryLimits} from '@/lib/history-policy';
 import {storageStats} from '@/lib/storage-stats';
 import {applyCleanup,mediaUsage,referencedMedia,scanCleanup} from '@/lib/asset-references';
 import {sanitizeKeymap} from '@/lib/keymap';
+import {sanitizeAppearance} from '@/lib/ui-appearance-tokens';
 import {AppError,err} from '@/lib/http';
 import {localeFromRequest} from '@/lib/i18n/request-locale';
 import {updateStatus,requestManagedUpdate} from '@/lib/update-status';
@@ -105,7 +106,7 @@ async function handler(req:NextRequest,c:Params){const seg=await parts(c),name=s
  }
  if(name==='settings'){
    if(method==='GET')return json((await readDB()).settings);
-   if(method==='PATCH')return withLibraryLock(async()=>{const o=await body();const allowed=['theme','leftWidth','rightWidth','pinnedFolders','hiddenFolders','sidebarSectionOrder','keymap','history','backup'];if(Object.keys(o).some(x=>!allowed.includes(x)))throw new AppError('errors.settings.unsupported');if('keymap' in o)o.keymap=sanitizeKeymap(o.keymap);if('history' in o)o.history=parseHistoryLimits(o.history);if('backup' in o)o.backup=parseBackupLimits(o.backup);if('sidebarSectionOrder' in o)o.sidebarSectionOrder=normalizeSidebarSectionOrder(o.sidebarSectionOrder);return json(await writeDB(d=>{d.settings={...d.settings,...o};return d.settings;}));});
+   if(method==='PATCH')return withLibraryLock(async()=>{const o=await body();const allowed=['theme','appearance','leftWidth','rightWidth','pinnedFolders','hiddenFolders','sidebarSectionOrder','keymap','history','backup'];if(Object.keys(o).some(x=>!allowed.includes(x)))throw new AppError('errors.settings.unsupported');if('theme' in o&&o.theme!=='light'&&o.theme!=='dark'&&o.theme!=='system')throw new AppError('errors.settings.unsupported');if('appearance' in o){const clean=sanitizeAppearance(o.appearance);if(!clean)throw new AppError('errors.settings.unsupported');o.appearance=clean;}if('keymap' in o)o.keymap=sanitizeKeymap(o.keymap);if('history' in o)o.history=parseHistoryLimits(o.history);if('backup' in o)o.backup=parseBackupLimits(o.backup);if('sidebarSectionOrder' in o)o.sidebarSectionOrder=normalizeSidebarSectionOrder(o.sidebarSectionOrder);return json(await writeDB(d=>{d.settings={...d.settings,...o};return d.settings;}));});
  }
  if(name==='order'){
    if(method==='GET')return json((await readDB()).navigationOrder);

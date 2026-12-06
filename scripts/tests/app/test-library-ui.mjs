@@ -215,7 +215,11 @@ try{
  await page.keyboard.press('Escape');
  await expectFocus();
  await tools.click();
- await page.getByRole('menuitem',{name:'Chuyển sang giao diện sáng'}).click();
+ await page.getByRole('menuitem',{name:'Giao diện'}).click();
+ const appearance=page.getByRole('dialog',{name:'Giao diện'});
+ await appearance.waitFor();
+ await appearance.getByRole('radio',{name:'Sáng',exact:true}).click();
+ await appearance.getByRole('button',{name:'Xong',exact:true}).click();
  await page.locator('html.dark').waitFor({state:'detached'});
  await upload(longName);
  await tools.click();
@@ -278,7 +282,12 @@ try{
  await storage.getByText('Lỗi quét thử').waitFor({state:'hidden'});
  await page.keyboard.press('Escape');
  await tools.click();
- await page.getByRole('menuitem',{name:'Chuyển sang giao diện tối'}).click();
+ await page.getByRole('menuitem',{name:'Giao diện'}).click();
+ const appearanceDark=page.getByRole('dialog',{name:'Giao diện'});
+ await appearanceDark.waitFor();
+ await appearanceDark.getByRole('radio',{name:'Tối',exact:true}).click();
+ await appearanceDark.getByRole('button',{name:'Xong',exact:true}).click();
+ await page.locator('html.dark').waitFor();
  await page.setViewportSize({width:390,height:844});
  await tools.click();
  const menu=page.getByRole('menu');

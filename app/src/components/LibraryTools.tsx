@@ -8,9 +8,8 @@ import {
   Globe,
   HardDrive,
   Keyboard,
-  Moon,
+  Palette,
   Paperclip,
-  Sun,
   Wrench,
 } from 'lucide-react';
 import {LOCALES, LOCALE_LABELS, type Locale} from '@/lib/i18n/locales';
@@ -23,25 +22,20 @@ export default function LibraryTools({
   onBackup,
   onStorage,
   onKeymap,
+  onAppearance,
   includeChrome = false,
-  dark,
-  onToggleTheme,
-  themeDisabled,
   dirty = false,
 }: {
   onBackup?: () => void;
   onStorage?: () => void;
   onKeymap?: () => void;
+  onAppearance?: () => void;
   /** When true, help also lives in this menu (compact header hides the Help button). */
   includeChrome?: boolean;
-  dark: boolean;
-  onToggleTheme: () => void;
-  themeDisabled?: boolean;
   dirty?: boolean;
 }) {
   const router = useRouter();
   const {t, locale, setLocale} = useLocale();
-  const themeLabel = dark ? t('utilities.menu.themeLight') : t('utilities.menu.themeDark');
   const workspaceTools = !!(onBackup && onStorage && onKeymap);
 
   const menu = (helpItems: ReactNode = null) => (
@@ -90,8 +84,8 @@ export default function LibraryTools({
           </MenuItem>
         ))}
       </MenuSub>
-      <MenuItem onSelect={onToggleTheme} disabled={themeDisabled}>
-        {dark ? <Sun size={16} /> : <Moon size={16} />} {themeLabel}
+      <MenuItem onSelect={onAppearance}>
+        <Palette size={16} /> {t('utilities.menu.appearance')}
       </MenuItem>
     </DropdownMenu>
   );

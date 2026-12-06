@@ -7,10 +7,11 @@ import remarkGfm from 'remark-gfm';
 import rehypeSlug from 'rehype-slug';
 import GithubSlugger from 'github-slugger';
 import docs from '@/generated/help.json';
-import {applyUiTheme, readUiTheme, writeUiTheme} from '@/lib/ui-theme';
+import {readUiTheme} from '@/lib/ui-theme';
 import AppHeader from './AppHeader';
 import AppBrand from './AppBrand';
 import ThemeToggle from './ThemeToggle';
+import AppearanceDialog from './AppearanceDialog';
 import './help.css';
 
 function sections(body: string) {
@@ -42,29 +43,16 @@ function href(url: string, file: string) {
 
 export default function Help({slug}: {slug?: string}) {
   const [query, setQuery] = useState('');
-  const [dark, setDark] = useState(false);
+  const [appearanceOpen, setAppearanceOpen] = useState(false);
 
   useEffect(() => {
-    let cancelled = false;
-    void readUiTheme({useSettings: document.documentElement.hasAttribute('data-project-theme')}).then(next => {
-      if (cancelled) return;
-      setDark(applyUiTheme(next));
-    });
-    return () => {
-      cancelled = true;
-    };
+    void readUiTheme({useSettings: document.documentElement.hasAttribute('data-project-theme')});
   }, []);
 
   useEffect(() => {
     if (window.matchMedia('(max-width:700px)').matches)
       document.querySelectorAll('.help-shell details').forEach(d => d.removeAttribute('open'));
   }, []);
-
-  const toggleTheme = () => {
-    const next = !dark;
-    setDark(next);
-    void writeUiTheme(next, {persistSettings: document.documentElement.hasAttribute('data-project-theme')});
-  };
 
   const article = docs.find(d => d.slug === slug);
   const headings = article ? sections(article.body) : [];
@@ -100,10 +88,16 @@ export default function Help({slug}: {slug?: string}) {
             <Link className="top-help" href="/workspace">
               Back to library
             </Link>
-            <ThemeToggle dark={dark} onToggle={toggleTheme} />
+            <ThemeToggle onOpen={() => setAppearanceOpen(true)} />
           </>
         }
       />
+      {appearanceOpen && (
+        <AppearanceDialog
+          persistSettings={typeof document !== 'undefined' && document.documentElement.hasAttribute('data-project-theme')}
+          onClose={() => setAppearanceOpen(false)}
+        />
+      )}
       <div className="help-grid">
         <aside className="help-nav">
           <details open>

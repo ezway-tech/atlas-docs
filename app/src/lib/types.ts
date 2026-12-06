@@ -1,5 +1,6 @@
 import type {Heading} from './headings';
 import type {Keymap} from './keymap';
+import type {UiAppearance} from './ui-appearance-tokens';
 export type Folder={path:string;title:string;imageId:string|null;icon:string|null;depth:number};
 export type DocKind='md'|'yaml'|'sql'|'json';
 export type DocInfo={artifact?:boolean;version?:string;id:string;kind:DocKind;title:string;description:string;category:string;updatedAt:string;order:number;content?:string;raw?:string;text:string;headings:Heading[]};
@@ -9,5 +10,5 @@ export type Comment={id:string;docId:string;content:string;quote:string;blockId:
 export type HistoryPolicy={maxCount:number;maxBytes:number};
 export type BackupPolicy={maxUncompressedBytes:number;maxZipBytes:number;maxDataFiles:number};
 export type SidebarSection='hidden'|'pinned'|'topics';
-export type Settings={theme:'dark'|'light';leftWidth:number;rightWidth:number;pinnedFolders:string[];hiddenFolders:string[];sidebarSectionOrder?:SidebarSection[];keymap:Keymap;history?:HistoryPolicy;backup?:BackupPolicy};
+export type Settings={theme:'dark'|'light'|'system';appearance?:UiAppearance;leftWidth:number;rightWidth:number;pinnedFolders:string[];hiddenFolders:string[];sidebarSectionOrder?:SidebarSection[];keymap:Keymap;history?:HistoryPolicy;backup?:BackupPolicy};
 export type DB={schemaVersion?:number;assets:Asset[];folders:{path:string;title:string;imageId:string|null;icon?:string|null}[];comments:Comment[];navigationOrder:Record<string,string[]>;settings:Settings;[key:string]:unknown};

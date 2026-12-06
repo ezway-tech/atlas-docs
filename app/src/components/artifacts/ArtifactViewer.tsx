@@ -2,6 +2,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Check, ChevronLeft, ChevronRight, Copy, Download } from 'lucide-react';
 import { viewerFor } from '@/lib/viewer-registry';
+import { PALETTE_MAP } from '@/lib/ui-appearance-tokens';
+import { useUiAppearance } from '@/lib/ui-theme';
 import { atlasFetch } from '@/lib/atlas-client';
 import ExpandablePreview from '../ExpandablePreview';
 import SourceEditor, { type EditorRef } from '../SourceEditor';
@@ -21,7 +23,7 @@ export default function ArtifactViewer({
   name,
   src,
   source,
-  dark = false,
+  dark,
 }: {
   name: string;
   src?: string;
@@ -30,6 +32,13 @@ export default function ArtifactViewer({
 }) {
   const { t } = useLocale(),
     ref = useRef<EditorRef | null>(null);
+  const { isDark: uiDark, palette } = useUiAppearance();
+  const effectiveDark = dark ?? uiDark;
+  const effectivePalette =
+    dark !== undefined && dark !== uiDark
+      ? PALETTE_MAP[dark ? 'atlas-navy' : 'atlas-light']
+      : palette;
+  const themeTokens = effectivePalette.tokens;
   const frame = useRef<HTMLIFrameElement | null>(null);
   const [raw, setRaw] = useState<string | null>(null),
     [copied, setCopied] = useState(false);
@@ -69,9 +78,12 @@ export default function ArtifactViewer({
   }, [name, src, source]);
   useEffect(() => {
     if (frame.current?.dataset.sent) {
-      frame.current.contentWindow?.postMessage({ action: 'theme', dark }, '*');
+      frame.current.contentWindow?.postMessage(
+        { action: 'theme', dark: effectiveDark, theme: themeTokens },
+        '*',
+      );
     }
-  }, [dark]);
+  }, [effectiveDark, themeTokens]);
   useEffect(() => {
     function onMessage(event: MessageEvent) {
       if (event.source !== frame.current?.contentWindow) return;
@@ -241,7 +253,7 @@ export default function ArtifactViewer({
               <SourceEditor
                 apiRef={ref}
                 readOnly
-                dark={dark}
+                dark={effectiveDark}
                 value={raw}
                 language={name.split('.').pop()}
                 onChange={() => {}}
@@ -272,7 +284,7 @@ export default function ArtifactViewer({
                     if (data.engine === 'html' || e.currentTarget.dataset.sent) return;
                     e.currentTarget.dataset.sent = 'true';
                     e.currentTarget.contentWindow?.postMessage(
-                      { name, text: data.text, bytes: data.bytes, assets: data.assets, dark },
+                      { name, text: data.text, bytes: data.bytes, assets: data.assets, dark: effectiveDark, theme: themeTokens },
                       '*',
                     );
                   }}

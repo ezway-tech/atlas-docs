@@ -4,7 +4,33 @@ import React,{useEffect,useRef} from 'react';
 import dynamic from 'next/dynamic';
 import type {OnMount} from '@monaco-editor/react';
 import type {editor as MonacoEditor} from 'monaco-editor';
+import {ALL_PALETTES} from '@/lib/ui-appearance-tokens';
+import {useUiAppearance} from '@/lib/ui-theme';
 import {useLocale} from './LocaleProvider';
+
+let monacoThemesRegistered=false;
+function registerMonacoThemes(monaco:typeof import('monaco-editor')){
+  if(monacoThemesRegistered)return;
+  monacoThemesRegistered=true;
+  for(const p of ALL_PALETTES){
+    monaco.editor.defineTheme(p.id,{
+      base:p.kind==='dark'?'vs-dark':'vs',
+      inherit:true,
+      rules:[],
+      colors:{
+        'editor.background':p.tokens.surface,
+        'editor.foreground':p.tokens.ink,
+        'editorLineNumber.foreground':p.tokens.muted,
+        'editorLineNumber.activeForeground':p.tokens.ink,
+        'editor.lineHighlightBackground':p.tokens.soft,
+        'editorCursor.foreground':p.tokens.accent,
+        'editor.selectionBackground':p.tokens.accentSoft,
+        'editorWidget.background':p.tokens.surface,
+        'editorWidget.border':p.tokens.line,
+      },
+    });
+  }
+}
 
 const Monaco=dynamic(async()=>{
   const module=await import('@monaco-editor/react');
@@ -59,6 +85,9 @@ export function embedHeight(source:string,max=360,min=120,line=18){
 
 export default function SourceEditor({value,onChange,apiRef,dark,lang='markdown',language,readOnly=false,height='68vh',onImagePaste,onHeadingChange}:{value:string;onChange:(v:string)=>void;apiRef:React.MutableRefObject<EditorRef|null>;dark:boolean;lang?:SourceLang;language?:string;readOnly?:boolean;height?:string;onImagePaste?:ImagePaste;onHeadingChange?:(level:number)=>void}){
   const {t}=useLocale();
+  const {paletteId,isDark:uiIsDark,scale}=useUiAppearance();
+  const monacoTheme=dark===uiIsDark?paletteId:(dark?'atlas-navy':'atlas-light');
+  const fontSize=Math.round(14*scale);
   const samplesRef=useRef<FormatSamples>(DEFAULT_SAMPLES);
   samplesRef.current={text:t('editor.insertSample.text'),listItem:t('editor.insertSample.listItem'),task:t('editor.insertSample.task'),col1:t('editor.insertSample.col1'),col2:t('editor.insertSample.col2')};
   const headingChangeRef=useRef(onHeadingChange);headingChangeRef.current=onHeadingChange;
@@ -135,17 +164,22 @@ export default function SourceEditor({value,onChange,apiRef,dark,lang='markdown'
     ed.onDidDispose(()=>node.removeEventListener('paste',onPaste,true));
   };
 
+  useEffect(()=>{
+    editor.current?.updateOptions({fontSize});
+  },[fontSize]);
+
   return <Monaco
     value={value}
     language={monacoLang}
-    theme={dark?'vs-dark':'light'}
+    theme={monacoTheme}
     height={height}
+    beforeMount={registerMonacoThemes}
     onChange={readOnly?undefined:v=>onChange(v??'')}
     onMount={onMount}
     options={{
       readOnly,
       automaticLayout:true,
-      fontSize:14,
+      fontSize,
       fontFamily:'ui-monospace,SFMono-Regular,Menlo,Consolas,monospace',
       minimap:{enabled:false},
       scrollBeyondLastLine:false,

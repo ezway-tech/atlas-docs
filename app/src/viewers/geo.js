@@ -40,9 +40,10 @@ function featureLabel(feature) {
   return first ? `${first[0]}: ${first[1]}` : feature.geometry?.type || 'Feature';
 }
 
-export function render({ text, dark }) {
+export function render({ text, dark, theme }) {
   document.body.classList.add('viewer-bleed');
   let isDark = Boolean(dark);
+  let activeTheme = theme || null;
   let listOpen = false;
 
   const shell = element('div');
@@ -70,20 +71,22 @@ export function render({ text, dark }) {
 
   const items = [];
   const geo = JSON.parse(text);
+  const accent = activeTheme?.accent || (isDark ? '#7aa2ff' : '#4c68e5');
+  const markerBorder = activeTheme?.ink || (isDark ? '#eaf0fb' : '#ffffff');
   const layer = L.geoJSON(geo, {
     style: () => ({
-      color: isDark ? '#7aa2ff' : '#4c68e5',
+      color: accent,
       weight: 3,
       opacity: 0.9,
-      fillColor: isDark ? '#7aa2ff' : '#4c68e5',
+      fillColor: accent,
       fillOpacity: 0.2,
     }),
     pointToLayer: (_, latlng) =>
       L.circleMarker(latlng, {
         radius: 7,
-        color: isDark ? '#eaf0fb' : '#ffffff',
+        color: markerBorder,
         weight: 2,
-        fillColor: isDark ? '#7aa2ff' : '#4c68e5',
+        fillColor: accent,
         fillOpacity: 1,
       }),
     onEachFeature: (feature, part) => {
@@ -157,11 +160,13 @@ export function render({ text, dark }) {
   addEventListener('message', (event) => {
     if (event.source === parent && event.data?.action === 'theme') {
       isDark = Boolean(event.data.dark);
+      activeTheme = event.data.theme || null;
+      const nextAccent = activeTheme?.accent || (isDark ? '#7aa2ff' : '#4c68e5');
       map.removeLayer(gridLayer);
       gridLayer = buildGridLayer(isDark).addTo(map);
       layer.setStyle({
-        color: isDark ? '#7aa2ff' : '#4c68e5',
-        fillColor: isDark ? '#7aa2ff' : '#4c68e5',
+        color: nextAccent,
+        fillColor: nextAccent,
       });
     }
   });

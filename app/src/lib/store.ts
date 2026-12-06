@@ -7,6 +7,7 @@ import {extractHeadings} from './headings';
 import type {AssetSource,DB,DocInfo,DocKind,Folder,Settings} from './types';
 import {folderIconId} from './folder-icons';
 import {cleanKeymap} from './keymap';
+import {sanitizeAppearance} from './ui-appearance-tokens';
 import {AppError} from './i18n/errors';
 import {compareText} from './i18n/format';
 import {DEFAULT_LOCALE,type Locale} from './i18n/locales';
@@ -30,7 +31,7 @@ export function normalizeSidebarSectionOrder(value:unknown):NonNullable<Settings
   for(const id of DEFAULT_SIDEBAR_SECTIONS)if(!next.includes(id))next.push(id);
   return next;
 }
-export const defaults:Settings={theme:'dark',leftWidth:265,rightWidth:335,pinnedFolders:[],hiddenFolders:[],sidebarSectionOrder:DEFAULT_SIDEBAR_SECTIONS,keymap:{}};
+export const defaults:Settings={theme:'system',leftWidth:265,rightWidth:335,pinnedFolders:[],hiddenFolders:[],sidebarSectionOrder:DEFAULT_SIDEBAR_SECTIONS,keymap:{}};
 const initial:DB={schemaVersion:1,assets:[],folders:[],comments:[],navigationOrder:{},settings:defaults};
 let singleton:ReturnType<typeof JSONFilePreset<DB>>|undefined;let serial:Promise<unknown>=Promise.resolve();
 let libraryTail:Promise<unknown>=Promise.resolve();
@@ -76,7 +77,7 @@ export function listActiveTemps(){return [...activeTemps];}
 function withDocLock<T>(id:string,fn:()=>Promise<T>):Promise<T>{const prev=docLocks.get(id)||Promise.resolve();const next=prev.catch(()=>{}).then(fn);docLocks.set(id,next);return next;}
 async function db(){if(isManagerMode())throw new AppError('errors.library.required',409);if(!singleton)singleton=(async()=>{const project=await ensureLibraryPrepared();if(project.readOnly)throw Error("This folder is read only.");if(project.folderMode)return JSONFilePreset<DB>(path.join(ROOT,'db.json'),structuredClone(initial));await mkdir(ROOT,{recursive:true});await recoverInterruptedImport();return JSONFilePreset<DB>(path.join(ROOT,'db.json'),structuredClone(initial));})();return singleton;}
 function assetSource(value:unknown):AssetSource{return value==='paste'||value==='edit'?value:'upload';}
-function fill(d:DB){d.assets||=[];for(const asset of d.assets)asset.source=assetSource(asset.source);d.comments||=[];d.folders||=[];d.navigationOrder||={};d.settings={...defaults,...d.settings,keymap:cleanKeymap(d.settings?.keymap),sidebarSectionOrder:normalizeSidebarSectionOrder(d.settings?.sidebarSectionOrder),pinnedFolders:Array.isArray(d.settings?.pinnedFolders)?d.settings.pinnedFolders:[],hiddenFolders:Array.isArray(d.settings?.hiddenFolders)?d.settings.hiddenFolders:[]};d.settings.history=effectiveHistoryLimits(d.settings);d.settings.backup=effectiveBackupLimits(d.settings);return d;}
+function fill(d:DB){d.assets||=[];for(const asset of d.assets)asset.source=assetSource(asset.source);d.comments||=[];d.folders||=[];d.navigationOrder||={};const appearance=sanitizeAppearance(d.settings?.appearance);const theme=d.settings?.theme==='light'||d.settings?.theme==='dark'||d.settings?.theme==='system'?d.settings.theme:defaults.theme;d.settings={...defaults,...d.settings,theme,...(appearance?{appearance}:{}),keymap:cleanKeymap(d.settings?.keymap),sidebarSectionOrder:normalizeSidebarSectionOrder(d.settings?.sidebarSectionOrder),pinnedFolders:Array.isArray(d.settings?.pinnedFolders)?d.settings.pinnedFolders:[],hiddenFolders:Array.isArray(d.settings?.hiddenFolders)?d.settings.hiddenFolders:[]};if(!appearance)delete d.settings.appearance;d.settings.history=effectiveHistoryLimits(d.settings);d.settings.backup=effectiveBackupLimits(d.settings);return d;}
 export async function readDB(){await serial.catch(()=>{});const x=await db();await x.read();return structuredClone(fill(x.data));}
 /** writeDB stays available for ops already admitted via withLibraryLock during shutdown drain. */
 export function writeDB<T>(fn:(d:DB)=>T|Promise<T>):Promise<T>{

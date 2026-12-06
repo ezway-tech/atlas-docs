@@ -21,7 +21,7 @@ function xmlTopic(topic) {
   };
 }
 
-export function render({ bytes, dark }) {
+export function render({ bytes, dark, theme }) {
   const zip = unzipSync(new Uint8Array(bytes), {
     filter: (f) => ['content.json', 'content.xml'].includes(f.name) && f.originalSize < 32 * 1024 * 1024,
   });
@@ -33,6 +33,7 @@ export function render({ bytes, dark }) {
       }));
   const names = sheets.map((s, i) => i + 1 + ' · ' + (s.title || ''));
   let isDark = Boolean(dark);
+  let activeTheme = theme || null;
   let activeIndex = 0;
   const collapsedKeys = new Set();
 
@@ -96,12 +97,14 @@ export function render({ bytes, dark }) {
     svg.setAttribute('height', String(h));
     svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
 
-    const edgeColor = isDark ? '#546888' : '#8b9bb4';
-    const branchFill = isDark ? '#1e2d48' : '#edf2ff';
-    const branchStroke = isDark ? '#5875d8' : '#7b93ee';
-    const leafFill = isDark ? '#172132' : '#ffffff';
-    const leafStroke = isDark ? '#2e415e' : '#d2dce9';
-    const textColor = isDark ? '#eaf0fb' : '#1e2c44';
+    const edgeColor = activeTheme?.muted || (isDark ? '#546888' : '#8b9bb4');
+    const branchFill = activeTheme?.accentSoft || (isDark ? '#1e2d48' : '#edf2ff');
+    const branchStroke = activeTheme?.accent || (isDark ? '#5875d8' : '#7b93ee');
+    const leafFill = activeTheme?.surface || (isDark ? '#172132' : '#ffffff');
+    const leafStroke = activeTheme?.line || (isDark ? '#2e415e' : '#d2dce9');
+    const textColor = activeTheme?.ink || (isDark ? '#eaf0fb' : '#1e2c44');
+    const rootFill = activeTheme?.accent || '#4460dc';
+    const rootInk = activeTheme?.accentInk || '#ffffff';
 
     for (const e of graph.edges()) {
       const v = graph.node(e.v);
@@ -140,8 +143,8 @@ export function render({ bytes, dark }) {
           width: n.width,
           height: n.height,
           rx: isRoot ? 10 : 8,
-          fill: isRoot ? '#4c68e5' : isBranch ? branchFill : leafFill,
-          stroke: isRoot ? '#4c68e5' : isBranch ? branchStroke : leafStroke,
+          fill: isRoot ? rootFill : isBranch ? branchFill : leafFill,
+          stroke: isRoot ? rootFill : isBranch ? branchStroke : leafStroke,
           'stroke-width': isRoot ? 0 : 1.2,
         },
         grp,
@@ -152,7 +155,7 @@ export function render({ bytes, dark }) {
           x: n.x,
           y: n.y + 4.5,
           'text-anchor': 'middle',
-          fill: isRoot ? '#ffffff' : textColor,
+          fill: isRoot ? rootInk : textColor,
           'font-family': 'system-ui, -apple-system, sans-serif',
           'font-size': isRoot ? 13.5 : 12.5,
           'font-weight': isRoot ? 700 : isBranch ? 600 : 500,
@@ -194,6 +197,7 @@ export function render({ bytes, dark }) {
   addEventListener('message', (event) => {
     if (event.source === parent && event.data?.action === 'theme') {
       isDark = Boolean(event.data.dark);
+      activeTheme = event.data.theme || null;
       show(activeIndex);
     }
   });

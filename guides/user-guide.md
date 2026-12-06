@@ -2,7 +2,7 @@
 
 [Documentation home](../README.md) · [Agent guide](agent-guide.md) · [Operations](operations.md)
 
-Atlas Docs organizes a local document library. The interface supports Vietnamese, English, Simplified Chinese, Spanish, and Japanese. Choose a language from **Utilities → Language**; the browser stores that choice in a cookie and does not rewrite library files. Light and dark theme also live under **Utilities** on Projects and the workspace (Help keeps its own theme control). This guide uses English feature names. Start with the [installation instructions](operations.md#install-and-run) if the app is not running.
+Atlas Docs organizes a local document library. The interface supports Vietnamese, English, Simplified Chinese, Spanish, and Japanese. Choose a language from **Utilities → Language**; the browser stores that choice in a cookie and does not rewrite library files. Appearance settings (size and color palette) live under **Utilities → Appearance** on Projects and the workspace, and on the **Appearance** button in Help. This guide uses English feature names. Start with the [installation instructions](operations.md#install-and-run) if the app is not running.
 
 
 Use the **?** button in the folder tree or comments panel to open its tips. Press **Escape** to return to the workspace.
@@ -13,7 +13,7 @@ Use the expand button to view a table, code block, diagram or media preview in a
 
 A traditional Atlas library is one folder that holds `docs/`, `uploads/`, `history/`, and `db.json`. The first launch prepares the sample **Example** project. Later launches prepare your most recent valid project, but you enter the workspace only after choosing a project. The home page opens the separate Projects screen. Select a project to load the workspace. Reloading a workspace or opening a document link keeps that page.
 
-Use the **Project · name** control in the top bar to leave the workspace and open the separate **Projects** page. Unsaved changes must be saved first or discarded through the confirmation dialog. The Projects page uses the same top bar style as the workspace (brand on the left; Help and Utilities on the right). Bundled Help also uses that top bar, with Back to library and theme controls; guide text stays in English. The page uses a list on the left and project details on the right. It shows a project count and a search box for name or path. **Example** is first, then your other projects in the order you set. Drag non-Example rows to rearrange that order (saved on this machine). Select a project to review its path, status, and a short summary (topics, folders, documents, comments, assets, and schema version). Then use **Open project**. Double-click a row also opens it. **Browse for project** uses the operating-system folder dialog on a personal desktop. In Docker or other environments without a local desktop, browse stays inside the storage mounts the app is allowed to see.
+Use the **Project · name** control in the top bar to leave the workspace and open the separate **Projects** page. Unsaved changes must be saved first or discarded through the confirmation dialog. The Projects page uses the same top bar style as the workspace (brand on the left; Help and Utilities on the right). Bundled Help also uses that top bar, with Back to library and Appearance controls; guide text stays in English. The page uses a list on the left and project details on the right. It shows a project count and a search box for name or path. **Example** is first, then your other projects in the order you set. Drag non-Example rows to rearrange that order (saved on this machine). Select a project to review its path, status, and a short summary (topics, folders, documents, comments, assets, and schema version). Then use **Open project**. Double-click a row also opens it. **Browse for project** uses the operating-system folder dialog on a personal desktop. In Docker or other environments without a local desktop, browse stays inside the storage mounts the app is allowed to see.
 
 ### Open an existing document folder
 
@@ -184,4 +184,9 @@ For limits, recovery, and failure cases, read [operations](operations.md). Copyi
 
 ## Appearance, language, and shortcuts
 
-Use **Utilities** to switch between light and dark appearance, open **Keyboard shortcuts**, and choose **Language**. Language preference is stored in the browser only. Customize bindings in the shortcuts dialog rather than assuming the defaults in this guide still apply. Panel controls let you show or hide navigation and the reading side panel.
+Open **Utilities → Appearance** (or **Appearance** in Help) to adjust **Size** and **Color** independently:
+
+- **Size**: choose **Compact (90%)** to fit more tree rows and content on screen, **Standard (100%)**, **Large (115%)**, or **Extra large (130%)**. Size scales interface text, reading and editor text, icons, buttons, spacing, and row heights together, while keeping browser zoom, diagram pan/zoom, and imported images at their original ratio and coordinates.
+- **Color**: choose **Light**, **Dark**, or **System**. In **System** mode, pick separate day (light) and night (dark) palettes so Atlas Docs follows your operating system automatically. Light palettes include **Atlas Light** and **Ivory**; dark palettes include **Atlas Navy**, **Graphite**, and **Warm Dark**. Each option previews text, links, and a selected row, and takes effect right away across Projects, the workspace, and Help.
+
+Use **Utilities → Language** to choose an interface language (stored in the browser only). Open **Utilities → Keyboard shortcuts** to view and customize shortcuts rather than assuming the defaults in this guide still apply. Panel controls let you show or hide navigation and the reading side panel.

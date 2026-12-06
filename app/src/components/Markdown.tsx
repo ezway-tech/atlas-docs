@@ -19,6 +19,7 @@ import SourceEditor,{embedHeight,monacoLanguage,type EditorRef} from './SourceEd
 import OpenApiView from './OpenApiView';
 import SqlView from './SqlView';
 import {useLocale} from './LocaleProvider';
+import {useUiAppearance} from '@/lib/ui-theme';
 import {peekAtlasSession} from '@/lib/atlas-client';
 import {withMediaSession} from '@/lib/media-url';
 
@@ -59,6 +60,7 @@ function atlasTheme(dark:boolean){
 
 function Diagram({code,onZoom,dark}:{code:string;onZoom:(svg:string,mode:ZoomMode)=>void;dark:boolean}){
   const {t}=useLocale();
+  const {paletteId}=useUiAppearance();
   const ref=useRef<HTMLDivElement>(null),[error,setError]=useState('');
   useEffect(()=>{
     let cancelled=false;
@@ -89,14 +91,15 @@ function Diagram({code,onZoom,dark}:{code:string;onZoom:(svg:string,mode:ZoomMod
       }
     })();
     return()=>{cancelled=true;};
-  },[code,dark]);
+  },[code,dark,paletteId]);
   const open=(mode:ZoomMode)=>{const html=ref.current?.innerHTML||'';if(html.includes('<svg'))onZoom(html,mode);};
   return <div className="preview-card"><PreviewHeader title="Mermaid" expandLabel={t('reader.zoomDiagramFullscreen')} onExpand={error?undefined:()=>open('fullscreen')}/><div className="diagram">{error?<pre>{error}</pre>:<><UiButton type="button" className="diagram-open" aria-label={t('reader.zoomDiagram')} onClick={()=>open('medium')}><div className="diagram-scroll"><div ref={ref}/></div></UiButton></>}</div></div>;
 }
 
 function FenceMonaco({value,language,dark,expanded}:{value:string;language:string;dark:boolean;expanded:boolean}){
   const apiRef=useRef<EditorRef|null>(null);
-  return <div className="md-monaco"><SourceEditor value={value} onChange={()=>{}} apiRef={apiRef} dark={dark} language={language} readOnly height={expanded?"calc(90dvh - 105px)":embedHeight(value)}/></div>;
+  const {scale}=useUiAppearance();
+  return <div className="md-monaco"><SourceEditor value={value} onChange={()=>{}} apiRef={apiRef} dark={dark} language={language} readOnly height={expanded?"calc(90dvh - 105px)":embedHeight(value,360,120,Math.round(18*scale))}/></div>;
 }
 
 function Code({children,language,onZoom,dark}:{children:React.ReactNode;language:string;onZoom:(svg:string,mode:ZoomMode)=>void;dark:boolean}){

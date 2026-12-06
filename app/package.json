@@ -20,6 +20,7 @@
     "test:references": "node --experimental-strip-types ../scripts/tests/app/test-references.mjs",
     "test:history-policy": "node --experimental-strip-types ../scripts/tests/app/test-history-policy.mjs",
     "test:library-ui": "node ../scripts/tests/app/test-library-ui.mjs",
+    "test:appearance": "node ../scripts/tests/app/test-appearance.mjs",
     "test:i18n": "node ../scripts/tests/app/test-i18n.mjs",
     "test:demo": "node ../scripts/tests/app/test-demo.mjs",
     "test:resources": "node --experimental-strip-types ../scripts/tests/app/test-resources.mjs",
