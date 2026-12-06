@@ -52,6 +52,7 @@ export async function composeAgentKit(kitDir, {guidesDir, examplesDir, libraryAg
   let agent = await readFile(agentFile, 'utf8');
   agent = replaceSection(agent, '## Connect the source repository', CONNECT_SOURCE_NPM);
   agent = agent.replaceAll('data/docs/', 'docs/');
+  agent = agent.replaceAll('(../examples/agent/', '(../examples/');
   agent = agent.replace(
     'The default `data/` is ignored by this repository\'s Git configuration.',
     FILE_PATH_NPM_NOTE,

@@ -8,6 +8,8 @@ and [.atlas/guides/user-guide.md](.atlas/guides/user-guide.md).
 For npm launch and upgrades, read [.atlas/guides/npm.md](.atlas/guides/npm.md).
 For Docker, read [.atlas/guides/operations.md](.atlas/guides/operations.md).
 
+When writing a topic, use [Choose a format for the reader](.atlas/guides/agent-guide.md#choose-a-format-for-the-reader) and the [copyable examples](.atlas/examples/writing.md).
+
 Read the source project's own instructions and relevant code before documenting behavior.
 Keep documents in simple English. Prefer updating existing articles. Verify links.
 Do not edit `db.json`, `uploads/`, or `history/` by hand to simulate app operations.

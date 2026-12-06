@@ -97,7 +97,22 @@ These are a recommended convention, not folders automatically created by the app
 - A Markdown document ID omits `.md`: `overview/getting-started`. Other formats keep the extension: `api/openapi.yml`. Browser routes use `/docs/` followed by this ID.
 - Use UTF-8. Markdown supports optional YAML front matter with `title`, `description`, and numeric `order`. Prefer positive order values; saved UI ordering can take precedence over these values.
 
-Use a fenced `d2` block for AWS diagrams that readers can edit in Split mode. The bundled icon paths are `/icons/aws/alb.png`, `/icons/aws/ec2.png`, and `/icons/aws/rds.png`. See **Example → File viewers → AWS architecture with D2**.
+## Choose a format for the reader
+
+Start with the question the reader needs answered. Use the simplest format that answers it. Describe the real project using its code, manifests or API definition. Treat Little Café as a fictional example.
+
+| Reader's question | What to write in Atlas |
+| --- | --- |
+| Where does each service run, and which networks connect? | Use a fenced `d2` block. Group nodes by site, VPC or subnet and label connections with their purpose. |
+| Who calls whom, and in what order? | Use Mermaid `sequenceDiagram` for requests and responses. Use `flowchart` for branching decisions. |
+| What can I send to this API, and what comes back? | Use the project's OpenAPI YAML in a `yaml` block or a standalone YAML document. Include the relevant request and response. |
+| How is the data stored? | Put the relevant table definitions in a `sql` block. Include real primary and foreign keys so the reader can follow relationships. |
+| How do I perform and verify an operation? | Give prerequisites, numbered steps, a fenced shell command and its expected result. Mark any placeholders. |
+| Which option should I use? | Compare options in a Markdown table when they share criteria. A sentence is enough for a single decision. |
+
+For a diagram you author, keep its source in the Markdown fence so readers can edit it in **Split**. For an existing Draw.io drawing, spreadsheet or PDF, insert the original through Atlas's attachment controls and keep the generated reference. Attachment IDs belong to the current library.
+
+[Copyable writing examples](../examples/agent/writing.md) show the same café order from two perspectives. For the complete hybrid network diagram, open **Example → File viewers → AWS architecture with D2**. Before finishing, open Preview, check labels and links, and distinguish commands actually run from expected results.
 
 ## Document template
 
