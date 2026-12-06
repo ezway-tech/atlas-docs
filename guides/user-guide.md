@@ -101,11 +101,13 @@ Open a file from an in-place project tree or select an upload in Resources. Use 
 
 ## Project dictionary
 
-Open **Utilities → Project dictionary** to find, add, edit, or delete terms. Each term has a definition and can link to a project document. Select text while reading Markdown and choose **Look up term**. If no term matches, search the project documents. Read-only projects support lookup.
+Open **Utilities → Project dictionary** to find, add, edit, or delete terms. Each term has a name and definition. Add aliases such as abbreviations, a topic, a usage example, or a related document when helpful. Multiple terms can share an alias. Search by name, alias, or definition. Combine a topic filter with **Without a linked document** to find entries to complete. Use **Recently updated** to see recent edits first. Older entries without an update date appear last in this view.
+
+Select text while reading Markdown and choose **Look up term** to open quick search on **Terms**. Exact matches show their definitions immediately. Expand other matches to read their examples and follow related documents. If nothing matches, choose **Search documents** to keep the same query. Press Escape to return to the article. Read-only projects support lookup.
 
 ## Search
 
-Open **Search** to find folders, documents, and comments. Use **Search in folder** from a folder's actions to narrow the scope, then **Search all** to clear it. Use the find-in-document command for the current article.
+Open **Search** in the header and type in the dialog. **All** searches terms, folders, documents, and comments. Choose **Documents** or **Terms** to narrow the results. Exact term names and aliases appear first. Use **Search in folder** from a folder's actions to narrow the scope, then **Search all** to clear it. Use the find-in-document command for the current article.
 
 Default library search is Ctrl+K on Windows/Linux or Command+K on macOS. Shortcuts are customizable; inspect **Utilities → Keyboard shortcuts** for your actual bindings.
 

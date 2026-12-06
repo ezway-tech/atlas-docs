@@ -1,6 +1,16 @@
 import type {Messages} from '../translate';
 
 const messages:Messages={
+ "search.all":"All",
+ "search.terms":"Terms",
+ "search.allHint":"Search the project",
+ "terms.aliasInput":"Aliases (separated by commas)",
+ "terms.topic":"Topic",
+ "terms.example":"Usage example",
+ "terms.allTopics":"All topics",
+ "terms.unlinked":"Without a linked document",
+ "terms.sort":"Sort terms",
+ "terms.recent":"Recently updated",
  "terms.title":"Project dictionary",
  "terms.eyebrow":"GLOSSARY",
  "terms.blurb":"Shared terms, definitions, and linked documents for this project.",

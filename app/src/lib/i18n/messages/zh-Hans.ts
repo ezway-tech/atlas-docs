@@ -1,6 +1,16 @@
 import type {Messages} from '../translate';
 
 const messages:Messages={
+ "search.all":"全部",
+ "search.terms":"术语",
+ "search.allHint":"搜索项目",
+ "terms.aliasInput":"别名（用英文逗号分隔）",
+ "terms.topic":"主题",
+ "terms.example":"用法示例",
+ "terms.allTopics":"所有主题",
+ "terms.unlinked":"无关联文档",
+ "terms.sort":"术语排序",
+ "terms.recent":"最近更新",
  "terms.title":"项目词典",
  "terms.eyebrow":"术语表",
  "terms.blurb":"此项目共享的术语、定义与相关文档。",

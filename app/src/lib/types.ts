@@ -11,5 +11,5 @@ export type HistoryPolicy={maxCount:number;maxBytes:number};
 export type BackupPolicy={maxUncompressedBytes:number;maxZipBytes:number;maxDataFiles:number};
 export type SidebarSection='hidden'|'pinned'|'topics';
 export type Settings={theme:'dark'|'light'|'system';appearance?:UiAppearance;leftWidth:number;rightWidth:number;pinnedFolders:string[];hiddenFolders:string[];sidebarSectionOrder?:SidebarSection[];keymap:Keymap;history?:HistoryPolicy;backup?:BackupPolicy};
-export type Term={id:string;name:string;definition:string;docId:string};
+export type Term={id:string;name:string;definition:string;docId:string;aliases?:string[];topic?:string;example?:string;updatedAt?:string};
 export type DB={terms?:Term[];docTitles?:Record<string,string>;schemaVersion?:number;assets:Asset[];folders:{path:string;title:string;imageId:string|null;icon?:string|null}[];comments:Comment[];navigationOrder:Record<string,string[]>;settings:Settings;[key:string]:unknown};

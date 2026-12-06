@@ -45,7 +45,9 @@ export function assertDatabaseShape(value) {
     throw new AtlasError('library.dbInvalid', 'Library database is missing required arrays.');
   }
   if (db.terms != null && (!Array.isArray(db.terms) || db.terms.some(term =>
-    !term || !['id','name','definition','docId'].every(key => typeof term[key] === 'string')))) {
+    !term || !['id','name','definition','docId'].every(key => typeof term[key] === 'string') ||
+    (term.aliases !== undefined && (!Array.isArray(term.aliases) || term.aliases.some(alias => typeof alias !== 'string'))) ||
+    ['topic','example','updatedAt'].some(key => term[key] !== undefined && typeof term[key] !== 'string')))) {
     throw new AtlasError('library.dbInvalid', 'Library terms must contain valid dictionary entries.');
   }
   if (db.docTitles != null && (typeof db.docTitles !== 'object' || Array.isArray(db.docTitles) ||

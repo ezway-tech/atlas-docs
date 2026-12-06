@@ -1,6 +1,16 @@
 import type {Messages} from '../translate';
 
 const messages:Messages={
+ "search.all":"すべて",
+ "search.terms":"用語",
+ "search.allHint":"プロジェクトを検索",
+ "terms.aliasInput":"別名（半角カンマ区切り）",
+ "terms.topic":"トピック",
+ "terms.example":"使用例",
+ "terms.allTopics":"すべてのトピック",
+ "terms.unlinked":"関連文書なし",
+ "terms.sort":"用語を並べ替え",
+ "terms.recent":"更新順",
  "terms.title":"プロジェクト辞書",
  "terms.eyebrow":"用語集",
  "terms.blurb":"このプロジェクトで共有する用語、定義、関連文書です。",

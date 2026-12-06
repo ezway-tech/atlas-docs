@@ -1,6 +1,16 @@
 import type {Messages} from '../translate';
 
 const messages:Messages={
+ "search.all":"Todo",
+ "search.terms":"Términos",
+ "search.allHint":"Buscar en el proyecto",
+ "terms.aliasInput":"Alias (separados por comas)",
+ "terms.topic":"Tema",
+ "terms.example":"Ejemplo de uso",
+ "terms.allTopics":"Todos los temas",
+ "terms.unlinked":"Sin documento vinculado",
+ "terms.sort":"Ordenar términos",
+ "terms.recent":"Actualizados recientemente",
  "terms.title":"Diccionario del proyecto",
  "terms.eyebrow":"GLOSARIO",
  "terms.blurb":"Términos, definiciones y documentos vinculados compartidos en este proyecto.",

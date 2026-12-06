@@ -1,5 +1,6 @@
 'use client';
 import {useCallback,useEffect,useMemo,useRef,useState,type RefObject} from 'react';
+import {findTerms} from '@/lib/term-search';
 import Link from 'next/link';
 import {AlertCircle,ArrowRight,BookA,FileText,MessageSquarePlus,Pencil,Plus,Search,Trash2,X} from 'lucide-react';
 import {atlasJson} from '@/lib/atlas-client';
@@ -89,12 +90,16 @@ export default function Dictionary({initialQuery,docs,readOnly,search}:{initialQ
 
  const docMap=useMemo(()=>new Map(docs.map(d=>[d.id,d])),[docs]);
  const needle=lowerText(q.trim().normalize());
- const matches=useMemo(()=>
-  terms
-   .filter(x=>!needle||lowerText(x.name).includes(needle)||lowerText(x.definition).includes(needle))
-   .sort((a,b)=>Number(lowerText(b.name)===needle)-Number(lowerText(a.name)===needle)||compareText(a.name,b.name)),
-  [terms,needle,lowerText,compareText]
- );
+ const [topic,setTopic]=useState(''),[unlinked,setUnlinked]=useState(false),[sort,setSort]=useState('name');
+ const topics=useMemo(()=>Array.from(new Set(terms.flatMap(term=>term.topic?[term.topic]:[]))).sort(compareText),[terms,compareText]);
+ const activeTopic=topics.includes(topic)?topic:'';
+ const filtered=!!(needle||activeTopic||unlinked);
+ const matches=useMemo(()=>{
+   const eligible=terms.filter(term=>(!activeTopic||term.topic===activeTopic)&&(!unlinked||!docMap.has(term.docId)));
+   const rows=findTerms(eligible,q,lowerText,compareText).map(hit=>hit.term);
+   if(sort==='recent')rows.sort((a,b)=>(b.updatedAt??'').localeCompare(a.updatedAt??'')||compareText(a.name,b.name));
+   return rows;
+ },[terms,q,lowerText,compareText,activeTopic,unlinked,docMap,sort]);
 
  const openDraft=(term:Term)=>{
   setModalError('');
@@ -118,7 +123,7 @@ export default function Dictionary({initialQuery,docs,readOnly,search}:{initialQ
     body:method==='DELETE'?undefined:JSON.stringify(term),
    });
    setTerms(rows);
-   if(method!=='DELETE'&&needle&&!lowerText(term.name).includes(needle)&&!lowerText(term.definition).includes(needle))setQ('');
+   if(method!=='DELETE'&&needle&&!findTerms([term],q,lowerText,compareText).length)setQ('');
    setDraft(null);
    setRemove(null);
   }catch(e){
@@ -149,7 +154,7 @@ export default function Dictionary({initialQuery,docs,readOnly,search}:{initialQ
 
    <div className="resource-summary">
     <span>{t('terms.summary.count',{count:terms.length})}</span>
-    {needle&&<span>{t('terms.summary.matches',{count:matches.length})}</span>}
+    {filtered&&<span>{t('terms.summary.matches',{count:matches.length})}</span>}
    </div>
 
    <div className="resource-toolbar dictionary-toolbar">
@@ -162,6 +167,10 @@ export default function Dictionary({initialQuery,docs,readOnly,search}:{initialQ
       </IconButton>
      )}
     </label>
+    <Select label={t('terms.topic')} value={activeTopic?'topic:'+activeTopic:'all'} onValueChange={v=>setTopic(v==='all'?'':v.slice(6))}
+      options={[{value:'all',label:t('terms.allTopics')},...topics.map(label=>({value:'topic:'+label,label}))]}/>
+    <label><input type="checkbox" checked={unlinked} onChange={e=>setUnlinked(e.target.checked)}/> {t('terms.unlinked')}</label>
+    <Select label={t('terms.sort')} value={sort} onValueChange={setSort} options={[{value:'name',label:'A–Z'},{value:'recent',label:t('terms.recent')}]}/>
     {q.trim()&&(
      <Button variant="secondary" onClick={()=>search(q.trim())}>
       <Search size={15}/> {t('terms.searchDocs')}
@@ -180,8 +189,8 @@ export default function Dictionary({initialQuery,docs,readOnly,search}:{initialQ
    ):!matches.length?(
     <div className="resource-empty">
      <BookA size={42}/>
-     <h3>{needle?t('terms.missing'):t('terms.empty')}</h3>
-     <p>{needle?t('terms.missingHint'):t('terms.emptyHint')}</p>
+     <h3>{filtered?t('terms.missing'):t('terms.empty')}</h3>
+     <p>{filtered?t('terms.missingHint'):t('terms.emptyHint')}</p>
      <div className="dictionary-empty-actions">
       {q.trim()&&(
        <Button variant="secondary" onClick={()=>search(q.trim())}>
@@ -218,7 +227,9 @@ export default function Dictionary({initialQuery,docs,readOnly,search}:{initialQ
           </div>
          )}
         </div>
+        {(term.topic||term.aliases?.length)?<small>{[term.topic,...term.aliases??[]].filter(Boolean).join(' · ')}</small>:null}
         <p className="dictionary-definition">{term.definition}</p>
+        {term.example&&<p className="term-example"><strong>{t('terms.example')}</strong> {term.example}</p>}
         {linkedDoc&&(
          <Link className="dictionary-doc-link" href={'/docs/'+linkedDoc.id}>
           <FileText size={14}/>
@@ -247,6 +258,16 @@ export default function Dictionary({initialQuery,docs,readOnly,search}:{initialQ
       </Field>
       <Field label={t('terms.definition')}>
        <Textarea required maxLength={10000} rows={5} value={draft.definition} onChange={e=>setDraft({...draft,definition:e.target.value})}/>
+      </Field>
+      <Field label={t('terms.aliasInput')}>
+       <Input value={draft.aliases?.join(',')??''} onChange={e=>setDraft({...draft,aliases:e.target.value.split(',')})}/>
+      </Field>
+      <Field label={t('terms.topic')}>
+       <Input list="dictionary-topics" maxLength={180} value={draft.topic??''} onChange={e=>setDraft({...draft,topic:e.target.value})}/>
+      </Field>
+      <datalist id="dictionary-topics">{topics.map(value=><option key={value} value={value}/>)}</datalist>
+      <Field label={t('terms.example')}>
+       <Textarea rows={2} maxLength={5000} value={draft.example??''} onChange={e=>setDraft({...draft,example:e.target.value})}/>
       </Field>
       <Field label={t('terms.document')}>
        <Select

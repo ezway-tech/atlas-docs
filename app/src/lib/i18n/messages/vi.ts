@@ -1,6 +1,16 @@
 import type {Messages} from '../translate';
 
 const messages:Messages={
+ "search.all":"Tất cả",
+ "search.terms":"Thuật ngữ",
+ "search.allHint":"Tìm trong dự án",
+ "terms.aliasInput":"Tên gọi khác (cách nhau bằng dấu phẩy)",
+ "terms.topic":"Chủ đề",
+ "terms.example":"Ví dụ sử dụng",
+ "terms.allTopics":"Tất cả chủ đề",
+ "terms.unlinked":"Chưa có tài liệu liên kết",
+ "terms.sort":"Sắp xếp thuật ngữ",
+ "terms.recent":"Mới cập nhật",
  "terms.title":"Từ điển dự án",
  "terms.eyebrow":"THUẬT NGỮ",
  "terms.blurb":"Thuật ngữ, định nghĩa và tài liệu liên quan dùng chung trong dự án.",

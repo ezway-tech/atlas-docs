@@ -100,13 +100,25 @@ async function handler(req:NextRequest,c:Params){const seg=await parts(c),name=s
    const clean=(value:unknown)=>typeof value==='string'?value.trim().normalize('NFC'):'';
    const title=clean(input.name).replace(/\s+/g,' '),definition=clean(input.definition),docId=clean(input.docId);
    if(method!=='DELETE'&&(!title||title.length>180||!definition||definition.length>10000||docId.length>2000))return json({errorKey:'terms.invalid'},400);
+   if(input.aliases!==undefined&&(!Array.isArray(input.aliases)||input.aliases.length>50||input.aliases.some((alias:unknown)=>typeof alias!=='string'||alias.length>180)))throw new AppError('terms.invalid');
+   for(const [field,limit] of [['topic',180],['example',5000]] as const){
+     if(input[field]!==undefined&&(typeof input[field]!=='string'||input[field].length>limit))throw new AppError('terms.invalid');
+   }
    return withLibraryLock(()=>writeDB(db=>{
      const terms=db.terms??=[],id=seg[1],item=terms.find(term=>term.id===id);
      if(method!=='POST'&&!item)throw new AppError('terms.missing',404);
      if(method==='DELETE')db.terms=terms.filter(term=>term.id!==id);
      else{
        if(terms.some(term=>term.id!==id&&term.name.toLowerCase()===title.toLowerCase()))throw new AppError('terms.duplicate',409);
-       const next={id:item?.id??crypto.randomUUID(),name:title,definition,docId};
+       const suppliedAliases:string[]=input.aliases??item?.aliases??[];
+       const seen=new Set([title.toLowerCase()]);
+       const aliases=suppliedAliases.map(clean).filter(alias=>{
+         const key=alias.toLowerCase();
+         if(!key||seen.has(key))return false;
+         seen.add(key);return true;
+       });
+       const next={id:item?.id??crypto.randomUUID(),name:title,definition,docId,aliases,
+         topic:clean(input.topic??item?.topic),example:clean(input.example??item?.example),updatedAt:new Date().toISOString()};
        db.terms=item?terms.map(term=>term.id===id?next:term):[...terms,next];
      }
      return json(db.terms);

@@ -327,3 +327,15 @@ html.dark .dictionary-error{background:#4c1d24;color:#fda4af}
 :is(.folder-node,.tree-doc)[draggable="false"] .tree-grip {
   visibility: hidden;
 }
+
+.search-modes{margin:.55rem .8rem}
+.search-empty{display:flex;flex-direction:column;align-items:center;gap:12px}
+.search-empty p{margin:0}
+.quick-term{padding:.55rem .85rem;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.quick-term summary{cursor:pointer}
+.quick-term summary small{color:var(--muted)}
+.quick-term p,.term-example{white-space:pre-wrap;overflow-wrap:anywhere}
+.quick-term p{margin:.45rem 0}
+.dictionary-toolbar{flex-wrap:wrap}
+.dictionary-toolbar label:has(input[type=checkbox]){display:inline-flex;align-items:center;gap:.35rem}
+.dictionary-modal{max-height:90dvh;overflow:auto}
