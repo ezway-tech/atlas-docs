@@ -134,6 +134,10 @@ Visual mode is unavailable for content that may lose syntax during conversion, i
 
 Use relative links such as `[System overview](../architecture/system-overview.md)` for another document that exists. Use **Insert resource** for registered attachments. The [agent guide](agent-guide.md) explains file-level conventions if you edit outside the app.
 
+### Live D2 diagrams
+
+Write a fenced `d2` block in a Markdown page and choose **Edit → Split**. Atlas renders it locally as you type. Open **Example → File viewers → AWS architecture with D2** for a working example with bundled AWS icons. Use **Fit** or expand the preview to inspect a large diagram.
+
 ## Images and attachments
 
 ![Resource picker with the available demo attachments](assets/insert-resource.png)

@@ -2,6 +2,7 @@
 import {Button as UiButton} from './ui/controls';
 
 import {Collapsible} from './ui/patterns';
+import D2Diagram from './D2Diagram';
 import ArtifactViewer from './artifacts/ArtifactViewer';
 import {viewerFor} from '@/lib/viewer-registry';
 import {projectFile} from './artifacts/load-preview';
@@ -122,6 +123,7 @@ function Code({children,language,onZoom,dark}:{children:React.ReactNode;language
   const [wrap,setWrap]=useState(false);
   const [copied,setCopied]=useState(false),value=String(children||'').replace(/\n$/,'');
   const lang=language.trim().toLowerCase();
+  if(lang==='d2')return <D2Diagram source={value}/>;
   if(lang==='mermaid')return <Diagram code={value} onZoom={onZoom} dark={dark}/>;
   if(lang==='sql')return <ExpandablePreview title="SQL">{expanded=><div className="md-embed md-sql"><SqlView source={value} dark={dark} diagramOnly={!expanded} compact={!expanded}/></div>}</ExpandablePreview>;
   if((lang==='yaml'||lang==='yml')&&looksLikeOpenApi(value))return <ExpandablePreview title="OpenAPI">{()=><div className="md-embed md-openapi"><OpenApiView source={value} dark={dark}/></div>}</ExpandablePreview>;

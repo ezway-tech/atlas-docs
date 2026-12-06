@@ -320,6 +320,7 @@ const messages:Messages={
  "editor.find.next":"Siguiente resultado",
  "editor.find.close":"Cerrar buscar en documento",
  "editor.visual.blocked.mermaid":"Este documento tiene un diagrama de sirena. El modo visual puede perder sintaxis.",
+ "editor.visual.blocked.d2":"Este documento tiene un diagrama D2. El modo visual puede perder sintaxis.",
  "editor.visual.blocked.sql":"Este documento tiene un bloque SQL. El modo visual puede perder sintaxis.",
  "editor.visual.blocked.yamlJson":"Este documento tiene un bloque YAML/JSON. El modo visual puede perder sintaxis.",
  "editor.visual.blocked.table":"Este documento tiene una tabla. El modo visual puede perder sintaxis.",

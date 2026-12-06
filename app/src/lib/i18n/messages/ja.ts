@@ -320,6 +320,7 @@ const messages:Messages={
  "editor.find.next":"Next result",
  "editor.find.close":"Close find in document",
  "editor.visual.blocked.mermaid":"This document has a Mermaid diagram. Visual mode may lose syntax.",
+ "editor.visual.blocked.d2":"この文書には D2 図が含まれています。ビジュアルモードでは構文が失われる場合があります。",
  "editor.visual.blocked.sql":"This document has a SQL block. Visual mode may lose syntax.",
  "editor.visual.blocked.yamlJson":"This document has a YAML/JSON block. Visual mode may lose syntax.",
  "editor.visual.blocked.table":"This document has a table. Visual mode may lose syntax.",

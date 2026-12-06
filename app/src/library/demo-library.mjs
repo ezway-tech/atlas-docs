@@ -41,15 +41,15 @@ export async function ensureDemoLibrary({allowedRoots, seed, updateExample, env 
           displayName: 'Example',
         };
         let updated = false;
-        if (updateExample && !saved.viewerEdition && inspected.inspection.state === 'ready' && !inspected.inspection.db?.layout) {
+        if (updateExample && (saved.viewerEdition ?? 0) < 2 && inspected.inspection.state === 'ready' && !inspected.inspection.db?.layout) {
           const projectLock = await acquireLibraryLock(dest.path, 'example-update');
           try {
-            await updateExample(dest.path);
+            await updateExample(dest.path, undefined, saved.viewerEdition ?? 0);
             updated = true;
           } finally { await projectLock.release(); }
         }
         if (updated || saved.displayName !== 'Example') {
-          await writeFile(file + '.tmp', JSON.stringify({...saved, ...dest, ...(updated ? {viewerEdition: 1} : {})}));
+          await writeFile(file + '.tmp', JSON.stringify({...saved, ...dest, ...(updated ? {viewerEdition: 2} : {})}));
           await rename(file + '.tmp', file);
         }
         if (remember) {
@@ -64,7 +64,7 @@ export async function ensureDemoLibrary({allowedRoots, seed, updateExample, env 
     const dest = await uniqueDemoPath(undefined, allowedRoots, env);
     await seed(dest.path);
     const payload = {path: dest.path, displayName: dest.displayName || 'Example'};
-    await writeFile(file + '.tmp', JSON.stringify({...payload, ...(updateExample ? {viewerEdition: 1} : {})}));
+    await writeFile(file + '.tmp', JSON.stringify({...payload, ...(updateExample ? {viewerEdition: 2} : {})}));
     await rename(file + '.tmp', file);
     if (remember) {
       await rememberSuccessfulOpen(payload.path, {displayName: payload.displayName, env});

@@ -5,6 +5,11 @@ const { build } = appRequire('esbuild');
 const src = path.join(appRoot, 'src/viewers'),
   out = path.join(appRoot, 'public/atlas-viewers');
 await mkdir(out, { recursive: true });
+const d2Root = path.join(appRoot, 'node_modules/@d2lang/d2');
+await cp(path.join(d2Root, 'dist/browser/index.js'), path.join(out, 'd2-0.3.0.mjs'));
+for (const file of ['LICENSE.txt', 'THIRD_PARTY_NOTICES.txt']) {
+  await cp(path.join(d2Root, file), path.join(out, 'd2-' + file));
+}
 await cp(path.join(appRoot, 'node_modules/monaco-editor/min/vs'), path.join(out, 'monaco/vs'), {
   recursive: true,
 });

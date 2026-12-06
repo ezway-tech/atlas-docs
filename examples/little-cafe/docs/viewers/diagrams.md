@@ -3,6 +3,8 @@ title: Diagrams
 order: 4
 ---
 
+Try [AWS architecture with D2](aws-architecture.md) to edit the diagram directly in Markdown.
+
 Select a filename to open its preview.
 
 Follow the three connected boxes.

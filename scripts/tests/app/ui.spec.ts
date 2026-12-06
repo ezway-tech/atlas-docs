@@ -162,3 +162,24 @@ test('wide and tall diagrams remain readable on mobile',async({page})=>{
   await page.screenshot({path:`test-results/mermaid-${shape}.png`});await page.keyboard.press('Escape');
  }
 });
+
+test('D2 renders two diagrams, embeds local AWS icons, and recovers from an invalid live edit',async({page})=>{
+ const {readFile}=await import('node:fs/promises');
+ const {resolve}=await import('node:path');
+ const app=process.cwd();
+ await page.route('**/atlas-viewers/d2-0.3.0.mjs',r=>r.fulfill({path:resolve(app,'node_modules/@d2lang/d2/dist/browser/index.js'),contentType:'text/javascript'}));
+ await page.route('**/icons/aws/*.png',r=>r.fulfill({path:resolve(app,'public','.'+new URL(r.request().url()).pathname),contentType:'image/png'}));
+ await page.goto('/?d2');
+ const images=page.getByRole('img',{name:'D2',exact:true});
+ await expect(images).toHaveCount(2);
+ const editor=page.getByRole('textbox',{name:'D2 source'});
+ await editor.fill('api: {');
+ await expect(page.getByRole('alert')).toBeVisible();
+ const sample=await readFile(resolve(app,'../examples/little-cafe/docs/viewers/aws-architecture.md'),'utf8');
+ await editor.fill(sample.split('```d2')[1].split('```')[0].replace('Order service','Checkout API'));
+ await expect(images).toHaveCount(2);
+ const svg=await images.first().evaluate(async el=>(await fetch((el as HTMLImageElement).src)).text());
+ expect(svg).toContain('Checkout API');
+ expect(svg.match(/href="data:image\/png;base64,/g)).toHaveLength(3);
+ await expect.poll(()=>images.first().evaluate(el=>(el as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+});

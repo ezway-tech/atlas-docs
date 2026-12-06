@@ -97,6 +97,8 @@ These are a recommended convention, not folders automatically created by the app
 - A Markdown document ID omits `.md`: `overview/getting-started`. Other formats keep the extension: `api/openapi.yml`. Browser routes use `/docs/` followed by this ID.
 - Use UTF-8. Markdown supports optional YAML front matter with `title`, `description`, and numeric `order`. Prefer positive order values; saved UI ordering can take precedence over these values.
 
+Use a fenced `d2` block for AWS diagrams that readers can edit in Split mode. The bundled icon paths are `/icons/aws/alb.png`, `/icons/aws/ec2.png`, and `/icons/aws/rds.png`. See **Example → File viewers → AWS architecture with D2**.
+
 ## Document template
 
 For `data/docs/overview/getting-started.md` (create the linked overview article only if it is needed):

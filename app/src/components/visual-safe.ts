@@ -1,5 +1,6 @@
 /** Guard complex documents against lossy WYSIWYG round trips. */
 const blocks:[RegExp,string][]=[
+ [/^ {0,3}(?:`{3,}|~{3,})[ \t]*d2\b/im,'editor.visual.blocked.d2'],
  [/```\s*mermaid\b/i,'editor.visual.blocked.mermaid'],
  [/```\s*sql\b/i,'editor.visual.blocked.sql'],
  [/```\s*(ya?ml|json)\b/i,'editor.visual.blocked.yamlJson'],

@@ -320,6 +320,7 @@ const messages:Messages={
  "editor.find.next":"Kết quả sau",
  "editor.find.close":"Đóng tìm trong bài",
  "editor.visual.blocked.mermaid":"Bài có sơ đồ Mermaid. Visual có thể làm mất cú pháp.",
+ "editor.visual.blocked.d2":"Bài có sơ đồ D2. Visual có thể làm mất cú pháp.",
  "editor.visual.blocked.sql":"Bài có khối SQL. Visual có thể làm mất cú pháp.",
  "editor.visual.blocked.yamlJson":"Bài có khối YAML/JSON. Visual có thể làm mất cú pháp.",
  "editor.visual.blocked.table":"Bài có bảng. Visual có thể làm mất cú pháp.",

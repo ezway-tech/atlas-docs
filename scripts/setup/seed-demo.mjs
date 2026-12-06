@@ -106,7 +106,20 @@ export async function seedDemo(root,sample=demoRoot){
 }
 
 // Called only for the registered Example while its project lock is held.
-export async function updateExample(root, sample = demoRoot) {
+export async function updateExample(root, sample = demoRoot, edition = 0) {
+  if (edition === 1) {
+    if (!(await lstat(path.join(root, 'docs'))).isDirectory()) throw Error('Invalid Example docs folder');
+    const folder = path.join(root, 'docs/viewers');
+    await mkdir(folder, {recursive:true});
+    if (!(await lstat(folder)).isDirectory()) throw Error('Invalid Example viewers folder');
+    const page = 'docs/viewers/aws-architecture.md';
+    const staged = path.join(folder, '.example-' + randomUUID() + '.tmp');
+    try {
+      await copyFile(path.join(sample, page), staged);
+      await link(staged, path.join(root, page)).catch(error => {if (error.code !== 'EEXIST') throw error;});
+    } finally { await rm(staged, {force:true}); }
+    return;
+  }
   const files = await validateDemo(sample);
   const pages = files.filter(file => file === 'docs/start/file-viewers.md' || file.startsWith('docs/viewers/'));
   const bundled = JSON.parse(await readFile(path.join(sample, 'db.json'), 'utf8'));

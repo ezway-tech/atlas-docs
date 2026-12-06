@@ -1,0 +1,4 @@
+The ALB, EC2 and RDS images in this folder are AWS architecture icons from
+https://github.com/awslabs/aws-icons-for-plantuml/tree/main/dist .
+AWS service icons are provided under the AWS Architecture Icons usage terms:
+https://aws.amazon.com/architecture/icons/ .

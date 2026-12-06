@@ -320,6 +320,7 @@ const messages:Messages={
  "editor.find.next":"下一个结果",
  "editor.find.close":"关闭文档中的查找",
  "editor.visual.blocked.mermaid":"本文档有一个美人鱼图。视觉模式可能会丢失语法。",
+ "editor.visual.blocked.d2":"本文档有一个D2 图。视觉模式可能会丢失语法。",
  "editor.visual.blocked.sql":"该文档有一个 SQL 块。视觉模式可能会丢失语法。",
  "editor.visual.blocked.yamlJson":"该文档有一个 YAML/JSON 块。视觉模式可能会丢失语法。",
  "editor.visual.blocked.table":"本文档有一个表格。视觉模式可能会丢失语法。",

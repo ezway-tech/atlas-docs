@@ -34,7 +34,7 @@ test('viewer edition resumes a partial installation and preserves subsequent edi
 
 test('bundled gallery covers 30 distinct resources and the welcome page links to it',async()=>{
   const files=await validateDemo(demoRoot),seen=new Set();
-  const pages=files.filter(f=>f.startsWith('docs/viewers/'));assert.equal(pages.length,7);
+  const pages=files.filter(f=>f.startsWith('docs/viewers/'));assert.equal(pages.length,8);
   for(const page of pages){
     const source=await readFile(path.join(demoRoot,page),'utf8');
     for(const match of source.matchAll(/```artifact\s+(.*?)\s+```/gs)){
@@ -43,4 +43,24 @@ test('bundled gallery covers 30 distinct resources and the welcome page links to
   }
   assert.equal(seen.size,30);
   assert.match(await readFile(path.join(demoRoot,'docs/start/welcome.md'),'utf8'),/\(file-viewers\.md\)/);
+});
+
+test('edition one gains the D2 page once and keeps deleted viewer pages deleted',async()=>{
+  const tmp=await mkdtemp(path.join(tmpdir(),'atlas-d2-upgrade-'));
+  try {
+    const options={allowedRoots:[tmp],env:{ATLAS_DOCS_REGISTRY_DIR:path.join(tmp,'registry'),ATLAS_DOCS_LIBRARIES_DIR:path.join(tmp,'projects')},seed:seedDemo,updateExample};
+    const {path:root}=await ensureDemoLibrary(options);
+    const marker=path.join(tmp,'registry/demo-state/source.json');
+    const state=JSON.parse(await readFile(marker,'utf8'));
+    await writeFile(marker,JSON.stringify({...state,viewerEdition:1}));
+    const page=path.join(root,'docs/viewers/aws-architecture.md');
+    const office=path.join(root,'docs/viewers/office.md');
+    await rm(page);await rm(office);
+    await ensureDemoLibrary(options);
+    assert.match(await readFile(page,'utf8'),/```d2/);
+    await assert.rejects(access(office),{code:'ENOENT'});
+    await writeFile(page,'My AWS notes');
+    await ensureDemoLibrary(options);
+    assert.equal(await readFile(page,'utf8'),'My AWS notes');
+  }finally{await rm(tmp,{recursive:true,force:true});}
 });

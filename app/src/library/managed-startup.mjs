@@ -21,7 +21,7 @@ async function loadSeedDemo(packageRoot, env) {
       const module = await import(pathToFileURL(candidate).href);
       const sample = env.ATLAS_DEMO_ROOT || (packageRoot && candidate === path.join(packageRoot, 'demo', 'seed-demo.mjs')
         ? path.join(packageRoot, 'demo', 'little-cafe') : module.demoRoot);
-      return {seedDemo: root => module.seedDemo(root, sample), updateExample: root => module.updateExample(root, sample)};
+      return {seedDemo: root => module.seedDemo(root, sample), updateExample: (root, _sample, edition) => module.updateExample(root, sample, edition)};
     } catch {
       // try next
     }
