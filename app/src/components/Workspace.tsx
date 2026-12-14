@@ -154,9 +154,16 @@ if(s.mode==='manager'){router.replace('/projects');return;}void reload();api<Set
  },[layout.overlayPanels]);
  useEffect(()=>{if(composerOpen)commentRef.current?.focus();},[composerOpen]);
  useEffect(()=>{setEditing(false);setActiveComment(null);setActiveHeading('');setAnchor(null);setEditingComment(null);setComposerOpen(false);setDoc(null);setComments([]);setLinkData(null);if(pasteUrl.current){URL.revokeObjectURL(pasteUrl.current);pasteUrl.current=null;pasteInsert.current=null;setPaste(null);}if(!docId){setDocPending(false);return;}setSource('');setDocPending(true);let cancel=false;api<DocInfo|null>('/api/docs/'+docId).then(x=>{if(cancel)return;setDoc(x);setSource(x?.raw||'');setMode(pickMode(docId,x?.kind,x?.raw||''));}).catch(e=>{if(!cancel)setError((e as Error).message);}).finally(()=>{if(!cancel)setDocPending(false);});api<Comment[]>('/api/comments?docId='+esc(docId)).then(x=>{if(!cancel)setComments(x);}).catch(()=>{});api<typeof linkData>('/api/links?id='+esc(docId)).then(x=>{if(!cancel)setLinkData(x);}).catch(()=>{});return()=>{cancel=true;};},[docId]);
- // Reveal the new route once, so a later manual collapse stays in effect.
+ // A refresh restores the tree as saved. Navigating to another document reveals its path.
+ const initialRoute=useRef(true);
  useEffect(()=>{
-  if(!sessionReady||!docId)return;
+  if(!sessionReady)return;
+  if(initialRoute.current){
+   initialRoute.current=false;
+   const navigation=performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming|undefined;
+   if(navigation?.type==='reload'&&new URL(navigation.name).pathname===location.pathname)return;
+  }
+  if(!docId)return;
   const remaining=panels.collapsed.filter(id=>!docId.startsWith(id+'/'));
   if(remaining.length!==panels.collapsed.length)remember({collapsed:remaining});
  },[sessionReady,docId]);
