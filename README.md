@@ -14,6 +14,16 @@ Atlas Docs turns local Markdown, API definitions, and structured files into a br
 
 *The Example project (Little Café content). Managed source opens Example or a recent project; new user projects start empty.*
 
+## What's new in 6.4.0
+
+- Turn Markdown tables, CSV, TSV and JSON records into bar, line, area, pie, scatter, heatmap, radar, treemap or Sankey charts. Pick columns, inspect values and copy a Markdown snapshot. Try the examples in Little Café.
+- Search across hidden and visible columns, filter by field, sort rows and hide columns in simple Markdown tables. Switch between grid, labeled rows and transposed views. Charts follow the table filter and sort order.
+- Save a preview once, enable auto-save or set a project default for that preview type. Restore zoom, layout, table settings and spreadsheet views in this browser without changing the source.
+- Extend previews down the page or enter fullscreen independently. Pan across nested content, zoom HTML, wrap code and fit Mermaid diagrams to the available width.
+- Select text to look up terms, expand definitions and aliases, or continue the same search in documents. Atlas remembers panel, folder and tab choices for each project.
+- Organize traditional libraries up to ten folders deep. Use a project-root `.atlasignore` to skip files during browsing, search and folder imports. Back up ignored documents separately because library ZIP exports omit them and their revisions.
+- Follow the updated agent guide to choose a format, verify units and publish charts with Vega-Lite.
+
 ## Why Atlas Docs?
 
 For the published npm package, see [Atlas Docs with npm](guides/npm.md). For the Docker Hub image, see [Docker Hub image](guides/operations.md#docker-hub-image-end-users). The source-checkout instructions below remain available for development.

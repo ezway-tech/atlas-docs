@@ -10,6 +10,16 @@ Atlas Docs is a local documentation library for browsing, editing, and searching
 
 *The Example project (Little Café content). First launch prepares one durable Example project in Projects.*
 
+## What's new in 6.4.0
+
+- Turn Markdown tables, CSV, TSV and JSON records into bar, line, area, pie, scatter, heatmap, radar, treemap or Sankey charts. Pick columns, inspect values and copy a Markdown snapshot. Try the examples in Little Café.
+- Search across hidden and visible columns, filter by field, sort rows and hide columns in simple Markdown tables. Switch between grid, labeled rows and transposed views. Charts follow the table filter and sort order.
+- Save a preview once, enable auto-save or set a project default for that preview type. Restore zoom, layout, table settings and spreadsheet views in this browser without changing the source.
+- Extend previews down the page or enter fullscreen independently. Pan across nested content, zoom HTML, wrap code and fit Mermaid diagrams to the available width.
+- Select text to look up terms, expand definitions and aliases, or continue the same search in documents. Atlas remembers panel, folder and tab choices for each project.
+- Organize traditional libraries up to ten folders deep. Use a project-root `.atlasignore` to skip files during browsing, search and folder imports. Back up ignored documents separately because library ZIP exports omit them and their revisions.
+- Follow the updated agent guide to choose a format, verify units and publish charts with Vega-Lite.
+
 ## Features
 
 - Read and write Markdown with Visual, Source, Split, and Preview modes
@@ -30,7 +40,7 @@ Save the following as `compose.yaml` (or copy [`docker-compose.hub.yml`](https:/
 ```yaml
 services:
   atlas-docs:
-    image: ezwaytechvn/atlas-docs:${ATLAS_DOCS_VERSION:-6.3.0}
+    image: ezwaytechvn/atlas-docs:${ATLAS_DOCS_VERSION:-6.4.0}
     ports:
       - "127.0.0.1:${ATLAS_DOCS_PORT:-17430}:3000"
     environment:
@@ -118,7 +128,7 @@ docker compose pull
 docker compose up -d
 ```
 
-Use a version tag such as `6.3.0` for predictable updates, or `latest` to follow the latest published image.
+Use a version tag such as `6.4.0` for predictable updates, or `latest` to follow the latest published image.
 
 An older image may not support a library upgraded by a newer release. If the library schema changed, rolling back also requires a compatible backup.
 

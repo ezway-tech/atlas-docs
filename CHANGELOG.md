@@ -1,5 +1,15 @@
 # Changelog
 
+## 6.4.0 — 2026-12-14
+
+- Turn Markdown tables, CSV, TSV and JSON records into bar, line, area, pie, scatter, heatmap, radar, treemap or Sankey charts. Pick columns, inspect values and copy a Markdown snapshot. Try the examples in Little Café.
+- Search across hidden and visible columns, filter by field, sort rows and hide columns in simple Markdown tables. Switch between grid, labeled rows and transposed views. Charts follow the table filter and sort order.
+- Save a preview once, enable auto-save or set a project default for that preview type. Restore zoom, layout, table settings and spreadsheet views in this browser without changing the source.
+- Extend previews down the page or enter fullscreen independently. Pan across nested content, zoom HTML, wrap code and fit Mermaid diagrams to the available width.
+- Select text to look up terms, expand definitions and aliases, or continue the same search in documents. Atlas remembers panel, folder and tab choices for each project.
+- Organize traditional libraries up to ten folders deep. Use a project-root `.atlasignore` to skip files during browsing, search and folder imports. Back up ignored documents separately because library ZIP exports omit them and their revisions.
+- Follow the updated agent guide to choose a format, verify units and publish charts with Vega-Lite.
+
 ## 6.3.0 — 2026-12-06
 
 - Write D2 diagrams directly in Markdown and see edits in Split. Zoom around the pointer and drag large diagrams in either direction.
