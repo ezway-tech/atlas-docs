@@ -1,4 +1,5 @@
 import {lstat,readdir} from 'node:fs/promises';
+import {projectIgnore} from '../library/project-ignore.mjs';
 import path from 'node:path';
 import {ROOT,REV_FILE,readDB} from './store';
 import {effectiveBackupLimits,formatBytes,type BackupLimits} from './backup-policy';
@@ -43,12 +44,14 @@ async function scan():Promise<StorageStats>{
   documents:empty(),history:empty(),historyMeta:empty(),observed:empty(),attachments:empty(),database:empty(),
   unusual:[],errors:[],limits,zipEstimateBytes:0,warnings:[],
  };
+ const rules=await projectIgnore(ROOT);
  const files:string[]=[];
  async function walk(dir:string){
   let entries;
   try{entries=await readdir(dir,{withFileTypes:true});}catch(e){stats.complete=false;stats.errors.push({path:relOf(dir)||'.',message:(e as Error).message});return;}
   for(const entry of entries){
    const abs=path.join(dir,entry.name);
+   if(relOf(abs)==='.atlasignore'||rules.libraryEntry(relOf(abs),entry.isDirectory()))continue;
    if(entry.isSymbolicLink()){stats.unusual.push({path:relOf(abs),bytes:0,kind:'symlink'});continue;}
    if(entry.isDirectory())await walk(abs);
    else if(entry.isFile())files.push(abs);

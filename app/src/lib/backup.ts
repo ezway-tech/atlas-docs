@@ -1,5 +1,6 @@
 import {createReadStream,createWriteStream} from 'node:fs';
 import {mkdir,open,readdir,readFile,rename,rm,stat,writeFile} from 'node:fs/promises';
+import {projectIgnore} from '../library/project-ignore.mjs';
 import path from 'node:path';
 import os from 'node:os';
 import {once} from 'node:events';
@@ -24,17 +25,19 @@ export async function listDataFiles(root:string):Promise<ListedFile[]>{
  const dbPath=path.join(root,'db.json');
  const dbStat=await stat(dbPath);
  out.push({rel:'db.json',abs:dbPath,size:dbStat.size,mtimeMs:dbStat.mtimeMs});
- for(const name of DIRS)await walk(path.join(root,name),name,out);
+ const rules=await projectIgnore(root);
+ for(const name of DIRS)if(!rules.libraryEntry(name,true))await walk(path.join(root,name),name,out,rules);
  out.sort((a,b)=>a.rel.localeCompare(b.rel));
  return out;
 }
 
-async function walk(dir:string,prefix:string,out:ListedFile[]){
+async function walk(dir:string,prefix:string,out:ListedFile[],rules:Awaited<ReturnType<typeof projectIgnore>>){
  let entries;try{entries=await readdir(dir,{withFileTypes:true});}catch(e){if((e as NodeJS.ErrnoException).code==='ENOENT')return;throw e;}
  for(const item of entries){
   if(item.isSymbolicLink()||item.name.startsWith('.'))continue;
   const rel=prefix+'/'+item.name,abs=path.join(dir,item.name);
-  if(item.isDirectory())await walk(abs,rel,out);
+  if(rules.libraryEntry(rel,item.isDirectory()))continue;
+  if(item.isDirectory())await walk(abs,rel,out,rules);
   else if(item.isFile()){
    if(classifyEntry(rel)!=='data')throw new AppError('errors.backup.unsafePath',400,{rel});
    const info=await stat(abs);

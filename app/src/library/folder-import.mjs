@@ -1,3 +1,5 @@
+import {MAX_FOLDER_DEPTH} from './folder-depth.mjs';
+import {projectIgnore} from './project-ignore.mjs';
 import path from 'node:path';
 import {lstat, readdir, open, mkdir, writeFile, rm} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
@@ -49,17 +51,19 @@ export async function previewFolderImport({source, name, parentDir, allowedRoots
   const destination = await previewCreateLibrary({name, parentDir, allowedRoots});
   if (destination.exists) throw Error('The destination already exists. Choose another name.');
   if (pathIsWithinRoot(destination.path, source)) throw Error('The copy must be saved outside the source folder.');
+  const rules = await projectIgnore(source);
   const files = [], skipped = [], targets = new Set();
   let bytes = 0, count = 0;
   async function walk(dir, prefix = '') {
     const entries = (await readdir(dir, {withFileTypes: true})).sort((a,b) => a.name.localeCompare(b.name));
     for (const entry of entries) {
+      const relative = prefix ? prefix + '/' + entry.name : entry.name;
+      if (relative === '.atlasignore' || rules.matches(relative, entry.isDirectory())) continue;
       if (++count > MAX_ENTRIES) throw Error('Too many entries (maximum 12000). Choose a smaller folder.');
-      const relative = prefix ? `${prefix}/${entry.name}` : entry.name;
       const full = path.join(dir, entry.name);
       if (entry.isSymbolicLink()) {skipped.push({path: relative, reason: 'link'}); continue;}
       if (entry.isDirectory()) {
-        if (relative.split('/').length > 3 || !validFolder.test(entry.name)) {
+        if (relative.split('/').length > MAX_FOLDER_DEPTH || !validFolder.test(entry.name)) {
           skipped.push({path: relative + '/', reason: 'path'}); continue;
         }
         await assertWithinAllowedRoots(full, [source], {mustExist: true});

@@ -1,6 +1,9 @@
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {readFile} from 'node:fs/promises';
+import {mkdtemp, readFile} from 'node:fs/promises';
+import {rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {composeAgentKit} from '../build/compose-agent-kit.mjs';
 import {createRequire} from 'node:module';
 import {startServer} from '../../app/src/cli/start.mjs';
 import {
@@ -21,6 +24,18 @@ const port = Number(portIndex < 0 ? process.env.PORT || 3000 : args[portIndex + 
 if (!Number.isInteger(port) || port < 1 || port > 65535) throw Error('Invalid port');
 const {version} = JSON.parse(await readFile(path.join(app, 'package.json'), 'utf8'));
 if (process.env.DATA_DIR || process.env.ATLAS_LIBRARY_MODE === 'fixed') throw Error('Atlas Docs 6 uses Projects. Remove DATA_DIR / ATLAS_LIBRARY_MODE=fixed; use ATLAS_OPEN_LIBRARY to select an existing project. Existing data is unchanged.');
+let agentKit = process.env.ATLAS_AGENT_KIT;
+if (!agentKit) {
+  const kit = await mkdtemp(path.join(tmpdir(), 'atlas-source-kit-'));
+  process.once('exit', () => rmSync(kit, {recursive: true, force: true}));
+  await composeAgentKit(kit, {
+    guidesDir: path.join(repo, 'guides'),
+    examplesDir: path.join(repo, 'examples/agent'),
+    libraryAgents: path.join(repo, 'scripts/templates/library-AGENTS.md'),
+    version,
+  });
+  agentKit = kit;
+}
 const defaultRoot = path.join(repo, 'data');
 let current = null;
 let displayName;
@@ -76,6 +91,7 @@ for (; !stopRequested; ) {
       rememberOpen: true,
       envExtra: {
         ATLAS_CLI_MANAGED: '1',
+        ATLAS_AGENT_KIT: agentKit,
         ATLAS_CORE_PATH: path.join(app, 'src/library/index.mjs'),
         ATLAS_LOCAL_DESKTOP: process.env.ATLAS_LOCAL_DESKTOP || '1',
         ATLAS_LAUNCH_CWD: repo,

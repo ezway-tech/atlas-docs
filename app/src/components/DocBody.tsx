@@ -16,6 +16,6 @@ export default function DocBody({kind,source,dark,compact}:{kind:DocKind;source:
   return <ExpandablePreview title={openApi?'OpenAPI':kind.toUpperCase()}>{expanded=>{
     if(kind==='sql')return <SqlView source={source} dark={dark} diagramOnly={compact&&!expanded}/>;
     if(openApi)return <OpenApiView source={source} dark={dark}/>;
-    return <SourceEditor value={source} onChange={()=>{}} apiRef={apiRef} dark={dark} lang={kind==='json'?'json':'yaml'} height={expanded?'calc(90dvh - 105px)':undefined} readOnly/>;
+    return <SourceEditor value={source} onChange={()=>{}} apiRef={apiRef} dark={dark} lang={kind==='json'?'json':'yaml'} height={expanded?'100cqh':undefined} readOnly/>;
   }}</ExpandablePreview>;
 }

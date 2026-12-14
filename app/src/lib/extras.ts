@@ -1,7 +1,7 @@
 import {readdir,readFile,stat} from 'node:fs/promises';
 import path from 'node:path/posix';
 import fsPath from 'node:path';
-import {historyRoot,listDocs,listFolders,readDB,readLibrary,writeDB,saveDoc,safeDoc,safeFolder,REV_FILE,withLibraryLock} from './store';
+import {historyRoot,listDocs,listFolders,readDB,readLibrary,writeDB,saveDoc,requireVisibleDoc,safeFolder,REV_FILE,withLibraryLock} from './store';
 import type {DocInfo} from './types';
 import {HttpError} from './http';
 import {effectiveHistoryLimits} from './history-policy';
@@ -9,9 +9,9 @@ const PAGE=20;
 export type HistoryItem={id:string;capturedAt:string;reason:'edit'|'restore'|null;sizeBytes:number};
 export function capturedAtFromName(name:string){const prefix=name.split('_')[0]||'';const m=/^(\d{4}-\d{2}-\d{2}T)(\d{2})-(\d{2})-(\d{2})-(\d{3})Z$/.exec(prefix);return m?`${m[1]}${m[2]}:${m[3]}:${m[4]}.${m[5]}Z`:prefix;}
 async function readMeta(dir:string,name:string):Promise<{capturedAt:string;reason:'edit'|'restore'|null}>{try{const meta=JSON.parse(await readFile(fsPath.join(dir,name.replace(/\.md$/i,'.json')),'utf8'));const reason=meta.reason==='edit'||meta.reason==='restore'?meta.reason:null;const capturedAt=typeof meta.capturedAt==='string'?meta.capturedAt:capturedAtFromName(name);return{capturedAt,reason};}catch{return{capturedAt:capturedAtFromName(name),reason:null};}}
-export async function history(id:string){safeDoc(id);const dir=fsPath.join(historyRoot,...id.split('/'));let names:string[];try{names=await readdir(dir);}catch(e){if((e as NodeJS.ErrnoException).code==='ENOENT')return[];throw e;}return names.filter(n=>REV_FILE.test(n)).sort().reverse();}
+export async function history(id:string){await requireVisibleDoc(id);const dir=fsPath.join(historyRoot,...id.split('/'));let names:string[];try{names=await readdir(dir);}catch(e){if((e as NodeJS.ErrnoException).code==='ENOENT')return[];throw e;}return names.filter(n=>REV_FILE.test(n)).sort().reverse();}
 export async function historyDetail(id:string,cursor?:string|null){const versions=await history(id);const dir=fsPath.join(historyRoot,...id.split('/'));const sizes=await Promise.all(versions.map(async n=>{try{return(await stat(fsPath.join(dir,n))).size;}catch{return 0;} }));const totalBytes=sizes.reduce((a,b)=>a+b,0);let start=0;if(cursor){const idx=versions.indexOf(cursor);if(idx>=0)start=idx+1;}const slice=versions.slice(start,start+PAGE);const items:HistoryItem[]=await Promise.all(slice.map(async(name,i)=>{const meta=await readMeta(dir,name);return{id:name,capturedAt:meta.capturedAt,reason:meta.reason,sizeBytes:sizes[start+i]};}));return{items,totalCount:versions.length,totalBytes,limits:effectiveHistoryLimits((await readDB()).settings),nextCursor:start+PAGE<versions.length&&items.length?items[items.length-1].id:null};}
-export async function revisionRaw(id:string,name:string){safeDoc(id);if(!/^[\w-]+_[0-9a-f-]{36}\.md$/.test(name)||name.includes('..'))throw Error('Invalid revision');try{return await readFile(fsPath.join(historyRoot,...id.split('/'),name),'utf8');}catch(e){if((e as NodeJS.ErrnoException).code==='ENOENT')throw new HttpError('Revision not found',404);throw e;}}
+export async function revisionRaw(id:string,name:string){await requireVisibleDoc(id);if(!/^[\w-]+_[0-9a-f-]{36}\.md$/.test(name)||name.includes('..'))throw Error('Invalid revision');try{return await readFile(fsPath.join(historyRoot,...id.split('/'),name),'utf8');}catch(e){if((e as NodeJS.ErrnoException).code==='ENOENT')throw new HttpError('Revision not found',404);throw e;}}
 export async function restore(id:string,name:string,baseHash?:string){return saveDoc(id,await revisionRaw(id,name),'restore',baseHash);}
 export async function reorder(parent:string,kind:'docs'|'folders'|'mixed',items:string[]){
  return withLibraryLock(async()=>{

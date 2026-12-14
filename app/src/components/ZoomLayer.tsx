@@ -7,6 +7,7 @@ import {X,Minus,Plus,Expand,Minimize} from 'lucide-react';
 import {useKeymap} from './KeymapProvider';
 import {Tooltip} from './Tooltip';
 import {useLocale} from './LocaleProvider';
+import {bindPreviewDrag} from '@/lib/preview-pan.mjs';
 
 export type ZoomMode='medium'|'fullscreen';
 type Props={initialMode?:ZoomMode;image?:{src:string;alt:string};svg?:string;onClose:()=>void};
@@ -74,9 +75,6 @@ export default function ZoomLayer({image,svg,onClose,initialMode='fullscreen'}:P
   const box=useRef<HTMLDivElement>(null);
   const natural=useRef({w:1,h:1});
   const [view,setView]=useState({scale:1,x:0,y:0});
-  const viewRef=useRef(view);
-  viewRef.current=view;
-  const drag=useRef<{px:number;py:number;x:number;y:number}|null>(null);
   const ready=useRef(false);
   const fitMode=useRef(true);
   const frameSize=useRef({w:0,h:0});
@@ -138,24 +136,17 @@ export default function ZoomLayer({image,svg,onClose,initialMode='fullscreen'}:P
       const rect=el.getBoundingClientRect();
       zoomAt(e.deltaY<0?1.2:1/1.2,{x:e.clientX-rect.left,y:e.clientY-rect.top});
     };
-    const onMouseDown=(e:MouseEvent)=>{
-      if(e.button!==0&&e.button!==1)return;
-      e.preventDefault();
-      fitMode.current=false;
-      drag.current={px:e.clientX,py:e.clientY,x:viewRef.current.x,y:viewRef.current.y};
-    };
-    const onAuxClick=(e:MouseEvent)=>{if(e.button===1)e.preventDefault();};
-    const onMouseMove=(e:MouseEvent)=>{
-      const current=drag.current;if(!current)return;
-      if(e.buttons===0){drag.current=null;return;}
-      setView(v=>({...v,x:current.x+e.clientX-current.px,y:current.y+e.clientY-current.py}));
-    };
-    const onMouseUp=()=>{drag.current=null;};
+    const unbindDrag=bindPreviewDrag(el,{
+      start(e){
+        if(e.button!==0&&e.button!==1)return false;
+        fitMode.current=false;
+        el.classList.add('is-dragging');
+        return true;
+      },
+      move(dx,dy){setView(v=>({...v,x:v.x+dx,y:v.y+dy}));},
+      end(){el.classList.remove('is-dragging');},
+    });
     el.addEventListener('wheel',onWheel,{passive:false});
-    el.addEventListener('mousedown',onMouseDown,{capture:true,passive:false});
-    el.addEventListener('auxclick',onAuxClick,{capture:true,passive:false});
-    window.addEventListener('mousemove',onMouseMove,true);
-    window.addEventListener('mouseup',onMouseUp,true);
     ready.current=false;fitMode.current=true;scheduleFit();
     frameSize.current={w:el.clientWidth,h:el.clientHeight};
     const ro=new ResizeObserver(()=>{
@@ -168,10 +159,7 @@ export default function ZoomLayer({image,svg,onClose,initialMode='fullscreen'}:P
     ro.observe(el);
     frameCleanup.current=()=>{
       el.removeEventListener('wheel',onWheel);
-      el.removeEventListener('mousedown',onMouseDown,true);
-      el.removeEventListener('auxclick',onAuxClick,true);
-      window.removeEventListener('mousemove',onMouseMove,true);
-      window.removeEventListener('mouseup',onMouseUp,true);
+      unbindDrag();
       ro.disconnect();
     };
   },[zoomAt,fit,scheduleFit,zoomSvg]);

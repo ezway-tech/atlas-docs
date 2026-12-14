@@ -43,6 +43,7 @@ export async function render({ text }) {
   });
 
   bindHostZoom({
+    onRestore: value => canvas.zoom(value),
     onZoomOut: () => canvas.zoom(Math.max(0.2, canvas.zoom() / 1.2)),
     onZoomIn: () => canvas.zoom(Math.min(4, canvas.zoom() * 1.2)),
     onReset: () => canvas.zoom('fit-viewport', 'auto'),

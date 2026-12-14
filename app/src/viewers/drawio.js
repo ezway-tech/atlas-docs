@@ -60,7 +60,9 @@ export function render({ text }) {
 
     const syncZoom = () => emitZoomState(graph.getView().scale, 0.1, 5);
 
+    let manualZoom = false;
     function fit() {
+      manualZoom = false;
       graph.fit(28, false, 0, true, false, false);
       const bounds = graph.getGraphBounds();
       const vw = host.clientWidth;
@@ -76,11 +78,14 @@ export function render({ text }) {
     }
 
     bindHostZoom({
+      onRestore: value => { manualZoom = true; graph.zoomTo(value); syncZoom(); },
       onZoomOut: () => {
+        manualZoom = true;
         graph.zoomOut();
         syncZoom();
       },
       onZoomIn: () => {
+        manualZoom = true;
         graph.zoomIn();
         syncZoom();
       },
@@ -92,6 +97,7 @@ export function render({ text }) {
       (e) => {
         if (!e.ctrlKey && !e.metaKey) return;
         e.preventDefault();
+        manualZoom = true;
         if (e.deltaY < 0) graph.zoomIn();
         else graph.zoomOut();
         syncZoom();
@@ -99,8 +105,9 @@ export function render({ text }) {
       { passive: false },
     );
 
-    requestAnimationFrame(fit);
-    new ResizeObserver(() => fit()).observe(host);
+    const fitIfNeeded = () => { if (!manualZoom && host.isConnected) fit(); };
+    requestAnimationFrame(fitIfNeeded);
+    new ResizeObserver(fitIfNeeded).observe(host);
   }
   show(0);
 }

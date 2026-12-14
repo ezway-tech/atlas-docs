@@ -4,7 +4,7 @@ import {mkdtemp,mkdir,readFile,readdir,writeFile,rm,rename} from 'node:fs/promis
 import os from 'node:os';
 import path from 'node:path';
 import {prepareLibrary} from '../../../app/src/library/prepare.mjs';
-import {listFolderFiles, readFolderDocument, saveFolderDocument} from '../../../app/src/library/folder-project.mjs';
+import {folderRevisions, listFolderFiles, readFolderDocument, saveFolderDocument} from '../../../app/src/library/folder-project.mjs';
 test('in-place documents preserve paths and revisions across project moves',async()=>{
   const parent=await mkdtemp(path.join(os.tmpdir(),'atlas-in-place-'));
   let root=path.join(parent,'original');
@@ -44,4 +44,24 @@ test('foreign metadata opens read only without writes',async()=>{
     assert.deepEqual(await readdir(root),['db.json']);
     assert.equal(await readFile(path.join(root,'db.json'),'utf8'),'{"app":"other"}');
   }finally{await rm(root,{recursive:true,force:true});}
+});
+
+test('.atlasignore prunes directories, direct access and revisions until rules change',async t=>{
+  const root=await mkdtemp(path.join(os.tmpdir(),'atlas-ignore-'));
+  t.after(()=>rm(root,{recursive:true,force:true}));
+  await mkdir(path.join(root,'private'));
+  for(const name of ['private/secret.md','draft.md','keep.md','image.png','report.pdf']){
+    await writeFile(path.join(root,name),'original');
+  }
+  const original=await readFolderDocument(root,'private/secret.md');
+  const rules=path.join(root,'.atlasignore');
+  await writeFile(rules,'# comments\r\n/private/\r\n*.md\r\n!keep.md\r\n*.png\r\n');
+  const listing=await listFolderFiles(root);
+  assert.deepEqual(listing.directories,[]);
+  assert.deepEqual(listing.files.map(f=>f.path).sort(),['keep.md','report.pdf']);
+  await assert.rejects(readFolderDocument(root,'draft.md'));
+  await assert.rejects(saveFolderDocument(root,'private/secret.md','overwrite',original.version));
+  await assert.rejects(folderRevisions(root,'private/secret.md'));
+  await writeFile(rules,'');
+  assert.equal((await readFolderDocument(root,'private/secret.md')).raw,'original');
 });

@@ -1,6 +1,7 @@
 'use client';
 import {Button as UiButton} from './ui/controls';
 
+import {useViewState} from './ViewMemory';
 import React,{useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import {Background,Controls,ReactFlow,type Edge,type Node,type ReactFlowInstance} from '@xyflow/react';
 import dagre from '@dagrejs/dagre';
@@ -39,9 +40,10 @@ function layout(schema:SqlSchema){
 
 export default function SqlView({source,dark,diagramOnly,compact,onZoomChange}:{source:string;dark:boolean;diagramOnly?:boolean;compact?:boolean;onZoomChange?:(zoom:PreviewZoomHandle|null)=>void}){
  const {t}=useLocale();
- const [schema,setSchema]=useState<SqlSchema|null>(null),[tab,setTab]=useState<'diagram'|'source'>('diagram');
+ const [schema,setSchema]=useState<SqlSchema|null>(null),[tab,setTab]=useViewState<'diagram'|'source'>('sqlTab','diagram');
  const apiRef=React.useRef<EditorRef|null>(null);
  const rfRef=useRef<ReactFlowInstance|null>(null);
+ const [remembered,setRemembered]=useViewState<number|null>(compact?'sqlInline':'sqlFull',null);
  const [zoomScale,setZoomScale]=useState(1);
  const syncZoom=useCallback((next?:number)=>{
   const s=next??rfRef.current?.getZoom()??1;
@@ -50,7 +52,7 @@ export default function SqlView({source,dark,diagramOnly,compact,onZoomChange}:{
  const laid=useMemo(()=>schema&&schema.tables.length?layout(schema):null,[schema]);
  useEffect(()=>{
   if(!onZoomChange)return;
-  if(!laid||tab!=='diagram'){onZoomChange(null);return;}
+  if(!laid||(!diagramOnly&&tab!=='diagram')){onZoomChange(null);return;}
   onZoomChange({
    scale:zoomScale,
    min:0.2,
@@ -63,7 +65,11 @@ export default function SqlView({source,dark,diagramOnly,compact,onZoomChange}:{
  useEffect(()=>{let cancel=false;const timer=setTimeout(()=>{void readSqlSchema(source).then(next=>{if(!cancel)setSchema(next);});},250);return()=>{cancel=true;clearTimeout(timer);};},[source]);
  if(!schema)return <div className="empty">{t('docKind.sql.loading')}</div>;
  if(!schema.tables.length)return <div className="spec-note"><p>{t('docKind.sql.noTables')}</p>{schema.error&&<p>{t(schema.error)}</p>}{!diagramOnly&&<SourceEditor value={source} onChange={()=>{}} apiRef={apiRef} dark={dark} lang="sql" readOnly/>}</div>;
- const canvas=laid?<div className={compact?'sql-canvas md-sql-canvas':'sql-canvas'} onMouseDownCapture={e=>{if(e.button===1)e.preventDefault();}}><ReactFlow nodes={laid.nodes} edges={laid.edges} nodeTypes={nodeTypes} fitView minZoom={0.2} maxZoom={2} panOnDrag={[0,1]} colorMode={dark?'dark':'light'} proOptions={{hideAttribution:false}} onInit={inst=>{rfRef.current=inst;syncZoom(inst.getZoom());}} onMove={(_,vp)=>syncZoom(vp.zoom)}><Background/><Controls/></ReactFlow></div>:null;
+ const canvas=laid?<div className={compact?'sql-canvas md-sql-canvas':'sql-canvas'} onMouseDownCapture={e=>{if(e.button===1)e.preventDefault();}}><ReactFlow nodes={laid.nodes} edges={laid.edges} nodeTypes={nodeTypes} fitView minZoom={0.2} maxZoom={2} panOnDrag={[0,1]} colorMode={dark?'dark':'light'} proOptions={{hideAttribution:false}} onInit={inst=>{
+  rfRef.current=inst;
+  if(remembered)void inst.fitView({minZoom:remembered,maxZoom:remembered});
+  syncZoom(inst.getZoom());
+ }} onMoveEnd={(_,vp)=>setRemembered(vp.zoom)} onMove={(_,vp)=>syncZoom(vp.zoom)}><Background/><Controls/></ReactFlow></div>:null;
  if(diagramOnly)return canvas;
- return <div><div className="mode-tabs sql-tabs"><UiButton type="button" className={tab==='diagram'?'active':''} onClick={()=>setTab('diagram')}>{t('docKind.sql.tab.diagram')}</UiButton><UiButton type="button" className={tab==='source'?'active':''} onClick={()=>setTab('source')}>{t('docKind.sql.tab.source')}</UiButton></div>{tab==='diagram'?canvas:<SourceEditor value={source} onChange={()=>{}} apiRef={apiRef} dark={dark} lang="sql" readOnly/>}</div>;
+ return <div className="sql-view"><div className="mode-tabs sql-tabs"><UiButton type="button" className={tab==='diagram'?'active':''} onClick={()=>setTab('diagram')}>{t('docKind.sql.tab.diagram')}</UiButton><UiButton type="button" className={tab==='source'?'active':''} onClick={()=>setTab('source')}>{t('docKind.sql.tab.source')}</UiButton></div>{tab==='diagram'?canvas:<SourceEditor value={source} onChange={()=>{}} apiRef={apiRef} dark={dark} lang="sql" readOnly/>}</div>;
 }

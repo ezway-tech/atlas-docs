@@ -57,6 +57,7 @@
 .ui-dialog-overlay.zoom-overlay{padding:0;align-items:stretch;overflow:hidden}
 .ui-dialog-overlay.zoom-overlay>.zoom-layer{width:100%;height:100dvh;max-height:100dvh;overflow:hidden;background:var(--bg)}
 .zoom-frame{min-height:0;position:relative}
+.zoom-frame.is-dragging{cursor:grabbing}
 .zoom-bar{align-items:center;flex-shrink:0;flex-wrap:wrap;background:var(--surface);border-bottom:1px solid var(--line)}
 .zoom-bar button{display:grid;place-items:center;min-width:36px;min-height:36px}
 .zoom-bar output{min-width:48px;text-align:center;font-variant-numeric:tabular-nums}

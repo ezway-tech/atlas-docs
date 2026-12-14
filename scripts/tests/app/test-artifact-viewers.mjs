@@ -24,14 +24,15 @@ let server, browser;
 try {
   const samples = {
     'db.json': JSON.stringify({application:'foreign test fixture'}),
-    'cities.csv': 'City,Value\nParis,12\nLyon,1',
+    'cities.csv': ['City,Value', 'Paris,12', 'Lyon,1', ...Array.from({length: 50}, (_, i) => `City ${i+1},${i}`)].join('\n'),
     'map.geojson': '{"type":"Point","coordinates":[2,48]}',
     'chart.dot': 'digraph {A -> B}',
     'flow.puml': '@startuml\nAlice -> Bob : Hello\n@enduml',
     'draw.drawio':
       '<mxGraphModel><root><mxCell id="0"/><mxCell id="1" parent="0"/><mxCell id="2" value="Atlas" vertex="1" parent="1"><mxGeometry x="0" y="0" width="60" height="30" as="geometry"/></mxCell></root></mxGraphModel>',
     'demo.html': '<button onclick="this.textContent=42">Try</button>',
-    'reader.md': '# File\n\n```artifact\n{"name":"cities.csv","src":"cities.csv"}\n```',
+    'reader.md': '# File\n\n```artifact\n{"name":"cities.csv","src":"cities.csv"}\n```\n\n```javascript\n'
+      + Array.from({length: 100}, (_, i) => `const row${i} = "${'example '.repeat(32)}";`).join('\n') + '\n```',
   };
   await Promise.all(
     Object.entries(samples).map(([name, content]) => writeFile(path.join(root, name), content)),
@@ -86,8 +87,8 @@ try {
       const scaledBox = await page
         .locator('.preview-zoom-viewport .preview-zoom-content')
         .first()
-        .evaluate((el) => el.style.transform);
-      assert.match(scaledBox, /scale\(1\.2\)/);
+        .evaluate((el) => el.style.zoom);
+      assert.equal(scaledBox, '1.2');
       await zoomOut.click();
       assert.equal(await resetBtn.textContent(), '100%');
       await zoomOut.click();
@@ -104,28 +105,34 @@ try {
       await resetBtn.click();
       assert.equal(await resetBtn.textContent(), '100%');
       // Verify Ctrl+wheel and middle-mouse drag over zoomed HTML canvas.
-      const vpBox = await page.locator('.artifact-iframe-viewport').first().boundingBox();
+      const viewport = page.locator('.artifact-iframe-viewport').first();
+      let vpBox = await viewport.boundingBox();
       assert.ok(vpBox);
       await page.mouse.move(vpBox.x + vpBox.width / 2, vpBox.y + vpBox.height / 2);
       await page.keyboard.down('Control');
       await page.mouse.wheel(0, -120);
       await page.keyboard.up('Control');
       assert.notEqual(await resetBtn.textContent(), '100%');
-      const beforePan = await page.locator('.artifact-iframe-viewport').first().evaluate((vp) => vp.scrollTop);
+      await viewport.scrollIntoViewIfNeeded();
+      await viewport.evaluate(vp => vp.scrollTo(0,0));
+      vpBox = await viewport.boundingBox();
+      await page.mouse.move(vpBox.x + vpBox.width / 2, vpBox.y + vpBox.height / 2);
       await page.mouse.down({ button: 'middle' });
-      await page.mouse.move(vpBox.x + vpBox.width / 2, vpBox.y + vpBox.height / 2 - 40);
+      await page.locator('.preview-pan-shield').waitFor();
+      await page.mouse.move(vpBox.x + vpBox.width / 2, vpBox.y + vpBox.height / 2 - 40, { steps: 8 });
       await page.mouse.up({ button: 'middle' });
-      const afterPan = await page.locator('.artifact-iframe-viewport').first().evaluate((vp) => vp.scrollTop);
-      assert.ok(afterPan > beforePan, 'middle-mouse drag should pan downward on tall zoomed canvas');
+      await page.waitForFunction(() => document.querySelector('.artifact-iframe-viewport').scrollTop > 0);
+      await html.locator('html[data-atlas-dragging]').waitFor({ state: 'detached' });
+      const afterPan = await viewport.evaluate(vp => vp.scrollTop);
       await page.keyboard.down('Alt');
       await page.mouse.move(vpBox.x + vpBox.width / 2, vpBox.y + vpBox.height / 2);
       await page.mouse.down({ button: 'left' });
-      await page.mouse.move(vpBox.x + vpBox.width / 2, vpBox.y + vpBox.height / 2 + 25);
+      await page.locator('.preview-pan-shield').waitFor();
+      await page.mouse.move(vpBox.x + vpBox.width / 2, vpBox.y + vpBox.height / 2 + 25, { steps: 6 });
       await page.mouse.up({ button: 'left' });
       await page.keyboard.up('Alt');
-      const afterAltPan = await page.locator('.artifact-iframe-viewport').first().evaluate((vp) => vp.scrollTop);
-      assert.ok(afterAltPan < afterPan, 'Alt+drag should pan back upward');
-      await page.getByRole('button', { name: 'Expand preview', exact: true }).first().click();
+      await page.waitForFunction(top => document.querySelector('.artifact-iframe-viewport').scrollTop < top, afterPan);
+      await page.getByRole('button', { name: 'View fullscreen', exact: true }).first().click();
       const modalOrder = await page.locator('.expanded-preview .preview-header-actions').evaluate((act) => {
         const zoom = act.querySelector('.preview-zoom-group')?.getBoundingClientRect();
         const close = act.querySelector('button[aria-label="Close"]')?.getBoundingClientRect();
@@ -151,6 +158,18 @@ try {
           [beforePct],
         );
         assert.notEqual(await pctBtn.textContent(), beforePct, `${file} header zoom should update viewer zoom`);
+        if(file==='chart.dot'){
+          const diagram=frame.locator('.viewer-stage-content');
+          const viewer=await (await frame.owner().elementHandle()).contentFrame();
+          const initial=await diagram.evaluate(el=>new DOMMatrix(getComputedStyle(el).transform).f);
+          const box=await frame.locator('.viewer-stage-viewport').boundingBox();
+          const x=box.x+100,y=box.y+100;
+          await page.mouse.move(x,y);
+          await page.mouse.down();
+          await page.mouse.move(x,y-120,{steps:8});
+          await page.mouse.up();
+          await viewer.waitForFunction(value=>new DOMMatrix(getComputedStyle(document.querySelector('.viewer-stage-content')).transform).f <= value-115,initial);
+        }
         if(file==='flow.puml'){
           await frame.locator('svg').first().waitFor();
           await frame.getByText('Hello').first().waitFor();
@@ -160,6 +179,29 @@ try {
         assert.match((await download).suggestedFilename(),/\.svg$/);
       }
       if(file==='cities.csv'){
+        const zoom = page.locator('.preview-zoom-group').first();
+        const reset = zoom.getByRole('button', { name: /Zoom level:/ });
+        const viewer = await (await frame.owner().elementHandle()).contentFrame();
+        const scroller = frame.locator('.viewer-table-wrap');
+        await scroller.evaluate(el => { el.style.maxHeight = '200px'; });
+        const hand = zoom.getByRole('button', { name: /^Pan & zoom/ });
+        await hand.click();
+        await frame.locator('html[data-atlas-pan]').waitFor();
+        const box = await scroller.boundingBox();
+        const x = box.x + 50, y = box.y + 125;
+        await page.mouse.move(x, y);
+        await page.mouse.down();
+        await page.mouse.move(x, y - 110, { steps: 8 });
+        await page.mouse.up();
+        await viewer.waitForFunction(() => document.querySelector('.viewer-table-wrap').scrollTop > 100);
+        await hand.click();
+        const pixelRatio = await viewer.evaluate(() => window.devicePixelRatio);
+        await zoom.getByRole('button', { name: 'Zoom out', exact: true }).click();
+        await viewer.waitForFunction(
+          (ratio) => Math.abs(window.devicePixelRatio / ratio - 0.8333) < 0.01,
+          pixelRatio,
+        );
+        await reset.click();
         await page.getByRole('button',{name:'Split',exact:true}).click();
         await page.locator('.artifact-content .monaco-editor').waitFor();
       }
@@ -168,6 +210,23 @@ try {
         await frame.getByText('Paris', { exact: true }).waitFor();
         await frame.locator('input').fill('Lyon');
         await frame.getByText('Paris', { exact: true }).waitFor({ state: 'detached' });
+      }
+      if(file==='reader.md'){
+        const code=page.locator('.expandable-preview').filter({has:page.locator('.md-monaco')});
+        const editor=code.locator('.monaco-editor');
+        await editor.waitFor();
+        await code.getByRole('button',{name:/^Pan & zoom/}).click();
+        await editor.scrollIntoViewIfNeeded();
+        const box=await editor.boundingBox();
+        const x=box.x+200,y=box.y+130;
+        await page.mouse.move(x,y);
+        await page.mouse.down();
+        await page.mouse.move(x-120,y-100,{steps:8});
+        await page.mouse.up();
+        await page.waitForFunction(()=>{
+          const lines=document.querySelector('.md-monaco .lines-content');
+          return lines && parseFloat(lines.style.left)<-25 && parseFloat(lines.style.top)<-25;
+        });
       }
     }
   }

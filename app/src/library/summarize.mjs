@@ -1,4 +1,6 @@
 import {readdir} from 'node:fs/promises';
+import {MAX_FOLDER_DEPTH} from './folder-depth.mjs';
+import {projectIgnore} from './project-ignore.mjs';
 import path from 'node:path';
 import {inspectLibrary} from './inspect.mjs';
 import {canonicalize} from './paths.mjs';
@@ -11,7 +13,9 @@ const DATA_FILE = /^[a-z0-9][a-z0-9_ -]*\.(yml|yaml|sql|json)$/;
  * Count docs/folders under a library docs/ tree using the same naming rules as the workspace catalog.
  * Read-only readdir — does not open document contents or take a library lock.
  */
-export async function countDocsTree(docsRoot, prefix = '', depth = 1, files = [], folders = []) {
+export async function countDocsTree(docsRoot, prefix = '', depth = 1, files = [], folders = [], snapshot) {
+  const rules = snapshot ?? await projectIgnore(path.dirname(docsRoot));
+  if (!prefix && rules.matches("docs", true)) return {files, folders};
   let list;
   try {
     list = await readdir(docsRoot, {withFileTypes: true});
@@ -21,9 +25,10 @@ export async function countDocsTree(docsRoot, prefix = '', depth = 1, files = []
   for (const entry of list) {
     if (entry.name.startsWith('.') || entry.isSymbolicLink()) continue;
     const key = prefix ? `${prefix}/${entry.name}` : entry.name;
-    if (entry.isDirectory() && depth <= 3 && FOLDER_NAME.test(entry.name)) {
+    if (rules.matches("docs/" + key, entry.isDirectory())) continue;
+    if (entry.isDirectory() && depth <= MAX_FOLDER_DEPTH && FOLDER_NAME.test(entry.name)) {
       folders.push(key);
-      await countDocsTree(path.join(docsRoot, entry.name), key, depth + 1, files, folders);
+      await countDocsTree(path.join(docsRoot, entry.name), key, depth + 1, files, folders, rules);
     } else if (entry.isFile() && prefix && MD_FILE.test(entry.name)) {
       files.push(key.slice(0, -3));
     } else if (entry.isFile() && prefix && DATA_FILE.test(entry.name)) {

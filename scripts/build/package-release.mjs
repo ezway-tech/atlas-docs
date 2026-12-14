@@ -80,7 +80,8 @@ ${server}`,
   const external = [];
   for (const name of Object.keys(manifest.dependencies)) {
     try {
-      await access(path.join(standalone, 'node_modules', name, 'package.json'));
+      // The standalone trace does not include imports from the separately shipped core.
+      if (name !== 'ignore') await access(path.join(standalone, 'node_modules', name, 'package.json'));
       external.push(name);
     } catch (error) {
       if (error.code !== 'ENOENT') throw error;

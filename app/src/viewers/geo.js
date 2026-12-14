@@ -144,6 +144,7 @@ export function render({ text, dark, theme }) {
   fitBtn.onclick = fit;
   map.on('zoomend', syncGeoZoom);
   bindHostZoom({
+    onRestore: value => map.setZoom(baseZoom + Math.log2(value)),
     onZoomOut: () => map.zoomOut(),
     onZoomIn: () => map.zoomIn(),
     onReset: () => fit(),

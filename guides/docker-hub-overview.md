@@ -96,7 +96,7 @@ Check container readiness, then confirm these paths exist. An agent must not han
 
 The default Compose uses a **named volume**, not a host `./data` directory. For a host agent, configure a bind mount to the confirmed library root or use authorized access inside the container. Do not write to a guessed host folder. Select the individual project root under the mounted allowed roots, not `/libraries` itself.
 
-Write supported files under `docs/<folder>/` (at most three folder levels). Atlas discovers them without database registration. Stop the container before bulk disk edits, restart it, and verify the documents appear. Add the agent-guide link and the exact library path to the source project's `AGENTS.md`; agents do not automatically discover sibling instructions.
+Write supported files under `docs/<folder>/` (at most ten folder levels). Atlas discovers them without database registration. Stop the container before bulk disk edits, restart it, and verify the documents appear. Add the agent-guide link and the exact library path to the source project's `AGENTS.md`; agents do not automatically discover sibling instructions.
 
 ## Your library stays with you
 

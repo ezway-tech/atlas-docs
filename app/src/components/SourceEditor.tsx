@@ -7,6 +7,7 @@ import type {editor as MonacoEditor} from 'monaco-editor';
 import {ALL_PALETTES} from '@/lib/ui-appearance-tokens';
 import {useUiAppearance} from '@/lib/ui-theme';
 import {useLocale} from './LocaleProvider';
+import {previewScrollAdapters} from '@/lib/preview-pan.mjs';
 
 let monacoThemesRegistered=false;
 function registerMonacoThemes(monaco:typeof import('monaco-editor')){
@@ -135,6 +136,15 @@ export default function SourceEditor({value,onChange,apiRef,dark,lang='markdown'
 
   const onMount:OnMount=(ed)=>{
     editor.current=ed;
+    const node=ed.getDomNode();
+    if(node&&readOnly){
+      previewScrollAdapters.set(node,(dx,dy)=>{
+        const left=ed.getScrollLeft(),top=ed.getScrollTop();
+        ed.setScrollPosition({scrollLeft:left+dx,scrollTop:top+dy});
+        return [dx-(ed.getScrollLeft()-left),dy-(ed.getScrollTop()-top)];
+      });
+      ed.onDidDispose(()=>{previewScrollAdapters.delete(node);});
+    }
     if(monacoLang==='markdown'&&headingChangeRef.current){
       let headings=extractHeadings(ed.getValue());
       const updateHeading=()=>{const line=ed.getPosition()?.lineNumber||1;headingChangeRef.current?.(headings.find(h=>h.line<=line&&h.endLine>=line)?.level||0);};
@@ -142,7 +152,6 @@ export default function SourceEditor({value,onChange,apiRef,dark,lang='markdown'
       ed.onDidDispose(()=>{cursor.dispose();content.dispose();});
     }
     if(monacoLang!=='markdown'||readOnly)return;
-    const node=ed.getDomNode();
     if(!node)return;
     const onPaste=(event:ClipboardEvent)=>{
       const file=clipboardImage(event.clipboardData),cb=pasteRef.current;

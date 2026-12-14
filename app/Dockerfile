@@ -4,6 +4,7 @@ COPY app/package*.json ./
 RUN npm ci
 COPY app/ .
 COPY app/src/library /core
+RUN mkdir /core/node_modules && cp -R /app/node_modules/ignore /core/node_modules/
 COPY scripts /scripts
 COPY guides /guides
 COPY examples/agent /examples/agent

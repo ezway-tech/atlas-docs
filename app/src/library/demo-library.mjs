@@ -4,6 +4,8 @@ import {resolveRegistryDir, rememberSuccessfulOpen, ensureRegistered} from './us
 import {acquireLibraryLock} from './lock.mjs';
 import {uniqueDemoPath, inspectOpenTarget} from './library-ops.mjs';
 
+const EXAMPLE_EDITION = 4;
+
 /** Read-only identity and availability for the project list, independent of its display name. */
 export async function readExampleProject({allowedRoots, env = process.env} = {}) {
   let saved;
@@ -41,7 +43,7 @@ export async function ensureDemoLibrary({allowedRoots, seed, updateExample, env 
           displayName: 'Example',
         };
         let updated = false;
-        if (updateExample && (saved.viewerEdition ?? 0) < 2 && inspected.inspection.state === 'ready' && !inspected.inspection.db?.layout) {
+        if (updateExample && (saved.viewerEdition ?? 0) < EXAMPLE_EDITION && inspected.inspection.state === 'ready' && !inspected.inspection.db?.layout) {
           const projectLock = await acquireLibraryLock(dest.path, 'example-update');
           try {
             await updateExample(dest.path, undefined, saved.viewerEdition ?? 0);
@@ -49,7 +51,7 @@ export async function ensureDemoLibrary({allowedRoots, seed, updateExample, env 
           } finally { await projectLock.release(); }
         }
         if (updated || saved.displayName !== 'Example') {
-          await writeFile(file + '.tmp', JSON.stringify({...saved, ...dest, ...(updated ? {viewerEdition: 2} : {})}));
+          await writeFile(file + '.tmp', JSON.stringify({...saved, ...dest, ...(updated ? {viewerEdition: EXAMPLE_EDITION} : {})}));
           await rename(file + '.tmp', file);
         }
         if (remember) {
@@ -64,7 +66,7 @@ export async function ensureDemoLibrary({allowedRoots, seed, updateExample, env 
     const dest = await uniqueDemoPath(undefined, allowedRoots, env);
     await seed(dest.path);
     const payload = {path: dest.path, displayName: dest.displayName || 'Example'};
-    await writeFile(file + '.tmp', JSON.stringify({...payload, ...(updateExample ? {viewerEdition: 2} : {})}));
+    await writeFile(file + '.tmp', JSON.stringify({...payload, ...(updateExample ? {viewerEdition: EXAMPLE_EDITION} : {})}));
     await rename(file + '.tmp', file);
     if (remember) {
       await rememberSuccessfulOpen(payload.path, {displayName: payload.displayName, env});

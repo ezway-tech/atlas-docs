@@ -147,6 +147,7 @@ export async function render({ bytes, name, assets, dark }) {
   }
   bindHostZoom({
     onZoomIn: () => dollyModel(1 / 1.2),
+    onRestore: value => dollyModel(baseDistance / (value * Math.max(0.001, camera.position.distanceTo(controls.target)))),
     onZoomOut: () => dollyModel(1.2),
     onReset: () => {
       setCameraPreset('iso');

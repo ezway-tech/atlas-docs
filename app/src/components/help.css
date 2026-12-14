@@ -18,7 +18,8 @@
   position: sticky;
   top: calc(78px * var(--ui-scale));
 }
-.help-shell summary {
+.help-shell .ui-collapse-trigger {
+  padding: 0;
   font-weight: 650;
   cursor: pointer;
 }

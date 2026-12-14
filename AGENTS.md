@@ -8,6 +8,8 @@
 
 ## Shared rules
 
+For project documents, apply [Choose a format for the reader](guides/agent-guide.md#choose-a-format-for-the-reader) to each section. Never default to tables or Mermaid. For quantitative comparisons or trends, follow [Charts from verified data](guides/agent-guide.md#charts-from-verified-data). Use a `vega-lite` fence for an immediately visible chart and verify values and units.
+
 Keep guides and project documentation in simple English. Preserve existing user data and unrelated edits. `guides/` explains Atlas Docs; `data/docs/` holds user content. Do not replace one with the other.
 
 Confirm the active data root before writing. Do not seed a nonempty library, delete data to permit import, or edit metadata/history/uploads by hand to simulate app operations. Avoid concurrent edits to the same document in the browser and on disk. Direct file edits do not create app history.

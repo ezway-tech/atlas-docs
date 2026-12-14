@@ -370,6 +370,7 @@ export async function render({ bytes }) {
   updateHitState();
 
   bindHostZoom({
+    onRestore: value => applyZoom(value, false),
     onZoomOut: () => applyZoom(zoomScale - 0.15, false),
     onZoomIn: () => applyZoom(zoomScale + 0.15, false),
     onReset: () => applyZoom(computeFitScale(), true),

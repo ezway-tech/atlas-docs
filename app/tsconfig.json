@@ -36,9 +36,9 @@
     "src/**/*.tsx",
     "test-results/builds/headings-check/types/**/*.ts",
     "test-results/builds/help-check/types/**/*.ts",
+    "test-results/builds/missing-dialog/types/**/*.ts",
     "test-results/builds/responsive-check/types/**/*.ts",
-    "test-results/builds/source-picker/types/**/*.ts",
-    "test-results/builds/missing-dialog/types/**/*.ts"
+    "test-results/builds/source-picker/types/**/*.ts"
   ],
   "exclude": [
     "node_modules"

@@ -8,7 +8,7 @@ import type {DocInfo,Term} from '@/lib/types';
 import {useApiError,useLocale} from './LocaleProvider';
 import {Tooltip} from './Tooltip';
 import {ConfirmDialog,Dialog} from './ui/dialog';
-import {Button,Field,IconButton,Input,Textarea} from './ui/controls';
+import {Button,Checkbox,Field,IconButton,Input,Textarea} from './ui/controls';
 import {Select} from './ui/select';
 
 const SELECTION_ALLOWED='.reader-inner, .main-inner, .dictionary-page, .comments-body';
@@ -179,7 +179,7 @@ export default function Dictionary({initialQuery,docs,readOnly,search}:{initialQ
     </label>
     <Select label={t('terms.topic')} value={activeTopic?'topic:'+activeTopic:'all'} onValueChange={v=>setTopic(v==='all'?'':v.slice(6))}
       options={[{value:'all',label:t('terms.allTopics')},...topics.map(label=>({value:'topic:'+label,label}))]}/>
-    <label><input type="checkbox" checked={unlinked} onChange={e=>setUnlinked(e.target.checked)}/> {t('terms.unlinked')}</label>
+    <label><Checkbox checked={unlinked} onChange={e=>setUnlinked(e.target.checked)}/> {t('terms.unlinked')}</label>
     <Select label={t('terms.sort')} value={sort} onValueChange={setSort} options={[{value:'name',label:'A–Z'},{value:'recent',label:t('terms.recent')}]}/>
     {q.trim()&&(
      <Button variant="secondary" onClick={()=>search(q.trim())}>
@@ -273,9 +273,13 @@ export default function Dictionary({initialQuery,docs,readOnly,search}:{initialQ
        <Input value={draft.aliases?.join(',')??''} onChange={e=>setDraft({...draft,aliases:e.target.value.split(',')})}/>
       </Field>
       <Field label={t('terms.topic')}>
-       <Input list="dictionary-topics" maxLength={180} value={draft.topic??''} onChange={e=>setDraft({...draft,topic:e.target.value})}/>
+       <Input maxLength={180} value={draft.topic??''} onChange={e=>setDraft({...draft,topic:e.target.value})}/>
       </Field>
-      <datalist id="dictionary-topics">{topics.map(value=><option key={value} value={value}/>)}</datalist>
+      {topics.length>0&&(
+       <div className="dictionary-topic-picks" role="group" aria-label={t('terms.topic')}>
+        {topics.map(value=><Button key={value} size="sm" variant={draft.topic===value?'secondary':'ghost'} onClick={()=>setDraft({...draft,topic:value})}>{value}</Button>)}
+       </div>
+      )}
       <Field label={t('terms.example')}>
        <Textarea rows={2} maxLength={5000} value={draft.example??''} onChange={e=>setDraft({...draft,example:e.target.value})}/>
       </Field>

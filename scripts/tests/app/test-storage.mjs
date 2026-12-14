@@ -32,10 +32,10 @@ try{
   const target=path.join(cases,'fresh');await seedDemo(target);
   for(const f of await sampleFiles(demoRoot))assert.deepEqual(await readFile(path.join(target,f)),await readFile(path.join(demoRoot,f)));
   await assert.rejects(()=>seedDemo(target),/not empty/);
-  for(const kind of ['docs','uploads','history','folders','assets','comments','invalid-db','unknown']){
+  for(const kind of ['docs','uploads','history','folders','assets','comments','terms','invalid-db','unknown']){
    const dir=path.join(cases,kind);await mkdir(dir);
    const db={folders:[],assets:[],comments:[]};
-   if(['folders','assets','comments'].includes(kind))db[kind].push({id:'existing'});
+   if(['folders','assets','comments','terms'].includes(kind))db[kind]=[{id:'existing'}];
    await writeFile(path.join(dir,'db.json'),kind==='invalid-db'?'broken':JSON.stringify(db));
    if(['docs','uploads','history'].includes(kind)){await mkdir(path.join(dir,kind));await writeFile(path.join(dir,kind,'keep'),'user data');}
    if(kind==='unknown')await writeFile(path.join(dir,'keep.txt'),'user data');
@@ -49,6 +49,22 @@ try{
   await assert.rejects(()=>seedDemo(empty,path.join(cases,'missing')));
   assert.equal(await readFile(path.join(empty,'db.json'),'utf8'),original);
   const invalid=path.join(cases,'invalid-sample');await cp(demoRoot,invalid,{recursive:true});
+  const sampleDb=JSON.parse(await readFile(path.join(invalid,'db.json'),'utf8'));
+  const term=sampleDb.terms[0];
+  for(const [terms,reason] of [
+   [{},/Invalid demo terms/],
+   [[{...term,id:' '}],/Incomplete demo term/],
+   [[term,{...term,name:'Another name'}],/Duplicate demo term id/],
+   [[term,{...term,id:'another',name:term.name.toUpperCase()}],/Duplicate demo term name/],
+   [[{...term,aliases:[3]}],/Invalid demo term aliases/],
+   [[{...term,example:3}],/Invalid demo term field/],
+   [[{...term,updatedAt:'yesterday'}],/Invalid demo term timestamp/],
+   [[{...term,docId:'missing'}],/Missing demo term document/],
+  ]){
+   await writeFile(path.join(invalid,'db.json'),JSON.stringify({...sampleDb,terms}));
+   await assert.rejects(()=>validateDemo(invalid),reason);
+  }
+  await writeFile(path.join(invalid,'db.json'),JSON.stringify(sampleDb));
   await writeFile(path.join(invalid,'docs/start/welcome.md'),'[broken](missing.md)');
   await assert.rejects(()=>seedDemo(empty,invalid),/Broken demo link/);
   assert.equal(await readFile(path.join(empty,'db.json'),'utf8'),original);

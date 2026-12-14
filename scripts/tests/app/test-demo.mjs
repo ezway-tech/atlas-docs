@@ -23,7 +23,10 @@ async function server(dir,p){
 async function json(url){const r=await fetch(origin+url);assert.equal(r.status,200,await r.clone().text());return r.json();}
 try{
  await seedDemo(root);await server(root,port);
- const docs=await json('/api/docs');assert.equal(docs.length,21);
+ const docs=await json('/api/docs');
+ const bundledIds=baseline.map(([file])=>file).filter(file=>file.startsWith('docs/'))
+  .map(file=>file.slice('docs/'.length).replace(/\.md$/,''));
+ assert.deepEqual(docs.map(doc=>doc.id).sort(),bundledIds.sort());
  const links=await json('/api/links?id=menu/latte');assert.ok(links.incoming.length);assert.ok(links.outgoing.length);
  assert.equal((await json('/api/history?id=menu/latte')).versions.length,2);
  assert.equal((await json('/api/comments?docId=menu/latte')).length,1);
@@ -48,6 +51,57 @@ try{
  await page.goto(origin+'/docs/ordering/openapi.yml');await expect(page.locator('.swagger-ui')).toBeVisible();
  await page.goto(origin+'/docs/ordering/schema.sql');await expect(page.locator('.react-flow')).toBeVisible();
  await page.goto(origin+'/docs/menu/latte');await expect(page.locator('article mark')).toHaveText('Use dairy milk or oat milk.');
+ const latteRow=page.locator('.tree-doc a[href="/docs/menu/latte"]');
+ const rename=page.getByRole('dialog',{name:'Đổi tên hiển thị'});
+ const title=rename.getByRole('textbox',{name:'Tiêu đề'});
+ for(const action of ['Escape','Cancel','Enter']){
+  await latteRow.click({button:'right'});
+  await page.getByRole('menuitem',{name:'Đổi tên hiển thị'}).click();
+  const field=await rename.locator('.ui-field').boundingBox();
+  const input=await title.boundingBox();
+  const label=await rename.locator('.ui-field label').boundingBox();
+  assert.ok(input.y>=label.y+label.height-1 && Math.abs(input.width-field.width)<=1);
+  const save=rename.getByRole('button',{name:'Lưu',exact:true});
+  const cancel=rename.getByRole('button',{name:'Hủy',exact:true});
+  await expect(save).toHaveClass(/primary/);
+  await expect(cancel).toHaveClass(/ghost/);
+  await title.fill('Café latte recipe');
+  if(action==='Cancel')await cancel.click();
+  else await title.press(action);
+  await expect(rename).toHaveCount(0);
+  await expect(latteRow).toHaveText(action==='Enter'?'Café latte recipe':'Latte recipe');
+ }
+ const quote=page.locator('article mark');
+ await quote.scrollIntoViewIfNeeded();
+ await quote.evaluate(el=>{
+  const text=el.firstChild, start=text.textContent.indexOf('oat milk');
+  const range=document.createRange();
+  range.setStart(text,start);range.setEnd(text,start+8);
+  const selection=window.getSelection();
+  selection.removeAllRanges();selection.addRange(range);
+ });
+ await page.getByRole('button',{name:'Tra cứu thuật ngữ'}).click();
+ const search=page.getByRole('dialog',{name:'Tìm kiếm'});
+ await expect(search.getByRole('button',{name:/Oat milk/})).toHaveAttribute('aria-expanded','true');
+ await search.getByRole('textbox').fill('FK');
+ await expect(search.getByRole('button',{name:/Foreign key/})).toHaveAttribute('aria-expanded','true');
+ await expect(search.locator('a[href="/docs/ordering/schema.sql"]')).toBeVisible();
+ await page.keyboard.press('Escape');
+ await page.goto(origin+'/dictionary');
+ const cards=page.locator('.dictionary-card');
+ await expect(cards).toHaveCount(9);
+ await page.getByRole('combobox',{name:'Chủ đề'}).click();
+ await page.getByRole('option',{name:'Menu',exact:true}).click();
+ await expect(cards).toHaveCount(3);
+ await page.getByRole('combobox',{name:'Chủ đề'}).click();
+ await page.getByRole('option',{name:'Tất cả chủ đề'}).click();
+ await page.getByRole('combobox',{name:'Sắp xếp thuật ngữ'}).click();
+ await page.getByRole('option',{name:'Mới cập nhật'}).click();
+ await expect(cards.first()).toContainText('Shift handover note');
+ await page.getByRole('checkbox',{name:'Chưa có tài liệu liên kết'}).check();
+ await expect(cards).toHaveCount(1);
+ await expect(cards).toContainText('Shift handover note');
+ await page.goto(origin+'/docs/menu/latte');
  await page.getByRole('tab',{name:'Mục lục',exact:true}).click();
  await expect(page.locator('.toc-tree a[href="#shift-handover-note"]')).toHaveCount(0);
  await page.getByRole('button',{name:'Cấu hình mục lục',exact:true}).click();
@@ -156,7 +210,7 @@ try{
  // Process locks are not backup content and differ between the two running servers.
  for(const f of (await sampleFiles(root)).filter(f=>f!=='.atlas-docs.lock'))assert.deepEqual(await readFile(path.join(restored,f)),await readFile(path.join(root,f)),f);
  for(const [f,bytes] of baseline)assert.deepEqual(await readFile(path.join(demoRoot,f)),bytes,'Source demo changed: '+f);
- console.log('PASS: 21 docs, H2–H6 TOC, editor modes, embedded SQL/OpenAPI, wiki links, image-copy editing, history, comments, media playback, byte-for-byte backup restore; source demo unchanged');
+ console.log('PASS: bundled documents, glossary lookup and filters, display label rename, TOC, editing, history, media and byte-for-byte backup restore');
 }finally{
  if(browser)await browser.close();
  for(const child of children){child.kill();await new Promise(resolve=>{if(child.exitCode!==null)resolve();else child.once('exit',resolve);});}

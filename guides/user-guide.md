@@ -7,7 +7,15 @@ Atlas Docs organizes a local document library. The interface supports Vietnamese
 
 Use the **?** button in the folder tree or comments panel to open its tips. Press **Escape** to return to the workspace.
 
-Use the expand button to view a table, code block, diagram or media preview in a larger window. Press Escape to return. Use the table view selector to read each row as labeled fields or swap rows and columns. Grid view keeps the column headers visible and can pin the first column. Code previews offer line wrapping, and Mermaid diagrams can fit the available width.
+Use **Extend downward** on a Markdown preview to see more of it in the page at the current zoom. Use **Restore preview height** to return to the original height. **View fullscreen** fills the browser viewport. Press **Escape** to return. Where the hand button is available, turn it on to drag through scrollable content, including long tables and embedded HTML. Turn it off to use links and controls again. Use the table view selector to read each row as labeled fields or swap rows and columns. Grid view keeps the column headers visible. On Markdown tables with a single header row and no merged cells, use **Columns** to hide fields or show them all. **Search & filter** searches all columns, including hidden ones. Select a column and enter a second phrase to narrow the matching rows. Use **Sort** to order the matching rows by a column, or select **Original order** to undo sorting. These settings carry over to fullscreen and other table views without editing the document. Code previews offer line wrapping, and Mermaid diagrams can fit the available width.
+
+### Remember a preview
+
+In a Markdown article, open the bookmark menu on a preview. **Save current view** takes a snapshot. **Auto-save changes** keeps it up to date and starts off by default. **Stop auto-saving** keeps the latest view. **Set as default for this type** applies to other previews of that type in the project the next time they open. A saved block takes priority. **Reset this view** removes the block settings and applies the type default, if any. **Remove type default** removes the shared preset for future opens.
+
+Views remember zoom, extended height and available display options such as code wrapping, diagram fit and source or split mode. Markdown tables remember visible columns, the column filter, sorting and layout. The general search box stays temporary. CSV and Excel previews remember their grid filter, sort and active sheet where available. Fullscreen, hand mode and scroll offsets are temporary.
+
+Atlas stores these choices in IndexedDB in this browser profile for this site and project. Anyone using the same browser profile can see saved filters. Clearing site data removes them. Views do not change the Markdown file or travel with project backups. Atlas matches blocks by content and uses column names and nearby headings for tables. Substantial edits or duplicate blocks can prevent a match. After Atlas detects a missing block or document, it keeps the settings for 30 days and removes them on a later project visit.
 
 ## Manage projects
 
@@ -66,9 +74,29 @@ For two projects at once, start two CLI processes with different `--data-dir` an
 The numbered outlines locate the library navigation and the reading side panel. Use the tree to open an article, then its contents to jump to a heading.
 
 
-Use folder actions to create a **Subfolder**, change **Rename / cover**, or choose an icon. The library supports up to three folder levels. Drag the grip beside a folder or document and drop it above or below another item with the same parent. Folders and documents can be mixed. The row menu also has **Move up** and **Move down**. Open a document row menu to rename its display label, copy its link, or pin it. Renaming the label preserves its file name and links. Drag the right-panel tabs (**Contents** / **Comments**) to reorder them on this browser. You can also drag the sidebar section headers (Hidden / Pinned / Topics) and items in the Pinned or Hidden lists.
+Use folder actions to create a **Subfolder**, change **Rename / cover**, or choose an icon. A traditional library supports up to ten folder levels. Opening a document expands its parent folders. Use **Collapse all** to close all branches. Drag the grip beside a folder or document and drop it above or below another item with the same parent. Folders and documents can be mixed. The row menu also has **Move up** and **Move down**. Open a document row menu to rename its display label, copy its link, or pin it. Renaming the label preserves its file name and links. Drag the right-panel tabs (**Contents** / **Comments**) to reorder them on this browser. You can also drag the sidebar section headers (Hidden / Pinned / Topics) and items in the Pinned or Hidden lists.
+
+This browser remembers which desktop panels, sidebar sections and folders you left open in each project. It also remembers the last tab you selected (**Contents** or **Comments**). On smaller screens, panels start closed and you can open them without changing your desktop layout.
 
 Use **Pin** for frequent destinations and **Hide from sidebar** to reduce clutter. Hidden folders remain in the library and can be shown again from the dashboard. Hiding is not access control or deletion. A folder must be empty before it can be deleted.
+
+### Ignore files and folders
+
+Create one `.atlasignore` file at the project root, next to `db.json`. For a folder opened directly, use the folder you opened. Save the file as UTF-8 and reload Atlas after changing it. Use Git ignore patterns with forward slashes, one per line.
+
+```text
+# Skip every directory named private
+private/
+# Skip draft files except this one
+*.draft.md
+!public.draft.md
+# Skip one file in a traditional library
+/docs/topic/notes.md
+```
+
+Paths start at the project root. A leading slash anchors a pattern there. To keep a file inside a directory, exclude the contents with `drafts/*` and then add `!drafts/keep.md`. Atlas skips an excluded directory without looking inside it.
+
+Ignored files stay on disk. Atlas leaves them out of browsing, search, direct access and folder imports. Remove a rule and reload to see them again. Traditional library ZIP exports omit ignored documents and their revisions. Back them up separately. Shared uploads and database records can still be in the ZIP. Atlas may pause media cleanup when it cannot check all references.
 
 ## Read and navigate
 
@@ -103,7 +131,7 @@ Open a file from an in-place project tree or select an upload in Resources. Use 
 
 Open **Utilities → Project dictionary** to find, add, edit, or delete terms. Each term has a name and definition. Add aliases such as abbreviations, a topic, a usage example, or a related document when helpful. Multiple terms can share an alias. Search by name, alias, or definition. Combine a topic filter with **Without a linked document** to find entries to complete. Use **Recently updated** to see recent edits first. Older entries without an update date appear last in this view.
 
-Select text while reading Markdown and choose **Look up term** to open quick search on **Terms**. Exact matches show their definitions immediately. Expand other matches to read their examples and follow related documents. If nothing matches, choose **Search documents** to keep the same query. Press Escape to return to the article. Read-only projects support lookup.
+Select text while reading Markdown and choose **Look up term** to open quick search on **Terms**. Results start collapsed. Expand a term to see its definition, aliases, usage example, and related document when available. If nothing matches, choose **Search documents** to keep the same query. Press Escape to return to the article. Read-only projects support lookup.
 
 ## Search
 
@@ -133,6 +161,14 @@ Use **Save** to persist your changes. Before closing an edited document, resolve
 Visual mode is unavailable for content that may lose syntax during conversion, including detected tables, checklists, Mermaid, SQL/YAML/JSON code blocks, and other complex constructs. Use Source, Split, or Preview for these documents. Switching to a different mode is not a reason to remove useful content.
 
 Use relative links such as `[System overview](../architecture/system-overview.md)` for another document that exists. Use **Insert resource** for registered attachments. The [agent guide](agent-guide.md) explains file-level conventions if you edit outside the app.
+
+### Interactive charts
+
+Open **Example → Start here → Try interactive charts**. Above a simple Markdown table, choose **Table view → Chart**. For CSV, TSV or a JSON array of records, choose **Chart** in the preview header. Select the chart type and columns. Markdown table filters and sorting apply to the chart. File charts use the original rows.
+
+Use plain numbers with a decimal point and put units in the column heading. Use unique labels for bars, lines and areas. Scatter needs two numeric columns. Heatmap and Sankey need two distinct categories and one value per pair. Pie, treemap, radar and Sankey need nonnegative values with a positive total. Radar needs at least three labels.
+
+Hover for details or use the preview zoom controls. **Copy Markdown** copies the plotted data and chart as a snapshot. Paste it into **Source** and save to display it for everyone. The snapshot does not follow later changes to the table. Place several charts under separate headings for a dashboard.
 
 ### Live D2 diagrams
 

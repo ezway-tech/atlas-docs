@@ -1,12 +1,14 @@
 import { read, utils } from 'xlsx';
 import { hostControls, rowGrid, scrollShell } from './dom';
 
-export function render({ bytes, text, name }) {
+export function render({ bytes, text, name, sheetView }) {
   const csv = /\.[ct]sv$/i.test(name);
   const book = csv
     ? read(text, { type: 'string', raw: true, FS: /\.tsv$/i.test(name) ? '\t' : ',' })
     : read(bytes, { type: 'array' });
 
+  const views = new Map();
+  if (sheetView) views.set(sheetView.sheet, sheetView);
   function show(sheetName) {
     document.body.replaceChildren();
     const host = scrollShell();
@@ -32,10 +34,15 @@ export function render({ bytes, text, name }) {
       }
     }
     rowGrid(rows, host, {
+      view: views.get(sheetName),
+      onView(view) {
+        views.set(sheetName,view);
+        parent.postMessage({action:'sheetView',sheet:sheetName,...view},'*');
+      },
       getFormula: formulaMap.size
         ? (rIdx, cIdx) => formulaMap.get(`${rIdx}:${cIdx}`) || ''
         : undefined,
     });
   }
-  show(book.SheetNames[0]);
+  show(book.SheetNames.includes(sheetView?.sheet)?sheetView.sheet:book.SheetNames[0]);
 }

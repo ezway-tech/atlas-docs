@@ -1,3 +1,4 @@
+import {projectIgnore} from './project-ignore.mjs';
 import path from 'node:path';
 import {createHash, randomUUID} from 'node:crypto';
 import {access, constants, link, lstat, mkdir, readFile, readdir, realpath, rename, rm, writeFile} from 'node:fs/promises';
@@ -10,16 +11,17 @@ const digest = bytes => createHash('sha256').update(bytes).digest('hex');
 const ignored = name => name.startsWith('.') || name.toLowerCase() === 'node_modules';
 const supported = name => documentExtensions.has(path.extname(name).toLowerCase());
 
-async function checkedPath(root, relative) {
+async function checkedPath(root, relative, rules) {
   const parts = relative.split('/');
   if (!relative || parts.some(name => !name || ignored(name) || /[\\:\x00]/.test(name)) ||
-      controlFiles.has(parts[0].toLowerCase())) throw Error('Invalid document path.');
+      controlFiles.has(parts[0].toLowerCase()) || (rules ?? await projectIgnore(root)).matches(relative)) throw Error('Invalid document path.');
   const target = path.join(root, ...parts);
   if (await realpath(target) !== target || !(await lstat(target)).isFile()) throw Error('Choose a regular file inside this project.');
   return target;
 }
 
-export async function listFolderFiles(root) {
+export async function listFolderFiles(root, snapshot) {
+  const rules = snapshot ?? await projectIgnore(root);
   const files = [], unreadable = [], directories = [];
   async function walk(directory, prefix) {
     let entries;
@@ -28,6 +30,7 @@ export async function listFolderFiles(root) {
     for (const entry of entries) {
       if (ignored(entry.name) || entry.isSymbolicLink() || (!prefix && controlFiles.has(entry.name.toLowerCase()))) continue;
       const key = prefix ? prefix + '/' + entry.name : entry.name;
+      if (rules.matches(key, entry.isDirectory())) continue;
       if (entry.isDirectory()) { directories.push(key); await walk(path.join(directory, entry.name), key); }
       else if (entry.isFile()) files.push({path:key, supported:supported(entry.name)});
     }
@@ -36,9 +39,9 @@ export async function listFolderFiles(root) {
   return {files, unreadable, directories};
 }
 
-export async function readFolderDocument(root, relative) {
+export async function readFolderDocument(root, relative, snapshot) {
   if (!supported(relative)) throw Error('Preview unavailable for this file type.');
-  const target = await checkedPath(root, relative);
+  const target = await checkedPath(root, relative, snapshot);
   if ((await lstat(target)).size > 16*1024*1024) throw Error('This document exceeds the 16 MiB preview limit.');
   const data = await readFile(target);
   return {raw:new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(data), version:digest(data)};

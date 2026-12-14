@@ -3,7 +3,7 @@
 import {Tooltip} from './Tooltip';
 import {useCallback, useEffect, useId, useMemo, useRef, useState} from 'react';
 import {ChevronDown, ChevronRight, Folder, FolderOpen, FolderPlus, Library, MoreHorizontal, Copy, FolderOpen as RevealFolder, Search, X} from 'lucide-react';
-import {Button, Input} from './ui/controls';
+import {Button, IconButton, Input} from './ui/controls';
 import {Dialog, ConfirmDialog} from './ui/dialog';
 import {Collapsible, DropdownMenu, MenuItem} from './ui/patterns';
 import {useLocale} from './LocaleProvider';
@@ -858,7 +858,7 @@ export default function LibraryManager({embedded, onClose, onEnterCurrent, sessi
         {(panel === 'home' || panel === 'open') && caps && !switchUnavailable && (
           <div className="project-toolbar">
             <Button
-              className={`btn${busyKey === 'open' || busyKey === 'pick' ? ' project-action-busy' : ''}`}
+              className={`btn ghost${busyKey === 'open' || busyKey === 'pick' ? ' project-action-busy' : ''}`}
               disabled={busy}
               aria-busy={busyKey === 'open' || busyKey === 'pick' || undefined}
               onClick={() => {
@@ -953,7 +953,7 @@ export default function LibraryManager({embedded, onClose, onEnterCurrent, sessi
                       {t('libraries.missing.title')} ({missing.length})
                     </span>
                     <Button
-                      className="btn"
+                      className="btn ghost"
                       onClick={() => {
                         setMissingError('');
                         setMissingOpen(true);
@@ -968,7 +968,7 @@ export default function LibraryManager({embedded, onClose, onEnterCurrent, sessi
                 {selected ? (
                   <>
                     <Button
-                      className="btn project-detail-back"
+                      className="btn ghost project-detail-back"
                       onClick={() => setMobileShowDetail(false)}
                     >
                       {t('libraries.detail.backToList')}
@@ -989,7 +989,7 @@ export default function LibraryManager({embedded, onClose, onEnterCurrent, sessi
                     </div>
                     <p className="project-detail-path">
                       <Tooltip content={selected.path} onlyOverflow><code>{selected.path}</code></Tooltip>
-                      <Button className="btn" disabled={busy} onClick={() => copyPath(selected.path)}>
+                      <Button className="btn ghost" disabled={busy} onClick={() => copyPath(selected.path)}>
                         <Copy size={14} />
                         {t('libraries.copyPath')}
                       </Button>
@@ -1053,14 +1053,14 @@ export default function LibraryManager({embedded, onClose, onEnterCurrent, sessi
                         {selected.current ? t('libraries.continue') : t('libraries.actions.openLibrary')}
                       </Button>
                       {caps.canReveal && (
-                        <Button className="btn" disabled={busy} onClick={() => void reveal(selected.id || undefined)}>
+                        <Button className="btn ghost" disabled={busy} onClick={() => void reveal(selected.id || undefined)}>
                           <RevealFolder size={16} />
                           {t('libraries.reveal')}
                         </Button>
                       )}
                       {!switchUnavailable && selected.id && !selected.isExample && (
                         <Button
-                          className="btn"
+                          className="btn ghost"
                           disabled={busy}
                           onClick={() => {
                             setRenameId(selected.id);
@@ -1072,11 +1072,11 @@ export default function LibraryManager({embedded, onClose, onEnterCurrent, sessi
                       )}
                       {!switchUnavailable && selected.id && !selected.isExample && !selected.current && (
                         <>
-                          <Button className="btn" disabled={busy} onClick={() => askRemoveEntry(selected)}>
+                          <Button className="btn ghost" disabled={busy} onClick={() => askRemoveEntry(selected)}>
                             {t('libraries.actions.removeRecent')}
                           </Button>
                           <Button
-                            className="btn"
+                            className="btn ghost"
                             disabled={busy || selected.folderProject || selected.status === 'in_use' || selected.status === 'missing'}
                             onClick={() => askDeleteEntry(selected)}
                           >
@@ -1096,9 +1096,14 @@ export default function LibraryManager({embedded, onClose, onEnterCurrent, sessi
       )}
 
       {panel === 'open' && browse && (
-        <Dialog title={t('libraries.pick.openTitle')} onOpenChange={open=>{if(!open&&!busy){setPanel(pickingParent?'create':'home');setPickingParent(false);setRelocateId(null);}}}>
-        <div className="modal folder-picker-dialog">
-          <h2>{t('libraries.pick.openTitle')}</h2>
+        <Dialog busy={busy} title={t('libraries.pick.openTitle')} onOpenChange={open=>{if(!open&&!busy){setPanel(pickingParent?'create':'home');setPickingParent(false);setRelocateId(null);}}}>
+        <div className="modal folder-picker-dialog" data-ui-block-shortcuts="">
+          <div className="modal-heading">
+            <h2>{t('libraries.pick.openTitle')}</h2>
+            <IconButton label={t('common.close')} disabled={busy} onClick={()=>{setRelocateId(null);setPickingParent(false);setPanel('home');}}>
+              <X size={18} />
+            </IconButton>
+          </div>
           <div className="picker-tree"><ul>{folderRow(browse.breadcrumbs[0])}</ul></div>
           {error && <p role="alert">{error}</p>}
           <div className="picker-selection"><span>{t('libraries.picker.path')}</span><code>{browse.path}</code></div>
@@ -1139,7 +1144,7 @@ export default function LibraryManager({embedded, onClose, onEnterCurrent, sessi
                   : t('libraries.actions.openLibrary')}
             </Button>
             <Button
-              className="btn"
+              className="btn ghost"
               disabled={busy}
               onClick={() => {
                 setRelocateId(null);
@@ -1164,7 +1169,7 @@ export default function LibraryManager({embedded, onClose, onEnterCurrent, sessi
             <Input value={createParent} onChange={e => updatePreview(createName, e.target.value)} />
           </label>
           <Button
-            className="btn"
+            className="btn ghost"
             disabled={busy}
             onClick={() => {
               if (caps?.canPickFolder) void beginCreateParentPick();
@@ -1190,7 +1195,7 @@ export default function LibraryManager({embedded, onClose, onEnterCurrent, sessi
             >
               {t('libraries.actions.createConfirm')}
             </Button>
-            <Button className="btn" disabled={busy} onClick={() => setPanel('home')}>
+            <Button className="btn ghost" disabled={busy} onClick={() => setPanel('home')}>
               {t('common.cancel')}
             </Button>
           </div>
@@ -1202,8 +1207,9 @@ export default function LibraryManager({embedded, onClose, onEnterCurrent, sessi
       {pendingBrowse && (
         <Dialog
           open
+          busy={busy}
           onOpenChange={open => {
-            if (!open) {
+            if (!open && !busy) {
               setPendingBrowse(null);
               setPendingName('');
             }
@@ -1215,6 +1221,16 @@ export default function LibraryManager({embedded, onClose, onEnterCurrent, sessi
               <h2>
                 {pendingBrowse.mode === 'empty' ? t('libraries.empty.title') : t('libraries.openName.title')}
               </h2>
+              <IconButton
+                label={t('common.close')}
+                disabled={busy}
+                onClick={() => {
+                  setPendingBrowse(null);
+                  setPendingName('');
+                }}
+              >
+                <X size={18} />
+              </IconButton>
             </div>
             <p>
               {pendingBrowse.mode === 'empty' ? t('libraries.empty.body') : t('libraries.openName.body')}
@@ -1246,7 +1262,7 @@ export default function LibraryManager({embedded, onClose, onEnterCurrent, sessi
                 {pendingBrowse.mode === 'empty' ? t('libraries.empty.confirm') : t('libraries.openName.confirm')}
               </Button>
               <Button
-                className="btn"
+                className="btn ghost"
                 disabled={busy}
                 onClick={() => {
                   setPendingBrowse(null);
@@ -1307,7 +1323,7 @@ export default function LibraryManager({embedded, onClose, onEnterCurrent, sessi
               <p role="status">{t('libraries.missing.noMatches')}</p>
             )}
             <div className="missing-projects-footer">
-              <Button className="btn" disabled={busy || !missing.length} onClick={() => setConfirmMissing(true)}>
+              <Button className="btn ghost" disabled={busy || !missing.length} onClick={() => setConfirmMissing(true)}>
                 {t('libraries.missing.removeAll')}
               </Button>
             </div>
@@ -1358,24 +1374,30 @@ export default function LibraryManager({embedded, onClose, onEnterCurrent, sessi
       )}
 
       {renameId && (
-        <Dialog open onOpenChange={open => !open && setRenameId(null)} title={t('libraries.actions.rename')}>
-          <div className="modal" data-ui-block-shortcuts="">
+        <Dialog open busy={busy} onOpenChange={open => {if (!open && !busy) setRenameId(null);}} title={t('libraries.actions.rename')}>
+          <form className="modal" data-ui-block-shortcuts="" onSubmit={e => {
+            e.preventDefault();
+            if (!busy && renameValue.trim()) void renameEntry(renameId);
+          }}>
             <div className="modal-heading">
               <h2>{t('libraries.actions.rename')}</h2>
+              <IconButton label={t('common.close')} disabled={busy} onClick={() => setRenameId(null)}>
+                <X size={18} />
+              </IconButton>
             </div>
             <label className="library-field">
               <span>{t('libraries.create.name')}</span>
-              <Input value={renameValue} onChange={e => setRenameValue(e.target.value)} />
+              <Input autoFocus maxLength={120} disabled={busy} value={renameValue} onChange={e => setRenameValue(e.target.value)} />
             </label>
             <div className="modal-actions">
-              <Button className="btn primary" onClick={() => renameEntry(renameId)}>
-                {t('common.save')}
-              </Button>
-              <Button className="btn" onClick={() => setRenameId(null)}>
+              <Button className="btn ghost" disabled={busy} onClick={() => setRenameId(null)}>
                 {t('common.cancel')}
               </Button>
+              <Button className="btn primary" type="submit" disabled={busy || !renameValue.trim()}>
+                {t('common.save')}
+              </Button>
             </div>
-          </div>
+          </form>
         </Dialog>
       )}
     </div>

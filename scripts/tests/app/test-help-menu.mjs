@@ -44,7 +44,15 @@ try{
  await page.getByRole('button',{name:'Update and restart',exact:true}).click();await expect(page.getByRole('alert')).toContainText('Save or discard');assert.equal(requests,0);
  await page.keyboard.press('Escape');await expect(page.locator('.tiptap')).toContainText('Keep this draft');
  await page.getByRole('button',{name:'Help',exact:true}).click();const [popup]=await Promise.all([context.waitForEvent('page'),page.getByRole('menuitem',{name:'Guides',exact:true}).click()]);await popup.waitForLoadState();await expect(page.locator('.tiptap')).toContainText('Keep this draft');await popup.close();
- await page.goto(origin);await page.locator('.brand-version.is-update').click();await page.getByRole('button',{name:'Skip this version',exact:true}).click();
+ await page.goto(origin);
+ await expect(page.locator('.brand-side a')).toHaveCount(2);
+ await expect(page.locator('.brand-version.is-update')).toHaveAttribute('href','https://atlasdocs.ezway.tech/releases/');
+ await expect(page.locator('.brand-version')).toHaveAttribute('target','_blank');
+ await page.locator('.brand').click();
+ await expect(page).toHaveURL(origin+'/workspace');
+ await page.goto(origin);
+ await page.getByRole('button',{name:'Help',exact:true}).click();
+ await page.getByRole('menuitem',{name:/Version & updates/}).click();await page.getByRole('button',{name:'Skip this version',exact:true}).click();
  await expect(page.locator('.help-version-dialog').getByRole('status')).toContainText(`You skipped ${nextPatch}`);await expect(page.locator('.brand-version.is-update')).toHaveCount(0);await page.keyboard.press('Escape');
  await page.reload();await expect(page.locator('.brand-version.is-update')).toHaveCount(0);
  const nextNext=nextPatch.replace(/(\d+)$/,(_,n)=>String(Number(n)+1));

@@ -1,9 +1,10 @@
 import { atlasFetch } from '@/lib/atlas-client';
+import { frameGestureScript } from '@/lib/preview-pan.mjs';
 import { viewerFor } from '@/lib/viewer-registry';
 const noNetwork =
   "default-src 'none'; img-src data: blob:; style-src 'unsafe-inline' data:; font-src data:; media-src data: blob:; script-src 'unsafe-inline' data:; frame-src about:; form-action 'none'; base-uri 'none'";
 const viewerFrameCache = new Map<string, Promise<string>>();
-function loadViewerFrame(engine: string, signal: AbortSignal) {
+export function loadViewerFrame(engine: string, signal: AbortSignal) {
   let cached = viewerFrameCache.get(engine);
   if (!cached) {
     cached = fetch('/atlas-viewers/' + engine + '.txt').then(async (res) => {
@@ -111,10 +112,14 @@ export async function loadPreview(
         el.setAttribute(attr, await dataUrl(new Blob([await content.arrayBuffer()], { type })));
       }
     }
-    const childGestureScript =
-      '<script>(function(){var d=null,sp=false;function panKey(e){return e.button===1||(e.button===0&&(e.altKey||sp));}addEventListener("keydown",function(e){if(e.code==="Space"&&!e.ctrlKey&&!e.metaKey&&!e.altKey){sp=true;}},true);addEventListener("keyup",function(e){if(e.code==="Space"){sp=false;}},true);addEventListener("blur",function(){sp=false;d=null;});addEventListener("mousedown",function(e){if(!panKey(e))return;e.preventDefault();e.stopPropagation();d={x:e.clientX,y:e.clientY};},{capture:true,passive:false});addEventListener("auxclick",function(e){if(e.button===1)e.preventDefault();},{capture:true,passive:false});addEventListener("click",function(e){if(e.button===1)e.preventDefault();},{capture:true,passive:false});addEventListener("mousemove",function(e){if(!d)return;if(e.buttons===0){d=null;return;}var dx=e.clientX-d.x,dy=e.clientY-d.y;d={x:e.clientX,y:e.clientY};if(dx!==0||dy!==0)parent.postMessage({__atlasHtmlGesture:true,type:"panMove",dx:dx,dy:dy},"*");},true);addEventListener("mouseup",function(){d=null;},true);addEventListener("wheel",function(e){if(!e.ctrlKey&&!e.metaKey)return;e.preventDefault();parent.postMessage({__atlasHtmlGesture:true,type:"wheelZoom",deltaY:e.deltaY,clientX:e.clientX,clientY:e.clientY},"*");},{passive:false,capture:true});})();</script>';
-    const hostForwardScript =
-      '<script>addEventListener("message",function(e){if(e.data&&e.data.__atlasHtmlGesture)parent.postMessage(e.data,"*");});</script>';
+    const hostForwardScript = `<script>
+      const preview = document.querySelector('iframe');
+      addEventListener('message', event => {
+        const frame = preview.contentWindow;
+        if (event.source === parent && ['panMode','panDrag','panEnd'].includes(event.data?.type)) frame.postMessage(event.data, '*');
+        else if (event.source === frame && event.data?.__atlasHtmlGesture) parent.postMessage(event.data, '*');
+      });
+    </script>`;
     const child = document.createElement('iframe');
     child.setAttribute('sandbox', 'allow-scripts');
     child.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0';
@@ -123,7 +128,7 @@ export async function loadPreview(
       noNetwork +
       '">' +
       template.innerHTML +
-      childGestureScript;
+      '<script>' + frameGestureScript + '</script>';
     result.frame =
       '<meta http-equiv="Content-Security-Policy" content="' +
       noNetwork +

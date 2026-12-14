@@ -4,6 +4,8 @@ description: A hands-on tour with one place to try each feature.
 order: 2
 ---
 
+[Try interactive charts](charts.md) to plot orders by drink and explore nine chart types.
+
 ## Read and navigate
 | Feature | Where to try it | What to do |
 | --- | --- | --- |

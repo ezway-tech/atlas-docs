@@ -6,7 +6,7 @@ import {Button} from './ui/controls';
 import {Dialog,ConfirmDialog} from './ui/dialog';
 import {Tooltip} from './Tooltip';
 import {useLocale} from './LocaleProvider';
-import {PRODUCT_CHANGELOG} from '@/lib/product';
+import {PRODUCT_CHANGELOG,PRODUCT_RELEASES} from '@/lib/product';
 import {readSkippedUpdate,updateNoticeActive,writeSkippedUpdate} from '@/lib/skipped-update';
 
 type Operation={id:string;phase:string;failedPhase?:string;error?:string;recoveryCommand?:string};
@@ -122,7 +122,7 @@ function VersionDialogs({
       </>}
       {busy&&<p role="status">{t('help.update.progress')} {t('help.update.phase.'+phase)}</p>}
       {error&&<p role="alert" className="help-update-error">{error}</p>}
-      {error&&status?.operation?.recoveryCommand&&<div className="help-update-command"><code>{status.operation.recoveryCommand}</code><Button onClick={()=>void copy(status.operation!.recoveryCommand!)}>{t('common.copy')}</Button></div>}
+      {error&&status?.operation?.recoveryCommand&&<div className="help-update-command"><code>{status.operation.recoveryCommand}</code><Button variant="ghost" onClick={()=>void copy(status.operation!.recoveryCommand!)}>{t('common.copy')}</Button></div>}
       <div className="modal-actions">
         {!status?.development&&<Button variant="ghost" disabled={checking||busy} onClick={()=>void check()}>{t('help.update.check')}</Button>}
         {status?.updateAvailable&&noticeActive&&<Button variant="ghost" disabled={checking||busy} onClick={skip}>{t('help.update.skip')}</Button>}
@@ -137,20 +137,22 @@ export function BrandVersionChip(){
   const ctx=useUpdateNoticeOptional();
   const {t}=useLocale();
   if(!ctx?.status)return null;
-  const {status,noticeActive,openVersionDialog}=ctx;
+  const {status,noticeActive}=ctx;
   const label=noticeActive
     ?t('help.update.available',{version:status.latestVersion||''})
-    :t('help.version');
+    :t('help.releaseNotes');
   return (
     <Tooltip content={label}>
-      <Button
+      <a
         className={'brand-version'+(noticeActive?' is-update':'')}
         aria-label={label}
-        onClick={openVersionDialog}
+        href={PRODUCT_RELEASES}
+        target="_blank"
+        rel="noopener noreferrer"
       >
         <span>v{status.currentVersion}</span>
         {noticeActive&&<i className="brand-update-dot" aria-hidden="true"/>}
-      </Button>
+      </a>
     </Tooltip>
   );
 }

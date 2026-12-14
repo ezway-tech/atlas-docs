@@ -1,5 +1,10 @@
 'use client';
 import {Button as UiButton} from './ui/controls';
+import {ViewDocument,BlockView,useViewState} from './ViewMemory';
+import {indexPreviews,type Inventory} from '@/lib/preview-views';
+import TableChart from './TableChart';
+import {readData} from '@/lib/table-chart';
+import ReadingTable from './ReadingTable';
 
 import {Collapsible} from './ui/patterns';
 import D2Diagram from './D2Diagram';
@@ -14,7 +19,7 @@ import {markdownWiki} from '@/lib/headings';
 import type {Comment} from '@/lib/types';
 import {looksLikeOpenApi} from '@/lib/spec';
 import {Tooltip} from './Tooltip';
-import ExpandablePreview,{PreviewHeader} from './ExpandablePreview';
+import ExpandablePreview,{PreviewCard} from './ExpandablePreview';
 import ZoomLayer,{type ZoomMode} from './ZoomLayer';
 import {PreviewZoomStage,usePreviewZoom,type PreviewZoomHandle} from './PreviewZoom';
 import SourceEditor,{embedHeight,monacoLanguage,type EditorRef} from './SourceEditor';
@@ -24,21 +29,6 @@ import {useLocale} from './LocaleProvider';
 import {useUiAppearance} from '@/lib/ui-theme';
 import {peekAtlasSession} from '@/lib/atlas-client';
 import {withMediaSession} from '@/lib/media-url';
-
-type Cell=React.ReactElement<{children?:React.ReactNode;rowSpan?:number;colSpan?:number}>;
-function elements(children:React.ReactNode){return React.Children.toArray(children).filter(React.isValidElement) as Cell[];}
-function ReadingTable({children}:{children:React.ReactNode}){
- const {t}=useLocale(),[mode,setMode]=useState('grid'),[pinned,setPinned]=useState(false);
- const zoom=usePreviewZoom();
- const sections=elements(children);
- const rows=(tag:string)=>sections.filter(s=>s.type===tag).flatMap(s=>elements(s.props.children).map(row=>elements(row.props.children)));
- const heads=rows('thead'),columns=heads[0]??[],body=rows('tbody');
- const simple=heads.length===1&&columns.length>0&&body.every(row=>row.length===columns.length)&&[columns,...body].every(row=>row.every(c=>!(Number(c.props.colSpan)>1||Number(c.props.rowSpan)>1)));
- const actions=<>{simple&&<select aria-label={t('view.mode')} value={mode} onChange={e=>setMode(e.target.value)}>{['grid','record','transpose'].map(v=><option key={v} value={v}>{t('view.'+v)}</option>)}</select>}
- {mode==='grid'&&<UiButton aria-pressed={pinned} onClick={()=>setPinned(v=>!v)}>{t('view.pin')}</UiButton>}</>;
- return <ExpandablePreview title={t('editor.format.table')} actions={actions} zoom={zoom.handle}>{()=><PreviewZoomStage mode="content" fluidContent scale={zoom.scale} panMode={zoom.panMode} onScaleChange={zoom.setScale}>{mode==='record'&&simple?<div className="record-list">{body.map((row,i)=><dl key={i}>{row.map((cell,j)=><React.Fragment key={j}><dt>{columns[j].props.children}</dt><dd>{cell.props.children}</dd></React.Fragment>)}</dl>)}</div>:<div className={'markdown-table-scroll reading-table'+(pinned?' pin-first':'')} tabIndex={0}>
- {mode==='transpose'&&simple?<table><tbody>{columns.map((col,j)=><tr key={j}><th scope="row">{col.props.children}</th>{body.map((row,i)=><td key={i}>{row[j].props.children}</td>)}</tr>)}</tbody></table>:<table>{children}</table>}</div>}</PreviewZoomStage>}</ExpandablePreview>;
-}
 
 function hash(t:string){let n=2166136261;for(const c of t){n=Math.imul(n^c.charCodeAt(0),16777619);}return (n>>>0).toString(36);}
 export function plain(node:React.ReactNode):string{if(typeof node==='string'||typeof node==='number')return String(node);if(Array.isArray(node))return node.map(plain).join('');if(React.isValidElement<{children?:React.ReactNode}>(node))return plain(node.props.children);return '';}
@@ -75,7 +65,7 @@ function atlasTheme(dark:boolean){
   };
 }
 
-function Diagram({code,onZoom,dark}:{code:string;onZoom:(svg:string,mode:ZoomMode)=>void;dark:boolean}){
+function Diagram({code,dark}:{code:string;dark:boolean}){
   const {t}=useLocale();
   const {paletteId}=useUiAppearance();
   const ref=useRef<HTMLDivElement>(null),[error,setError]=useState('');
@@ -109,47 +99,63 @@ function Diagram({code,onZoom,dark}:{code:string;onZoom:(svg:string,mode:ZoomMod
     })();
     return()=>{cancelled=true;};
   },[code,dark,paletteId]);
-  const [fit,setFit]=useState(false);
+  const [fit,setFit]=useViewState('fit',false);
+  const [overlay,setOverlay]=useState<{svg:string;mode:ZoomMode}|null>(null);
   const zoom=usePreviewZoom();
-  const open=(mode:ZoomMode)=>{const html=ref.current?.innerHTML||'';if(html.includes('<svg'))onZoom(html,mode);};
-  return <div className="preview-card"><PreviewHeader title="Mermaid" actions={<UiButton aria-pressed={fit} onClick={()=>setFit(v=>!v)}>{t('view.fit')}</UiButton>} zoom={zoom.handle} expandLabel={t('reader.zoomDiagramFullscreen')} onExpand={error?undefined:()=>open('fullscreen')}/><div className="diagram">{error?<pre>{error}</pre>:<PreviewZoomStage mode="content" scale={zoom.scale} panMode={zoom.panMode} onScaleChange={zoom.setScale} viewportClassName={fit&&zoom.scale===1?'diagram-scroll fit-diagram':'diagram-scroll'}><UiButton type="button" className="diagram-open" aria-label={t('reader.zoomDiagram')} onClick={()=>open('medium')}><div ref={ref}/></UiButton></PreviewZoomStage>}</div></div>;
+  const open=(mode:ZoomMode)=>{const svg=ref.current?.innerHTML||'';if(svg.includes('<svg'))setOverlay({svg,mode});};
+  return <>
+    <PreviewCard title="Mermaid" actions={<UiButton className="preview-action-btn" aria-pressed={fit} onClick={()=>setFit(v=>!v)}>{t('view.fit')}</UiButton>} zoom={zoom.handle} inlineResizable={!error} expandLabel={t('reader.zoomDiagramFullscreen')} onExpand={error?undefined:()=>open('fullscreen')}>
+      <div className="diagram">{error?<pre>{error}</pre>:<PreviewZoomStage mode="content" scale={zoom.scale} panMode={zoom.panMode} onScaleChange={zoom.setScale} viewportClassName={fit&&zoom.scale===1?'diagram-scroll fit-diagram':'diagram-scroll'}><UiButton type="button" className="diagram-open" aria-label={t('reader.zoomDiagram')} onClick={()=>open('medium')}><div ref={ref}/></UiButton></PreviewZoomStage>}</div>
+    </PreviewCard>
+    {overlay&&<ZoomLayer initialMode={overlay.mode} svg={overlay.svg} onClose={()=>setOverlay(null)}/>}
+  </>;
 }
 
 function FenceMonaco({value,language,dark,expanded,wrap}:{wrap:boolean;value:string;language:string;dark:boolean;expanded:boolean}){
   const apiRef=useRef<EditorRef|null>(null);
   const {scale}=useUiAppearance();
-  return <div className="md-monaco"><SourceEditor value={value} onChange={()=>{}} apiRef={apiRef} wordWrap={wrap} dark={dark} language={language} readOnly height={expanded?"calc(90dvh - 105px)":embedHeight(value,360,120,Math.round(18*scale))}/></div>;
+  const contentHeight=embedHeight(value,Infinity,120,Math.round(18*scale));
+  return <div className="md-monaco"><SourceEditor value={value} onChange={()=>{}} apiRef={apiRef} wordWrap={wrap} dark={dark} language={language} readOnly height={expanded?'100cqh':`min(${contentHeight}, var(--inline-preview-height, 360px))`}/></div>;
 }
 
 function SqlBlock({value,dark}:{value:string;dark:boolean}){
   const [sqlZoom,setSqlZoom]=useState<PreviewZoomHandle|null>(null);
-  return <ExpandablePreview title="SQL" zoom={sqlZoom??undefined}>{expanded=><div className="md-embed md-sql"><SqlView source={value} dark={dark} diagramOnly={!expanded} compact={!expanded} onZoomChange={setSqlZoom}/></div>}</ExpandablePreview>;
+  const [fullscreenZoom,setFullscreenZoom]=useState<PreviewZoomHandle|null>(null);
+  return <ExpandablePreview title="SQL" zoom={sqlZoom??undefined} fullscreenZoom={fullscreenZoom} inlineResizable>{expanded=><div className="md-embed md-sql"><SqlView source={value} dark={dark} diagramOnly={!expanded} compact={!expanded} onZoomChange={expanded?setFullscreenZoom:setSqlZoom}/></div>}</ExpandablePreview>;
 }
 
 function OpenApiBlock({value,dark}:{value:string;dark:boolean}){
   const zoom=usePreviewZoom();
-  return <ExpandablePreview title="OpenAPI" zoom={zoom.handle}>{()=><PreviewZoomStage mode="content" fluidContent scale={zoom.scale} panMode={zoom.panMode} onScaleChange={zoom.setScale}><div className="md-embed md-openapi"><OpenApiView source={value} dark={dark}/></div></PreviewZoomStage>}</ExpandablePreview>;
+  return <ExpandablePreview title="OpenAPI" zoom={zoom.handle} inlineResizable>{()=><PreviewZoomStage mode="content" fluidContent scale={zoom.scale} panMode={zoom.panMode} onScaleChange={zoom.setScale}><div className="md-embed md-openapi"><OpenApiView source={value} dark={dark}/></div></PreviewZoomStage>}</ExpandablePreview>;
 }
 
-function MarkdownImage({mediaSrc,altText,alt,zoomLabel,expandLabel,onOpen}:{mediaSrc:string;altText:string;alt?:string;zoomLabel:string;expandLabel:string;onOpen:(mode:ZoomMode)=>void}){
+function MarkdownImage({mediaSrc,altText,alt,zoomLabel,expandLabel}:{mediaSrc:string;altText:string;alt?:string;zoomLabel:string;expandLabel:string}){
   const zoom=usePreviewZoom();
-  return <span className="preview-card image-preview"><PreviewHeader title={altText} zoom={zoom.handle} expandLabel={expandLabel} onExpand={()=>onOpen('fullscreen')}/><PreviewZoomStage mode="content" scale={zoom.scale} panMode={zoom.panMode} onScaleChange={zoom.setScale}><UiButton type="button" className="zoom-hit" aria-label={alt?zoomLabel:expandLabel} onClick={()=>onOpen('medium')}><img className="md-image" src={mediaSrc} alt={altText}/></UiButton></PreviewZoomStage></span>;
+  const [overlay,setOverlay]=useState<ZoomMode|null>(null);
+  return <>
+    <PreviewCard as="span" className="preview-card image-preview" title={altText} zoom={zoom.handle} inlineResizable expandLabel={expandLabel} onExpand={()=>setOverlay('fullscreen')}>
+      <PreviewZoomStage mode="content" scale={zoom.scale} panMode={zoom.panMode} onScaleChange={zoom.setScale}><UiButton type="button" className="zoom-hit" aria-label={alt?zoomLabel:expandLabel} onClick={()=>setOverlay('medium')}><img className="md-image" src={mediaSrc} alt={altText}/></UiButton></PreviewZoomStage>
+    </PreviewCard>
+    {overlay&&<ZoomLayer initialMode={overlay} image={{src:mediaSrc,alt:altText}} onClose={()=>setOverlay(null)}/>}
+  </>;
 }
 
-function Code({children,language,onZoom,dark}:{children:React.ReactNode;language:string;onZoom:(svg:string,mode:ZoomMode)=>void;dark:boolean}){
+function Code({children,language,dark}:{children:React.ReactNode;language:string;dark:boolean}){
   const {t}=useLocale();
-  const [wrap,setWrap]=useState(false);
+  const [wrap,setWrap]=useViewState('wrap',false);
   const [copied,setCopied]=useState(false),value=String(children||'').replace(/\n$/,'');
   const zoom=usePreviewZoom();
   const lang=language.trim().toLowerCase();
+  const [chart,setChart]=useViewState('showChart',false);
+  const table=React.useMemo(()=>lang==='json'?readData('data.json',value):null,[lang,value]);
   if(lang==='d2')return <D2Diagram source={value}/>;
-  if(lang==='mermaid')return <Diagram code={value} onZoom={onZoom} dark={dark}/>;
+  if(lang==='mermaid')return <Diagram code={value} dark={dark}/>;
   if(lang==='sql')return <SqlBlock value={value} dark={dark}/>;
   if((lang==='yaml'||lang==='yml')&&looksLikeOpenApi(value))return <OpenApiBlock value={value} dark={dark}/>;
   const monacoLang=monacoLanguage(lang);
   const copyTip=copied?t('common.copied'):t('common.copy');
   const copyButton=<Tooltip content={copyTip}><UiButton type="button" className="preview-icon-btn" aria-label={t('common.copy')} onClick={async()=>{await navigator.clipboard.writeText(value);setCopied(true);setTimeout(()=>setCopied(false),1100);}}>{copied?<Check size={14}/>:<Copy size={14}/>}</UiButton></Tooltip>;
-  return <ExpandablePreview title={language.toUpperCase()||'TEXT'} zoom={zoom.handle} actions={<><UiButton aria-pressed={wrap} onClick={()=>setWrap(v=>!v)}>{t('view.wrap')}</UiButton>{copyButton}</>}>{expanded=><PreviewZoomStage mode="content" fluidContent scale={zoom.scale} panMode={zoom.panMode} onScaleChange={zoom.setScale}><div className={'code-block'+(monacoLang?' md-code-monaco':'')}>
+  return <ExpandablePreview title={language.toUpperCase()||'TEXT'} zoom={zoom.handle} inlineResizable actions={<>{table&&<UiButton className="preview-action-btn" aria-pressed={chart} onClick={()=>setChart(!chart)}>{t('chart.title')}</UiButton>}<UiButton className="preview-action-btn" aria-pressed={wrap} onClick={()=>setWrap(v=>!v)}>{t('view.wrap')}</UiButton>{copyButton}</>}>{expanded=>chart&&table?<TableChart table={table} zoom={zoom}/>:<PreviewZoomStage mode="content" fluidContent scale={zoom.scale} panMode={zoom.panMode} onScaleChange={zoom.setScale}><div className={'code-block'+(monacoLang?' md-code-monaco':'')}>
     {monacoLang?<FenceMonaco value={value} language={monacoLang} dark={dark} expanded={expanded} wrap={wrap}/>:<pre style={wrap?{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}:undefined}><code>{value}</code></pre>}
   </div></PreviewZoomStage>}</ExpandablePreview>;
 }
@@ -195,19 +201,13 @@ function resolveDocHref(docId:string,href:string){
   return '/docs/'+id;
 }
 
-export default function Markdown({content,docId,comments=[],activeId,onComment,findBlock,dark=false}:{content:string;docId:string;comments?:Comment[];activeId?:string|null;onComment?:(id:string)=>void;findBlock?:string;dark?:boolean}){
+export default function Markdown({content,docId,viewScope,comments=[],activeId,onComment,findBlock,dark=false }:{content:string;docId:string;viewScope?:string;comments?:Comment[];activeId?:string|null;onComment?:(id:string)=>void;findBlock?:string;dark?:boolean}){
   const {t}=useLocale();
-  const [zoom,setZoom]=useState<{image?:{src:string;alt:string};svg?:string;mode:ZoomMode}|null>(null);
-  const articleRef=useRef<HTMLElement>(null),openerIndex=useRef(-1);
-  const openZoom=(value:NonNullable<typeof zoom>)=>{
-    openerIndex.current=Array.from(articleRef.current?.querySelectorAll('button')||[]).indexOf(document.activeElement as HTMLButtonElement);
-    setZoom(value);
-  };
-  const closeZoom=()=>{
-    setZoom(null);
-    requestAnimationFrame(()=>articleRef.current?.querySelectorAll('button')[openerIndex.current]?.focus());
-  };
   const annotate=(tag:'p'|'h1'|'h2'|'h3'|'li'|'blockquote',children:React.ReactNode,rest:Record<string,unknown>)=>{const text=plain(children),id=blockId(text);const found=comments.filter(c=>c.blockId===id||(!!c.quote&&text.includes(c.quote))),active=found.some(c=>c.id===activeId);const result=highlight(children,found,onComment||(()=>{}),t('reader.commentGoTo'));const pins=onComment&&found.length>0?<span className="comment-pins">{found.map((c,i)=><Tooltip key={c.id} content={t('reader.commentPin',{n:i+1})}><UiButton type="button" onClick={()=>onComment(c.id)} aria-label={t('reader.commentPin',{n:i+1})} className={c.id===activeId?'focused':''}><MessageCircle size={13}/>{i+1}</UiButton></Tooltip>)}</span>:null;const props={...rest,'data-block':id,className:`md-block ${found.length?'has-comment':''} ${active?'active-comment':''} ${id===findBlock?'find-current':''}`};switch(tag){case'p':return <p {...props}>{result}{pins}</p>;case'h1':return <h1 {...props}>{result}{pins}</h1>;case'h2':return <h2 {...props}>{result}{pins}</h2>;case'h3':return <h3 {...props}>{result}{pins}</h3>;case'li':return <li {...props}>{result}{pins}</li>;default:return <blockquote {...props}>{result}{pins}</blockquote>;}};
+  const blocks=React.useMemo<Inventory>(()=>new Map(),[content,docId]);
+  const remember=(render:(props:any)=>React.ReactNode)=>function Embedded(props:any){
+    return <BlockView offset={props.node?.position?.start?.offset}>{render(props)}</BlockView>;
+  };
   const components={
     p:({children,...rest}:any)=>annotate('p',children,rest),
     h1:({children,...rest}:any)=>annotate('h1',children,rest),
@@ -215,8 +215,8 @@ export default function Markdown({content,docId,comments=[],activeId,onComment,f
     h3:({children,...rest}:any)=>annotate('h3',children,rest),
     li:({children,...rest}:any)=>annotate('li',children,rest),
     blockquote:({children,...rest}:any)=>annotate('blockquote',children,rest),
-    table:({children}:any)=><ReadingTable>{children}</ReadingTable>,
-    pre:({children}:any)=>{
+    table:remember(({children})=><ReadingTable>{children}</ReadingTable>),
+    pre:remember(({children})=>{
       const code=children as React.ReactElement<{children:React.ReactNode;className?:string}>;
       if(React.isValidElement(code)){
         const lang=code.props.className?.replace('language-',''),source=String(code.props.children||'').trimEnd();
@@ -226,15 +226,15 @@ export default function Markdown({content,docId,comments=[],activeId,onComment,f
             if(typeof spec.name==='string'&&typeof spec.src==='string'&&viewerFor(spec.name)){
               const src=/^\/api\/media\/[0-9a-f-]{36}$/i.test(spec.src)?withMediaSession(spec.src,peekAtlasSession()||{}):
                 /^\/api\/docs\/project\/(?:[\w~.% -]+\/)*[\w~.% -]+$/.test(spec.src)?spec.src+'?bytes=1':projectFile('/api/docs/'+docId,spec.src);
-              const preview=<ArtifactViewer name={spec.name} src={src} dark={dark}/>;
+              const preview=<ArtifactViewer name={spec.name} src={src} dark={dark} inlineResizable/>;
               return spec.collapsed===true?<Collapsible className="artifact-collapsible" summary={spec.name}>{preview}</Collapsible>:preview;
             }
           }catch{/* Keep incomplete embed definitions readable while editing. */}
         }
-        if(lang&&['vega','vega-lite','html','svg','dot','bpmn','geojson','csv','tsv','excalidraw'].includes(lang))return <ArtifactViewer name={'preview.'+lang} source={source} dark={dark}/>;
+        if(lang&&['vega','vega-lite','html','svg','dot','bpmn','geojson','csv','tsv','excalidraw'].includes(lang))return <ArtifactViewer name={'preview.'+lang} source={source} dark={dark} inlineResizable/>;
       }
-      return React.isValidElement(code)?<Code language={code.props.className?.replace('language-','')||'text'} onZoom={(svg,mode)=>openZoom({svg,mode})} dark={dark}>{code.props.children}</Code>:<ExpandablePreview title="TEXT">{()=><div className="code-block"><pre>{children}</pre></div>}</ExpandablePreview>;
-    },
+      return React.isValidElement(code)?<Code language={code.props.className?.replace('language-','')||'text'} dark={dark}>{code.props.children}</Code>:<ExpandablePreview title="TEXT" inlineResizable>{()=><div className="code-block"><pre>{children}</pre></div>}</ExpandablePreview>;
+    }),
     a:({href,children}:any)=>{
       const docs=folderLink(docId,String(href||''))||resolveDocHref(docId,String(href||''));
       if(docs)return <Link href={docs}>{children}</Link>;
@@ -242,9 +242,9 @@ export default function Markdown({content,docId,comments=[],activeId,onComment,f
       const url=withMediaSession(String(href||''),session||{});
       return <a href={url} target={url.startsWith('http')?'_blank':undefined} rel="noreferrer">{children}</a>;
     },
-    img:({src,alt}:any)=>{const session=peekAtlasSession();const mediaSrc=folderLink(docId,String(src||''),true)||withMediaSession(String(src||''),session||{});const altText=String(alt||t('reader.imageAltDefault'));return <MarkdownImage mediaSrc={mediaSrc} altText={altText} alt={alt} zoomLabel={alt?t('reader.zoomImageNamed',{alt:String(alt)}):t('reader.zoomImage')} expandLabel={t('reader.zoomFullscreen')} onOpen={mode=>openZoom({mode,image:{src:mediaSrc,alt:altText}})}/>;},
+    img:remember(({src,alt})=>{const session=peekAtlasSession();const mediaSrc=folderLink(docId,String(src||''),true)||withMediaSession(String(src||''),session||{});const altText=String(alt||t('reader.imageAltDefault'));return <MarkdownImage mediaSrc={mediaSrc} altText={altText} alt={alt} zoomLabel={alt?t('reader.zoomImageNamed',{alt:String(alt)}):t('reader.zoomImage')} expandLabel={t('reader.zoomFullscreen')}/>;}),
     code:({children,className,...rest}:any)=><code className={className} {...rest}>{children}</code>
   };
   const wiki=markdownWiki(content);
-  return <><article ref={articleRef} className="markdown-body"><ReactMarkdown remarkPlugins={[remarkGfm]} rehypePlugins={[rehypeSlug]} components={components}>{wiki}</ReactMarkdown></article>{zoom&&<ZoomLayer initialMode={zoom.mode} image={zoom.image} svg={zoom.svg} onClose={closeZoom}/>}</>;
+  return <article className="markdown-body"><ViewDocument scope={viewScope} doc={docId} blocks={blocks}><ReactMarkdown remarkPlugins={[remarkGfm]} rehypePlugins={[rehypeSlug,indexPreviews(blocks)]} components={components}>{wiki}</ReactMarkdown></ViewDocument></article>;
 }

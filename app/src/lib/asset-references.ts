@@ -1,4 +1,5 @@
 import {lstat,readdir,readFile,rm} from 'node:fs/promises';
+import {projectIgnore} from '../library/project-ignore.mjs';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
 import {ROOT,docsRoot,historyRoot,uploadsRoot,REV_FILE,listActiveTemps,readDB,readLibrary,writeDB,withLibraryLock,invalidateLibrary} from './store';
@@ -29,13 +30,14 @@ async function pool<T>(items:T[],fn:(item:T)=>Promise<void>){
  await Promise.all(Array.from({length:Math.min(READS,items.length)},()=>worker()));
 }
 
-async function historyFiles(){
+async function historyFiles(rules:Awaited<ReturnType<typeof projectIgnore>>){
  const out:{abs:string;docId:string;version:string}[]=[];
  async function walk(dir:string,prefix:string){
   let entries;try{entries=await readdir(dir,{withFileTypes:true});}catch(e){if((e as NodeJS.ErrnoException).code==='ENOENT')return;throw e;}
   for(const entry of entries){
    if(entry.isSymbolicLink()||entry.name.startsWith('.'))continue;
    const abs=path.join(dir,entry.name);
+   if(rules.libraryEntry(path.relative(ROOT,abs).split(path.sep).join('/'),entry.isDirectory()))continue;
    if(entry.isDirectory()){if(!prefix&&entry.name==='observed')continue;await walk(abs,prefix?prefix+'/'+entry.name:entry.name);}
    else if(entry.isFile()&&prefix&&REV_FILE.test(entry.name))out.push({abs,docId:prefix,version:entry.name});
   }
@@ -51,21 +53,23 @@ export async function collectReferences():Promise<Found>{
  for(const comment of db.comments)note(comment.content||'',found,id=>found.current.add(id));
  for(const folder of db.folders)if(folder.imageId)found.current.add(folder.imageId.toLowerCase());
  let failed=false;
- await pool(await historyFiles(),async file=>{
+ const rules=await projectIgnore(ROOT);
+ await pool(await historyFiles(rules),async file=>{
   try{const text=await readFile(file.abs,'utf8');note(text,found,id=>{const list=found.history.get(id)||[];list.push({docId:file.docId,version:file.version});found.history.set(id,list);});}
   catch{failed=true;}
  });
- if(failed)found.uncertain=true;
+ // Excluded documents can still reference uploads. Never mark those uploads safe to delete.
+ if(failed||lib.skipped||rules.skipped)found.uncertain=true;
  return found;
 }
 
 export async function mediaUsage(id:string):Promise<MediaUsage>{
  const key=id.toLowerCase();
- const [found,lib,db]=await Promise.all([collectReferences(),readLibrary(),readDB()]);
+ const [found,lib,db,rules]=await Promise.all([collectReferences(),readLibrary(),readDB(),projectIgnore(ROOT)]);
  return {
-  folders:db.folders.filter(folder=>folder.imageId?.toLowerCase()===key).map(folder=>({path:folder.path,title:folder.title})),
+  folders:db.folders.filter(folder=>!rules.matches('docs/'+folder.path,true)&&folder.imageId?.toLowerCase()===key).map(folder=>({path:folder.path,title:folder.title})),
   docs:lib.docs.filter(doc=>(doc.raw||doc.content||'').toLowerCase().includes('/api/media/'+key)).map(doc=>({id:doc.id,title:doc.title})),
-  comments:db.comments.filter(comment=>comment.content.toLowerCase().includes('/api/media/'+key)).map(comment=>({id:comment.id,docId:comment.docId})),
+  comments:db.comments.filter(comment=>!rules.document(comment.docId)&&comment.content.toLowerCase().includes('/api/media/'+key)).map(comment=>({id:comment.id,docId:comment.docId})),
   history:found.history.get(key)||[],
   uncertain:found.uncertain,
  };
@@ -109,7 +113,8 @@ export async function scanCleanup():Promise<CleanupReport>{
   orphans.push({name,bytes:info.size});
  }
  const active=new Set(listActiveTemps().map(item=>path.resolve(item)));
- await walkTemps(docsRoot,async abs=>{
+ const rules=await projectIgnore(ROOT);
+ if(!rules.matches('docs',true))await walkTemps(docsRoot,rules,async abs=>{
   if(active.has(path.resolve(abs)))return;
   const info=await lstat(abs);
   if(info.isSymbolicLink()||!info.isFile())return;
@@ -124,12 +129,13 @@ export async function scanCleanup():Promise<CleanupReport>{
  return {scannedAt:at,uncertain:found.uncertain,candidates,orphans,missing};
 }
 
-async function walkTemps(dir:string,fn:(abs:string)=>Promise<void>){
+async function walkTemps(dir:string,rules:Awaited<ReturnType<typeof projectIgnore>>,fn:(abs:string)=>Promise<void>){
  let entries;try{entries=await readdir(dir,{withFileTypes:true});}catch{return;}
  for(const entry of entries){
   if(entry.isSymbolicLink()||entry.name.startsWith('.'))continue;
   const abs=path.join(dir,entry.name);
-  if(entry.isDirectory())await walkTemps(abs,fn);
+  if(rules.libraryEntry(path.relative(ROOT,abs).split(path.sep).join('/'),entry.isDirectory()))continue;
+  if(entry.isDirectory())await walkTemps(abs,rules,fn);
   else if(entry.isFile()&&TEMP.test(entry.name))await fn(abs);
  }
 }
@@ -145,12 +151,13 @@ export async function applyCleanup(scannedAt:string,ids:unknown){
   const skipped:{id:string;reason:string}[]=[];
   const failed:{id:string;error:string}[]=[];
   const planned:{id:string;abs:string;assetId?:string;size:number}[]=[];
+  const rules=await projectIgnore(ROOT);
   for(const id of chosen){
    const row=id.startsWith('temp:')?preview!.rows.get(id):preview!.rows.get(id.toLowerCase());
    if(!row){failed.push({id,error:'errors.cleanup.notInPreview'});continue;}
    if(row.group==='history'){skipped.push({id,reason:'storage.cleanup.reason.usedInHistory'});continue;}
    if(row.kind==='temp'){
-    if(!row.abs||!TEMP.test(path.basename(row.abs))||path.relative(docsRoot,row.abs).startsWith('..')){failed.push({id,error:'errors.cleanup.tempInvalid'});continue;}
+    if(!row.abs||rules.libraryEntry(path.relative(ROOT,row.abs).split(path.sep).join("/"))||!TEMP.test(path.basename(row.abs))||path.relative(docsRoot,row.abs).startsWith('..')){failed.push({id,error:'errors.cleanup.tempInvalid'});continue;}
     if(listActiveTemps().some(item=>path.resolve(item)===path.resolve(row.abs!))){skipped.push({id,reason:'storage.cleanup.reason.tempInUse'});continue;}
     let info;try{info=await lstat(row.abs);}catch{failed.push({id,error:'errors.cleanup.fileGone'});continue;}
     if(info.isSymbolicLink()||info.size!==row.size||info.mtimeMs!==row.mtimeMs){skipped.push({id,reason:'storage.cleanup.reason.fileChanged'});continue;}

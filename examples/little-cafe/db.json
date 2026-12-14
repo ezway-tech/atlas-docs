@@ -380,6 +380,121 @@
       "resolved": false
     }
   ],
+  "terms": [
+    {
+      "id": "cafe0000-0000-4000-8000-000000000201",
+      "name": "Espresso",
+      "definition": "A 40 ml concentrated coffee drink pulled from the house espresso blend, served on its own for $2.50 or used as a double-shot base for lattes.",
+      "docId": "menu/menu",
+      "aliases": [
+        "Single shot",
+        "House blend"
+      ],
+      "topic": "Menu",
+      "example": "Pull a double espresso (36 g yield from 18 g ground coffee) into a warm cup.",
+      "updatedAt": "2026-01-01T08:00:00.000Z"
+    },
+    {
+      "id": "cafe0000-0000-4000-8000-000000000202",
+      "name": "Latte",
+      "definition": "A 240 ml milk coffee priced at $4.00, combining a double espresso (36 g) with 180 ml of steamed dairy milk or oat milk.",
+      "docId": "menu/latte",
+      "aliases": [
+        "Caffè latte"
+      ],
+      "topic": "Menu",
+      "example": "Choose Latte in the menu viewer to see its $4.00 price, or open the recipe for steaming steps.",
+      "updatedAt": "2026-01-02T08:00:00.000Z"
+    },
+    {
+      "id": "cafe0000-0000-4000-8000-000000000203",
+      "name": "Oat milk",
+      "definition": "A plant-based milk alternative offered at no extra charge, steamed in a separate labeled pitcher from dairy milk.",
+      "docId": "menu/ingredients",
+      "aliases": [
+        "Plant milk",
+        "Dairy-free milk"
+      ],
+      "topic": "Ingredients",
+      "example": "Confirm whether the guest prefers dairy milk or oat milk before steaming.",
+      "updatedAt": "2026-01-05T08:00:00.000Z"
+    },
+    {
+      "id": "cafe0000-0000-4000-8000-000000000204",
+      "name": "Microfoam",
+      "definition": "Glossy, fine-textured steamed milk poured smoothly over espresso so a latte tastes balanced with a rosetta finish.",
+      "docId": "menu/latte",
+      "aliases": [
+        "Rosetta foam",
+        "Steamed foam"
+      ],
+      "topic": "Menu",
+      "example": "Keep the foam smooth and pour immediately after steaming.",
+      "updatedAt": "2026-01-03T08:00:00.000Z"
+    },
+    {
+      "id": "cafe0000-0000-4000-8000-000000000205",
+      "name": "Reorder level",
+      "definition": "The minimum stock count at which the shift lead orders more supplies: 2 kg for coffee beans, 4 cartons for dairy milk, and 3 cartons for oat milk.",
+      "docId": "operations/stock/inventory",
+      "aliases": [
+        "Reorder threshold"
+      ],
+      "topic": "Operations",
+      "example": "When morning stock drops below the reorder level, record the count and place a restock order.",
+      "updatedAt": "2026-01-06T08:00:00.000Z"
+    },
+    {
+      "id": "cafe0000-0000-4000-8000-000000000206",
+      "name": "Order handover",
+      "definition": "The final step of the counter workflow where the barista calls the order number and passes the finished drink to the guest.",
+      "docId": "operations/order-flow",
+      "aliases": [
+        "Handover",
+        "Counter pickup"
+      ],
+      "topic": "Operations",
+      "example": "Call the order number at order handover so the guest picks up the right milk choice.",
+      "updatedAt": "2026-01-04T08:00:00.000Z"
+    },
+    {
+      "id": "cafe0000-0000-4000-8000-000000000207",
+      "name": "Queued",
+      "definition": "The initial order status in the ordering app after payment is collected and before the barista starts preparing the drink (followed by preparing and ready).",
+      "docId": "ordering/overview",
+      "aliases": [
+        "Pending"
+      ],
+      "topic": "Ordering app",
+      "example": "Order #101 starts as queued in order.json until the barista begins steaming milk.",
+      "updatedAt": "2026-01-08T08:00:00.000Z"
+    },
+    {
+      "id": "cafe0000-0000-4000-8000-000000000208",
+      "name": "Foreign key",
+      "definition": "A database constraint linking orders.menu_item_id to menu_items.id so every drink order references a valid menu item.",
+      "docId": "ordering/schema.sql",
+      "aliases": [
+        "FK",
+        "menu_item_id"
+      ],
+      "topic": "Ordering app",
+      "example": "FOREIGN KEY (menu_item_id) REFERENCES menu_items(id) prevents ordering an unknown drink ID.",
+      "updatedAt": "2026-01-07T08:00:00.000Z"
+    },
+    {
+      "id": "cafe0000-0000-4000-8000-000000000209",
+      "name": "Shift handover note",
+      "definition": "A short note left by the outgoing barista describing recipe adjustments, grinder tweaks, or stock discrepancies for the next shift.",
+      "docId": "",
+      "aliases": [
+        "Handover note"
+      ],
+      "topic": "Operations",
+      "example": "Leave a shift handover note after testing a finer espresso grind.",
+      "updatedAt": "2026-01-09T08:00:00.000Z"
+    }
+  ],
   "navigationOrder": {
     "folders:": [
       "start",

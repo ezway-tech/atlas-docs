@@ -43,6 +43,7 @@ async function mockApi(page:Page){
   if(name.startsWith('/api/docs/')&&method==='GET')return route.fulfill({json:doc});
   if(name.startsWith('/api/docs/')&&(method==='PUT'||method==='PATCH'||method==='POST'))return route.fulfill({json:{...doc,raw:source,updatedAt:new Date().toISOString()}});
   if(name==='/api/folders')return route.fulfill({json:[folder]});
+  if(name==='/api/terms')return route.fulfill({json:[]});
   if(name==='/api/settings')return route.fulfill({json:settings});
   if(name==='/api/dashboard')return route.fulfill({json:{docs:1,folders:1,topics:1,comments:0,assets:0}});
   if(name==='/api/order')return route.fulfill({json:{}});
@@ -99,11 +100,90 @@ test.beforeEach(async({page})=>{
  await mockApi(page);
 });
 
+test('remembers desktop panels, tab and collapsed tree across reloads',async({page})=>{
+ await page.setViewportSize({width:1440,height:900});
+ await page.goto('/docs/start/welcome');
+ const left=page.locator('.panel-left-toggle');
+ const topics=page.locator('.sidebar .aside-label');
+ const arrow=page.locator('.folder-node .arrow');
+ const comments=page.getByRole('tab',{name:/Bình luận/});
+ await arrow.click();
+ await topics.click();
+ await comments.click();
+ await closeRightIfOpen(page);
+ await left.click();
+ await page.reload();
+ await expect(page.getByRole('button',{name:'Hiện bình luận'})).toBeVisible();
+ await expect(page.locator('.sidebar')).toHaveCount(0);
+ await left.click();
+ await expect(topics).toHaveAttribute('aria-expanded','false');
+ await topics.click();
+ await expect(arrow).toHaveAttribute('aria-expanded','false');
+ await arrow.click();
+ await page.getByRole('button',{name:'Hiện bình luận'}).click();
+ await expect(comments).toHaveAttribute('aria-selected','true');
+ await page.setViewportSize({width:390,height:844});
+ await page.locator('.mobile-menu').click();
+ await expect(page.locator('.sidebar.mobile-show')).toBeVisible();
+ await page.reload();
+ await expect(page.locator('.mobile-menu')).toBeVisible();
+ await expect(page.locator('.sidebar.mobile-show,.right-panel')).toHaveCount(0);
+ await page.setViewportSize({width:1440,height:900});
+ await expect(arrow).toHaveAttribute('aria-expanded','true');
+ await expect(comments).toHaveAttribute('aria-selected','true');
+});
+
+test('sidebar preferences stay in the selected project',async({page})=>{
+ await page.setViewportSize({width:1440,height:900});
+ await page.goto('/docs/start/welcome');
+ await page.locator('.folder-node .arrow').click();
+ await page.locator('.panel-left-toggle').click();
+ await page.route('**/api/libraries/session',route=>route.fulfill({json:{
+  runtimeId:'other-runtime',libraryId:'other-library',libraryRoot:'C:/tmp/other',mode:'library'
+ }}));
+ await page.reload();
+ await expect(page.locator('.folder-node .arrow')).toHaveAttribute('aria-expanded','true');
+});
+
+test('pinned tree keeps one expandable copy and restores it on unpin',async({page})=>{
+ await page.setViewportSize({width:1440,height:900});
+ await page.goto('/folders/start');
+ const row=page.locator('.folder-node').filter({hasText:'Start here'});
+ const pinned=page.locator('.aside-section').filter({hasText:'ĐÃ GHIM'});
+ const doc=page.locator('.aside-section .tree-doc');
+ await expect(doc).toHaveCount(1);
+ await row.click({button:'right'});
+ await page.getByText('Ghim',{exact:true}).click();
+ await expect(pinned.locator('.folder-node')).toBeVisible();
+ await expect(row).toHaveCount(1);
+ await expect(pinned.locator('.tree-doc')).toBeVisible();
+ await row.locator('.arrow').click();
+ await expect(doc).toHaveCount(0);
+ await row.locator('.arrow').click();
+ await expect(doc).toHaveCount(1);
+ await row.click({button:'right'});
+ await page.getByText('Bỏ ghim',{exact:true}).click();
+ await expect(pinned).toHaveCount(0);
+ await expect(row).toBeVisible();
+ await expect(doc).toHaveCount(1);
+ await doc.click({button:'right'});
+ await page.getByText('Ghim',{exact:true}).click();
+ await expect(pinned.locator('.tree-doc')).toBeVisible();
+ await expect(doc).toHaveCount(1);
+ await row.locator('.arrow').click();
+ await expect(doc).toBeVisible();
+ await doc.click({button:'right'});
+ await page.getByText('Bỏ ghim',{exact:true}).click();
+ await expect(doc).toHaveCount(0);
+ await row.locator('.arrow').click();
+ await expect(doc).toHaveCount(1);
+});
+
 test('mobile shell: search, sidebar, right panel, no page overflow',async({page})=>{
  await page.setViewportSize({width:390,height:844});
  await page.goto('/docs/start/welcome');
  await expect(page.getByRole('heading',{level:1,name:/Responsive demo/})).toBeVisible();
- await expect(page.getByRole('button',{name:'Tìm kiếm tài liệu'})).toBeVisible();
+ await expect(page.getByRole('button',{name:'Tìm kiếm',exact:true})).toBeVisible();
  await closeRightIfOpen(page);
  expect(await pageOverflow(page)).toBeLessThanOrEqual(1);
 
@@ -129,6 +209,28 @@ test('mobile shell: search, sidebar, right panel, no page overflow',async({page}
  await expect(page.locator('.mobile-mask')).toHaveCount(0);
 });
 
+test('rename dialog fits a narrow screen in dark mode',async({page})=>{
+ await page.setViewportSize({width:390,height:844});
+ await page.goto('/docs/start/welcome');
+ await closeRightIfOpen(page);
+ await page.evaluate(()=>document.documentElement.classList.add('dark'));
+ await page.getByRole('button',{name:'Đóng hoặc mở thư viện'}).click();
+ const row=page.locator('.tree-doc.selected');
+ await row.hover();
+ await row.getByRole('button',{name:/Responsive demo/}).click();
+ await page.getByRole('menuitem',{name:'Đổi tên hiển thị'}).click();
+ const dialog=page.getByRole('dialog',{name:'Đổi tên hiển thị'});
+ const input=dialog.getByRole('textbox',{name:'Tiêu đề'});
+ await expect(input).toBeInViewport();
+ await input.fill(' ');
+ await expect(dialog.getByRole('button',{name:'Lưu',exact:true})).toBeDisabled();
+ const bounds=await box(dialog);
+ expect(bounds.x).toBeGreaterThanOrEqual(0);
+ expect(bounds.x+bounds.width).toBeLessThanOrEqual(390);
+ await dialog.getByRole('button',{name:'Hủy',exact:true}).click();
+ await expect(dialog).toHaveCount(0);
+});
+
 test('mobile navigation folder to document and dialogs',async({page})=>{
  await page.setViewportSize({width:390,height:844});
  await page.goto('/folders/start');
@@ -138,7 +240,7 @@ test('mobile navigation folder to document and dialogs',async({page})=>{
  await expect(page.getByRole('heading',{level:1,name:/Responsive demo/})).toBeVisible();
  await closeRightIfOpen(page);
 
- await page.getByRole('button',{name:'Tìm kiếm tài liệu'}).click();
+ await page.getByRole('button',{name:'Tìm kiếm',exact:true}).click();
  await expect(page.getByRole('dialog')).toBeVisible();
  await page.keyboard.press('Escape');
 
@@ -198,6 +300,9 @@ test('viewport sweep has no page overflow and mid header does not overlap',async
   await page.goto('/docs/start/welcome');
   await expect(page.getByRole('heading',{level:1,name:/Responsive demo/})).toBeVisible();
   await closeRightIfOpen(page);
+  const project=await box(page.locator('.topbar-lead .source-switcher'));
+  const search=await box(page.locator('.top-search'));
+  expect(project.x+project.width,`project before search at ${width}`).toBeLessThanOrEqual(search.x);
   expect(await pageOverflow(page),`overflow at ${width}`).toBeLessThanOrEqual(1);
  }
 

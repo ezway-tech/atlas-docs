@@ -1,4 +1,7 @@
 'use client';
+import TableChart from '../TableChart';
+import {readData} from '@/lib/table-chart';
+import {useHasView,useViewState} from '../ViewMemory';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, ChevronLeft, ChevronRight, Copy, Download } from 'lucide-react';
 import { viewerFor } from '@/lib/viewer-registry';
@@ -12,7 +15,7 @@ import { Button, IconButton } from '../ui/controls';
 import { Select } from '../ui/select';
 import { Tooltip } from '../Tooltip';
 import { useLocale } from '../LocaleProvider';
-import { PreviewZoomStage, usePreviewZoom, type PreviewZoomHandle } from '../PreviewZoom';
+import { PreviewZoomStage, useFrameMousePan, usePreviewZoom, type PreviewZoomHandle } from '../PreviewZoom';
 import { loadPreview } from './load-preview';
 
 const BUILTIN_ZOOM_ENGINES = new Set([
@@ -38,11 +41,13 @@ export default function ArtifactViewer({
   src,
   source,
   dark,
+  inlineResizable,
 }: {
   name: string;
   src?: string;
   source?: string;
   dark?: boolean;
+  inlineResizable?: boolean;
 }) {
   const { t } = useLocale(),
     ref = useRef<EditorRef | null>(null);
@@ -56,12 +61,15 @@ export default function ArtifactViewer({
   const frame = useRef<HTMLIFrameElement | null>(null);
   const [raw, setRaw] = useState<string | null>(null),
     [copied, setCopied] = useState(false);
-  const [mode, setMode] = useState<'source' | 'preview' | 'split'>('preview');
+  const [mode, setMode] = useViewState<'source' | 'preview' | 'split'>('artifactMode','preview');
   const [data, setData] = useState<Awaited<ReturnType<typeof loadPreview>> | null>(null),
     [url, setUrl] = useState(''),
     [error, setError] = useState('');
   const [viewerControls, setViewerControls] = useState<ViewerControls | null>(null);
   const [builtinZoom, setBuiltinZoom] = useState({ scale: 1, min: 0.1, max: 5 });
+  const tracked=useHasView();
+  const [frameScale,saveFrameScale]=useViewState<number|null>('frameScale',null);
+  const [sheetView,saveSheet]=useViewState<{sheet:string;filter:string;sort?:string;dir?:string}|null>('sheetView',null);
   const stageZoom = usePreviewZoom();
   const { setScale: setStageScale, setPanMode: setStagePan } = stageZoom;
   useEffect(() => {
@@ -72,10 +80,10 @@ export default function ArtifactViewer({
     setError('');
     setData(null);
     setUrl('');
-    setMode('preview');
+    if(!tracked)setMode('preview');
     setViewerControls(null);
     setBuiltinZoom({ scale: 1, min: 0.1, max: 5 });
-    setStageScale(1);
+    if(!tracked)setStageScale(1);
     setStagePan(false);
     loadPreview(name, src, source, abort.signal, (text) => {
       if (!abort.signal.aborted) setRaw(text);
@@ -107,7 +115,14 @@ export default function ArtifactViewer({
   useEffect(() => {
     function onMessage(event: MessageEvent) {
       if (event.source !== frame.current?.contentWindow) return;
-      if (event.data?.action === 'controls') {
+      const el=frame.current;
+      if(!el||!event.source)return;
+      if(event.data?.action==='sheetView'&&data?.engine==='sheets'&&tracked){
+        const {sheet,filter,sort,dir}=event.data;
+        if(typeof sheet==='string'&&typeof filter==='string'&&(!sort||typeof sort==='string')){
+          saveSheet({sheet,filter,sort,dir:dir==='desc'?'desc':'asc'});
+        }
+      }else if (event.data?.action === 'controls') {
         setViewerControls({
           select: event.data.select || null,
           nav: event.data.nav || null,
@@ -117,12 +132,19 @@ export default function ArtifactViewer({
         const scale = Number(event.data.scale || 1);
         const min = Number(event.data.min || 0.1);
         const max = Number(event.data.max || 5);
+        if(tracked&&data&&BUILTIN_ZOOM_ENGINES.has(data.engine)&&Number.isFinite(scale)&&scale>0){
+          if(!el.dataset.zoomReady){
+            el.dataset.zoomReady='true';
+            if(frameScale!==null)el.contentWindow?.postMessage({action:'restoreZoom',scale:Math.min(max,Math.max(min,frameScale))},'*');
+            else saveFrameScale(scale);
+          }else saveFrameScale(scale);
+        }
         setBuiltinZoom({ scale, min, max });
       }
     }
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
-  }, []);
+  }, [tracked,data,frameScale,saveFrameScale,saveSheet]);
   async function download() {
     try {
       let blob = data?.original;
@@ -168,8 +190,12 @@ export default function ArtifactViewer({
       ))}
     </span>
   ) : null;
+  const [chart,setChart]=useViewState('showChart',false);
+  const table=useMemo(()=>data&&['sheets','tree'].includes(data.engine)?readData(name,data.text):null,[data,name]);
+  const showChart=chart&&table&&mode!=='source';
   const actions = (
     <>
+      {table&&mode!=='source'&&<Button className="preview-action-btn" aria-pressed={chart} onClick={()=>setChart(!chart)}>{t('chart.title')}</Button>}
       {data &&
         mode !== 'source' &&
         ['bpmn', 'dot', 'drawio', 'excalidraw', 'mermaid', 'plantuml', 'xmind'].includes(data.engine) && (
@@ -207,6 +233,7 @@ export default function ArtifactViewer({
     </>
   );
   const isBuiltinZoom = Boolean(data && BUILTIN_ZOOM_ENGINES.has(data.engine));
+  useFrameMousePan(isBuiltinZoom ? frame : undefined);
   const builtinZoomHandle = useMemo<PreviewZoomHandle>(
     () => ({
       scale: builtinZoom.scale,
@@ -220,7 +247,7 @@ export default function ArtifactViewer({
   );
   const zoomHandle = mode !== 'source' && data ? (isBuiltinZoom ? builtinZoomHandle : stageZoom.handle) : undefined;
   const showSubbar =
-    mode !== 'source' && Boolean(viewerControls?.select || viewerControls?.nav || viewerControls?.actions?.length);
+    !showChart && mode !== 'source' && Boolean(viewerControls?.select || viewerControls?.nav || viewerControls?.actions?.length);
   const renderIframe = (fullHeight = false) => (
     <iframe
       ref={frame}
@@ -229,7 +256,7 @@ export default function ArtifactViewer({
       sandbox={data?.engine === 'html' ? 'allow-scripts' : 'allow-scripts allow-downloads'}
       style={{
         width: '100%',
-        height: fullHeight ? '100%' : '52vh',
+        height: fullHeight ? '100%' : 'var(--inline-preview-height, 52vh)',
         border: 0,
         display: 'block',
       }}
@@ -238,14 +265,14 @@ export default function ArtifactViewer({
         if (data?.engine === 'html' || e.currentTarget.dataset.sent || !data) return;
         e.currentTarget.dataset.sent = 'true';
         e.currentTarget.contentWindow?.postMessage(
-          { name, text: data.text, bytes: data.bytes, assets: data.assets, dark: effectiveDark, theme: themeTokens },
+          { name, text: data.text, bytes: data.bytes, assets: data.assets, sheetView:data.engine==='sheets'?sheetView:undefined, dark: effectiveDark, theme: themeTokens },
           '*',
         );
       }}
     />
   );
   return (
-    <ExpandablePreview title={name} center={modeControls} actions={actions} zoom={zoomHandle} pauseInline>
+    <ExpandablePreview title={name} center={modeControls} actions={actions} zoom={zoomHandle} inlineResizable={inlineResizable} pauseInline>
       {(expanded) => (
         <div className="artifact-body">
           {showSubbar && (
@@ -320,12 +347,12 @@ export default function ArtifactViewer({
                 value={raw}
                 language={name.split('.').pop()}
                 onChange={() => {}}
-                height={expanded ? '100%' : '52vh'}
+                height={expanded ? '100%' : 'var(--inline-preview-height, 52vh)'}
               />
             )}
             {data &&
               mode !== 'source' &&
-              (data.engine === 'media' ? (
+              (showChart&&table ? <div><TableChart table={table} zoom={stageZoom}/></div> : data.engine === 'media' ? (
                 <PreviewZoomStage
                   mode="content"
                   scale={stageZoom.scale}

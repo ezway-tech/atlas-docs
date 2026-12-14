@@ -1,5 +1,6 @@
 import {jsonRename} from '@/lib/document-label';
-import {folderWorkspaceRequest} from '@/lib/folder-workspace-api';
+import {projectIgnore} from '@/library/project-ignore.mjs';
+import {folderWorkspaceRequest,visibleDocument} from '@/lib/folder-workspace-api';
 import {loadCore} from '@/lib/load-core';
 import {ensureLibraryPrepared} from '@/lib/runtime-prepare';
 import {validateAsset,assetKind,assetExtension} from '@/lib/assets';
@@ -146,14 +147,16 @@ async function handler(req:NextRequest,c:Params){const seg=await parts(c),name=s
    if(method==='PUT'){const o=await body();return json(await reorder(String(o.parent||''),o.kind,o.items));}
  }
  if(name==='comments'){
-   const docId=query.get('docId');if(method==='GET'){const all=(await readDB()).comments;return json(docId?all.filter(x=>x.docId===docId):all);}
-   if(method==='POST')return withLibraryLock(async()=>{const o=await body();if((await ensureLibraryPrepared()).folderMode){if(!String(o.docId).startsWith('project/'))throw Error('Invalid document.');}else safeDoc(String(o.docId));if(typeof o.content!=='string'||!o.content.trim()||o.content.length>5000)throw new AppError('errors.comment.invalid');return json(await writeDB(d=>{const item={id:crypto.randomUUID(),docId:o.docId,content:o.content,quote:String(o.quote||'').slice(0,500),blockId:String(o.blockId||''),createdAt:new Date().toISOString(),resolved:false};d.comments.push(item);return item;}));});
-   if(method==='PATCH')return withLibraryLock(async()=>{const o=await body();if(typeof o.content!=='string'||!o.content.trim()||o.content.length>5000)throw new AppError('errors.comment.invalid');return json(await writeDB(d=>{const item=d.comments.find(x=>x.id===o.id);if(!item)throw new AppError('errors.comment.missing');item.content=o.content;return item;}));});
-   if(method==='DELETE')return withLibraryLock(async()=>{const id=query.get('id');return json(await writeDB(d=>{d.comments=d.comments.filter(x=>x.id!==id);return {ok:true};}));});
+   const project=await ensureLibraryPrepared();
+   const visible=visibleDocument(await projectIgnore(project.root!),!!project.folderMode);
+   const docId=query.get('docId');if(method==='GET'){const all=(await readDB()).comments.filter(c=>visible(c.docId));return json(docId?all.filter(x=>x.docId===docId):all);}
+   if(method==='POST')return withLibraryLock(async()=>{const o=await body();if((await ensureLibraryPrepared()).folderMode){if(!String(o.docId).startsWith('project/'))throw Error('Invalid document.');}else safeDoc(String(o.docId));if(!visible(o.docId))throw new AppError('errors.doc.notFound',404);if(typeof o.content!=='string'||!o.content.trim()||o.content.length>5000)throw new AppError('errors.comment.invalid');return json(await writeDB(d=>{const item={id:crypto.randomUUID(),docId:o.docId,content:o.content,quote:String(o.quote||'').slice(0,500),blockId:String(o.blockId||''),createdAt:new Date().toISOString(),resolved:false};d.comments.push(item);return item;}));});
+   if(method==='PATCH')return withLibraryLock(async()=>{const o=await body();if(typeof o.content!=='string'||!o.content.trim()||o.content.length>5000)throw new AppError('errors.comment.invalid');return json(await writeDB(d=>{const item=d.comments.find(x=>x.id===o.id&&visible(x.docId));if(!item)throw new AppError('errors.comment.missing');item.content=o.content;return item;}));});
+   if(method==='DELETE')return withLibraryLock(async()=>{const id=query.get('id');return json(await writeDB(d=>{d.comments=d.comments.filter(x=>x.id!==id||!visible(x.docId));return {ok:true};}));});
  }
  if(name==='history'){const id=query.get('id')||'';if(method==='GET'&&query.get('scan')==='1')return json(await historyOverLimit());if(method==='POST'&&query.get('preview')==='1')return json(await historyOverLimit(parseHistoryLimits(await body())));if(method==='GET'){if(query.has('revision'))return json({raw:await revisionRaw(id,query.get('revision')!)});if(query.get('detail')==='1')return json(await historyDetail(id,query.get('cursor')));return json({versions:await history(id)});}if(method==='POST'){const o=await body();return json(await restore(String(o.id),String(o.version),typeof o.baseHash==='string'?o.baseHash:undefined));}}
  if(name==='links'&&method==='GET')return json(await links(query.get('id')||''));
- if(name==='dashboard'&&method==='GET'){const [docs,folders,d]=await Promise.all([listDocs(),listFolders(),readDB()]);return json({docs:docs.length,folders:folders.length,topics:folders.filter(f=>f.depth===1).length,comments:d.comments.length,assets:d.assets.length});}
+ if(name==='dashboard'&&method==='GET'){const [docs,folders,d]=await Promise.all([listDocs(),listFolders(),readDB()]);const ids=new Set(docs.map(doc=>doc.id));return json({docs:docs.length,folders:folders.length,topics:folders.filter(f=>f.depth===1).length,comments:d.comments.filter(c=>ids.has(c.docId)).length,assets:d.assets.length});}
  if(name==='media'){
    const prepared=await ensureLibraryPrepared();
    const mediaRoot=prepared.folderMode?path.join(prepared.root!,'.atlas-folder-uploads'):uploadsRoot;

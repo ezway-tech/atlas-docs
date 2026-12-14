@@ -66,7 +66,7 @@ export default function D2Diagram({source}: {source:string}) {
     return () => { active = false; clearTimeout(timer); if (url) URL.revokeObjectURL(url); };
   }, [source]);
 
-  return <ExpandablePreview title="D2" zoom={{...zoom.handle,onReset:fit}} actions={<Button className="preview-mode-btn" onClick={fit}>{t('view.fit')}</Button>}>
+  return <ExpandablePreview title="D2" zoom={{...zoom.handle,onReset:fit}} inlineResizable actions={<Button className="preview-action-btn" onClick={fit}>{t('view.fit')}</Button>}>
     {() => <PreviewZoomStage key={resetKey} freePan mode="content" scale={zoom.scale} panMode={zoom.panMode} onScaleChange={zoom.setScale} onTogglePan={zoom.togglePan} viewportClassName="diagram-scroll">{preview.error
       ? <pre role="alert">{preview.error}</pre>
       : preview.url && <img draggable={false} alt="D2" src={preview.url} style={{maxWidth:'100%', height:'auto'}}/>}</PreviewZoomStage>}

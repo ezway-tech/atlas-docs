@@ -1,3 +1,5 @@
+import { bindFrameMouseDrag, bindPreviewDrag, collectPanScrollers, panScrollChain } from '../lib/preview-pan.mjs';
+
 const svgNS = 'http://www.w3.org/2000/svg';
 function svgIcon(d, size = 16) {
   const svg = document.createElementNS(svgNS, 'svg');
@@ -31,6 +33,9 @@ function ensureControlListener() {
     if (event.data?.action === 'subbarAction' && actionHandler) actionHandler(event.data.id);
     if (event.data?.action === 'zoomIn' && zoomHandlers?.onZoomIn) zoomHandlers.onZoomIn();
     if (event.data?.action === 'zoomOut' && zoomHandlers?.onZoomOut) zoomHandlers.onZoomOut();
+    if (event.data?.action === 'restoreZoom' && Number.isFinite(event.data.scale) && event.data.scale > 0) {
+      zoomHandlers?.onRestore?.(event.data.scale);
+    }
     if (event.data?.action === 'zoomReset' && zoomHandlers?.onReset) zoomHandlers.onReset();
   });
 }
@@ -43,77 +48,28 @@ export function emitZoomState(scale, min = 0.1, max = 5) {
   parent.postMessage({ action: 'zoomState', scale, min, max }, '*');
 }
 export function enableMiddlePan(el, onPan) {
-  let drag = null;
   let spaceHeld = false;
-  const isPanKey = (e) => e.button === 1 || (e.button === 0 && (e.altKey || spaceHeld));
-  addEventListener('keydown', (e) => {
-    const tag = document.activeElement?.tagName;
-    if (e.code === 'Space' && !e.ctrlKey && !e.metaKey && !e.altKey && tag !== 'INPUT' && tag !== 'TEXTAREA') {
-      spaceHeld = true;
-    }
+  let scrollers = [];
+  addEventListener('keydown', event => {
+    if (event.code !== 'Space' || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (event.target instanceof Element && event.target.closest('input,textarea,select,button,a[href],[contenteditable]')) return;
+    spaceHeld = true;
   });
-  addEventListener('keyup', (e) => {
-    if (e.code === 'Space') spaceHeld = false;
-  });
-  addEventListener('blur', () => {
-    spaceHeld = false;
-    drag = null;
-    el.classList.remove('is-dragging');
-  });
-  el.addEventListener(
-    'mousedown',
-    (e) => {
-      if (!isPanKey(e)) return;
-      e.preventDefault();
-      e.stopPropagation();
-      drag = { x: e.clientX, y: e.clientY };
+  addEventListener('keyup', event => { if (event.code === 'Space') spaceHeld = false; });
+  addEventListener('blur', () => { spaceHeld = false; });
+  bindFrameMouseDrag(el, {
+    start(event) {
+      if (event.button !== 1 && !(event.button === 0 && (event.altKey || spaceHeld))) return false;
+      if (!onPan) scrollers = collectPanScrollers(event.target, el);
       el.classList.add('is-dragging');
+      return true;
     },
-    { capture: true, passive: false },
-  );
-  el.addEventListener(
-    'auxclick',
-    (e) => {
-      if (e.button === 1) e.preventDefault();
-    },
-    { capture: true, passive: false },
-  );
-  el.addEventListener(
-    'click',
-    (e) => {
-      if (e.button === 1) e.preventDefault();
-    },
-    { capture: true, passive: false },
-  );
-  addEventListener(
-    'mousemove',
-    (e) => {
-      if (!drag) return;
-      if (e.buttons === 0) {
-        drag = null;
-        el.classList.remove('is-dragging');
-        return;
-      }
-      const dx = e.clientX - drag.x;
-      const dy = e.clientY - drag.y;
-      drag = { x: e.clientX, y: e.clientY };
+    move(dx, dy) {
       if (onPan) onPan(dx, dy);
-      else {
-        el.scrollLeft -= dx;
-        el.scrollTop -= dy;
-      }
+      else panScrollChain(scrollers, -dx, -dy);
     },
-    true,
-  );
-  addEventListener(
-    'mouseup',
-    () => {
-      if (!drag) return;
-      drag = null;
-      el.classList.remove('is-dragging');
-    },
-    true,
-  );
+    end() { el.classList.remove('is-dragging'); },
+  });
 }
 export function hostControls({
   select = null,
@@ -275,7 +231,13 @@ export function grid(columns, load, host, opts = {}) {
     });
   }
 
+  if (opts.view) {
+    filter.value = opts.view.filter || '';
+    const col = columns.indexOf(opts.view.sort);
+    if (col >= 0) sort = { col, dir: opts.view.dir === 'desc' ? 'desc' : 'asc' };
+  }
   async function refresh() {
+    opts.onView?.({filter:filter.value,sort:sort ? columns[sort.col] : undefined,dir:sort?.dir});
     const current = ++turn;
     try {
       const result = await load(page * 100, 101, filter.value, sort);
@@ -455,9 +417,9 @@ export function panZoomStage(node, options = {}) {
     natH = 1,
     fitLocked = true;
 
-  function apply() {
+  function apply(notifyZoom = true) {
     content.style.transform = `translate(${tx}px, ${ty}px) scale(${scale})`;
-    emitZoomState(scale, 0.1, 5);
+    if (notifyZoom) emitZoomState(scale, 0.1, 5);
   }
 
   function measure() {
@@ -516,6 +478,7 @@ export function panZoomStage(node, options = {}) {
   }
 
   bindHostZoom({
+    onRestore: value => zoomAt(value / scale),
     onZoomOut: () => zoomAt(1 / 1.2),
     onZoomIn: () => zoomAt(1.2),
     onReset: () => fit(),
@@ -589,64 +552,22 @@ export function panZoomStage(node, options = {}) {
     { passive: false },
   );
 
-  let drag = null;
-  let spaceHeld = false;
-  addEventListener('keydown', (e) => {
-    const tag = document.activeElement?.tagName;
-    if (e.code === 'Space' && !e.ctrlKey && !e.metaKey && !e.altKey && tag !== 'INPUT' && tag !== 'TEXTAREA') {
-      spaceHeld = true;
-    }
-  });
-  addEventListener('keyup', (e) => {
-    if (e.code === 'Space') spaceHeld = false;
-  });
-  addEventListener('blur', () => {
-    spaceHeld = false;
-    drag = null;
-    viewport.classList.remove('is-dragging');
-  });
-  viewport.addEventListener(
-    'mousedown',
-    (e) => {
-      if ((e.button !== 0 && e.button !== 1) || e.target.closest('.viewer-zoom-bar')) return;
-      if (e.button === 1 || e.altKey || spaceHeld) e.preventDefault();
+  const pan = {
+    start(event) {
+      if ((event.button !== 0 && event.button !== 1) || event.target.closest('.viewer-zoom-bar')) return false;
       fitLocked = false;
-      drag = { px: e.clientX, py: e.clientY, x: tx, y: ty };
       viewport.classList.add('is-dragging');
+      return true;
     },
-    { capture: true, passive: false },
-  );
-  viewport.addEventListener(
-    'auxclick',
-    (e) => {
-      if (e.button === 1) e.preventDefault();
+    move(dx, dy) {
+      tx += dx;
+      ty += dy;
+      apply(false);
     },
-    { capture: true, passive: false },
-  );
-  addEventListener(
-    'mousemove',
-    (e) => {
-      if (!drag) return;
-      if (e.buttons === 0) {
-        drag = null;
-        viewport.classList.remove('is-dragging');
-        return;
-      }
-      tx = drag.x + (e.clientX - drag.px);
-      ty = drag.y + (e.clientY - drag.py);
-      apply();
-    },
-    true,
-  );
-  addEventListener(
-    'mouseup',
-    () => {
-      if (!drag) return;
-      drag = null;
-      viewport.classList.remove('is-dragging');
-    },
-    true,
-  );
+    end() { viewport.classList.remove('is-dragging'); },
+  };
+  bindFrameMouseDrag(viewport, pan, false);
+  bindPreviewDrag(viewport, { ...pan, start: event => event.pointerType === 'touch' && pan.start(event) });
 
   const ro = new ResizeObserver(() => {
     if (fitLocked) fit();

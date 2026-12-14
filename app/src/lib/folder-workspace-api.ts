@@ -1,5 +1,6 @@
 import {jsonRename} from '@/lib/document-label';
 import {viewerFor} from './viewer-registry';
+import {projectIgnore} from '../library/project-ignore.mjs';
 import path from 'node:path';
 import {mkdir, readFile, realpath, unlink, rmdir, writeFile, stat} from 'node:fs/promises';
 import type {NextRequest} from 'next/server';
@@ -20,6 +21,12 @@ function filePath(id:string){
     return name;
   }).join('/');
 }
+export function visibleDocument(rules:Awaited<ReturnType<typeof projectIgnore>>,folderMode:boolean){
+  return (id:string)=>{
+    if(!folderMode)return !rules.document(id);
+    try{return !rules.matches(filePath(id));}catch{return false;}
+  };
+}
 const response=(data:unknown,status=200)=>Response.json(data,{status});
 
 export async function folderWorkspaceRequest(root:string,readOnly:boolean,seg:string[],req:NextRequest){
@@ -36,6 +43,10 @@ export async function folderWorkspaceRequest(root:string,readOnly:boolean,seg:st
   }
   if(name==='terms')return readOnly?response((await metadata()).terms??[]):null;
   const core=await loadCore();
+  const rules=await projectIgnore(root);
+  function checkPath(file:string, directory=false){
+    if(rules.matches(file,directory))throw Error('Unavailable project path.');
+  }
   async function document(id:string){
     const file=filePath(id);
     const format=viewerFor(file);
@@ -43,18 +54,20 @@ export async function folderWorkspaceRequest(root:string,readOnly:boolean,seg:st
       const target=await artifactPath(file),info=await stat(target);
       return {id,title:path.basename(file),category:id.split('/').slice(0,-1).join('/'),kind:'md' as const,artifact:true,description:'',order:999,updatedAt:info.mtime.toISOString(),text:'',headings:[],raw:'',content:''};
     }
-    const {raw,version}=await core.readFolderDocument(root,file);
+    const {raw,version}=await core.readFolderDocument(root,file,rules);
     const info=await stat(path.join(root,file));
     const doc=mapDoc(id,raw,info.mtime.toISOString());
     return {...doc,title:doc.title===id.split('/').at(-1)?path.basename(file):doc.title,version};
   }
   async function namedDocument(id:string){const doc=await document(id);return {...doc,title:(await metadata()).docTitles?.[id]??doc.title};}
   async function artifactPath(file:string){
+    checkPath(file);
     const target=path.join(root,file);
     if(file.split('/')[0].toLowerCase()==='db.json'||await realpath(target)!==target||!(await stat(target)).isFile())throw Error('Unavailable project file.');
     return target;
   }
   async function directory(id:string){
+    if(id&&id!=='project')checkPath(filePath(id),true);
     const target=!id||id==='project'?root:path.join(root,filePath(id));
     if(await realpath(target)!==target||!(await stat(target)).isDirectory())throw Error('Choose a folder inside this project.');
     return target;
@@ -64,6 +77,7 @@ export async function folderWorkspaceRequest(root:string,readOnly:boolean,seg:st
     return withLibraryLock(async()=>{
       const dir=await directory(parent), basename=slug(String(input.title||''));
       if(name==='folders'){
+        checkPath(filePath(parent+'/'+basename),true);
         await mkdir(path.join(dir,basename));
         const id=parent+'/'+basename;
         await writeDB(db=>{db.folders.push({path:id,title:String(input.title),imageId:null,icon:null});});
@@ -71,6 +85,7 @@ export async function folderWorkspaceRequest(root:string,readOnly:boolean,seg:st
       }
       const ext=['json','yaml','sql'].includes(input.kind)?input.kind:'md';
       const filename=basename+'.'+ext;
+      checkPath(filePath(parent+'/'+filename));
       await writeFile(path.join(dir,filename),ext==='md'?'# '+input.title+'\n':ext==='json'?'{}\n':'',{flag:'wx'});
       return response(await document(parent+'/'+filename));
     });
@@ -94,7 +109,7 @@ export async function folderWorkspaceRequest(root:string,readOnly:boolean,seg:st
     const file=filePath(tail.join('/')), target=path.join(root,file);
     const types:Record<string,string>={'.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.webp':'image/webp','.gif':'image/gif','.avif':'image/avif'};
     const mime=types[path.extname(file).toLowerCase()];
-    if(!mime||await realpath(target)!==target)return response({error:'Unavailable image.'},404);
+    if(!mime||rules.matches(file)||await realpath(target)!==target)return response({error:'Unavailable image.'},404);
     const info=await stat(target);
     if(!info.isFile()||info.size>32*1024*1024)return response({error:'Unavailable image.'},413);
     return new Response(new Uint8Array(await readFile(target)),{headers:{'Content-Type':mime,'X-Content-Type-Options':'nosniff','Cache-Control':'private, no-store'}});
@@ -127,7 +142,7 @@ export async function folderWorkspaceRequest(root:string,readOnly:boolean,seg:st
     }
   }
   if(method==='GET'&&['docs','folders','dashboard'].includes(name)){
-    const {files,directories=[]}=await core.listFolderFiles(root);
+    const {files,directories=[]}=await core.listFolderFiles(root,rules);
     const folders=new Map<string,Folder>();
     const docs:DocInfo[]=[];
     let documentCount=0;
@@ -159,7 +174,8 @@ export async function folderWorkspaceRequest(root:string,readOnly:boolean,seg:st
       return response([...folders.values()].map(folder=>({...folder,...saved.find((item:Folder)=>item.path===folder.path)})));
     }
     const db=readOnly?null:await readDB();
-    return response({docs:documentCount,folders:folders.size,topics:1,assets:db?.assets.length||0,comments:db?.comments.length||0});
+    const visible=visibleDocument(rules,true);
+    return response({docs:documentCount,folders:folders.size,topics:1,assets:db?.assets.length||0,comments:db?.comments.filter(c=>visible(c.docId)).length||0});
   }
   if(name==='history'&&!query.has('scan')&&!query.has('preview')){
     if(method==='POST'){
@@ -181,7 +197,7 @@ export async function folderWorkspaceRequest(root:string,readOnly:boolean,seg:st
     const {kind,parent,items}=await req.json();
     if(!['docs','folders','mixed'].includes(kind)||typeof parent!=='string'||!Array.isArray(items)||new Set(items).size!==items.length||!items.every(item=>typeof item==='string'))return response({error:'Invalid order.'},400);
     if(kind==='mixed'){
-      const listing=await core.listFolderFiles(root);
+      const listing=await core.listFolderFiles(root,rules);
       const nodeId=(relative:string)=>'project/'+relative.split('/').map(segment).join('/');
       const keys=['folder:project',...(listing.directories??[]).map((dir:string)=>'folder:'+nodeId(dir)),...listing.files.filter((file:{path:string;supported:boolean})=>file.supported||viewerFor(file.path)).map((file:{path:string})=>'doc:'+nodeId(file.path))];
       const expected=keys.filter(key=>key.slice(key.indexOf(':')+1).split('/').slice(0,-1).join('/')===parent);
@@ -196,7 +212,7 @@ export async function folderWorkspaceRequest(root:string,readOnly:boolean,seg:st
   }
   if(name==='links'){
     const id=query.get('id')||'', source=filePath(id);
-    const {files}=await core.listFolderFiles(root);
+    const {files}=await core.listFolderFiles(root,rules);
     const incoming:DocInfo[]=[],outgoing:DocInfo[]=[],related:DocInfo[]=[];
     function targets(content:string,file:string){
       return [...content.matchAll(/\[[^\]]*\]\(([^ )#]+)(?:#[^)]*)?\)/g)].map(match=>path.posix.normalize(path.posix.join(path.posix.dirname(file),match[1])));

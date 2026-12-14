@@ -1,9 +1,11 @@
 'use client';
+import {useViewState} from './ViewMemory';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { Hand, Minus, Plus } from 'lucide-react';
 import { Button } from './ui/controls';
 import { Tooltip } from './Tooltip';
 import { useLocale } from './LocaleProvider';
+import { bindPreviewDrag, collectPanScrollers, panScrollChain, previewScrollAdapters } from '@/lib/preview-pan.mjs';
 
 export const PREVIEW_ZOOM_MIN = 0.25;
 export const PREVIEW_ZOOM_MAX = 3;
@@ -44,7 +46,7 @@ export type PreviewZoomHandle = {
  * Shared zoom state hook for React-rendered Markdown previews.
  */
 export function usePreviewZoom(initial = 1) {
-  const [scale, setScale] = useState(initial);
+  const [scale, setScale] = useViewState('scale',initial);
   const [panMode, setPanMode] = useState(false);
 
   const zoomOut = useCallback(() => setScale((s) => stepPreviewZoom(s, 1 / PREVIEW_ZOOM_STEP)), []);
@@ -145,13 +147,109 @@ export function PreviewZoomControls({
 
 export type IframeGestureMessage = {
   __atlasHtmlGesture: true;
-  type: 'panMove' | 'wheelZoom';
+  type: 'ready' | 'panStart' | 'panTrack' | 'panMove' | 'panEnd' | 'wheelZoom';
+  id?: number;
   dx?: number;
   dy?: number;
   deltaY?: number;
   clientX?: number;
   clientY?: number;
 };
+
+function trackFramePan(frame: HTMLIFrameElement, id: number, x: number, y: number, scale: number) {
+  const rect = frame.getBoundingClientRect();
+  const target = frame.contentWindow;
+  const shield = document.createElement('div');
+  shield.className = 'preview-pan-shield';
+  shield.setAttribute('aria-hidden', 'true');
+  let lastX = rect.left + x * scale;
+  let lastY = rect.top + y * scale;
+  let dx = 0, dy = 0, tick = 0;
+  let pointerId: number | null = null;
+  let ended = false;
+
+  function flush() {
+    tick = 0;
+    if (dx || dy) target?.postMessage({ type: 'panDrag', id, dx: dx / scale, dy: dy / scale }, '*');
+    dx = dy = 0;
+  }
+
+  function queue(clientX: number, clientY: number) {
+    dx += clientX - lastX;
+    dy += clientY - lastY;
+    lastX = clientX;
+    lastY = clientY;
+    if (!tick) tick = requestAnimationFrame(flush);
+  }
+
+  function move(event: PointerEvent) {
+    if (pointerId !== null && event.pointerId !== pointerId) return;
+    if (event.type !== 'pointerup' && !event.buttons) {
+      stop();
+      return;
+    }
+    if (event.type === 'pointermove' && pointerId === null) {
+      pointerId = event.pointerId;
+      shield.setPointerCapture(pointerId);
+    }
+    queue(event.clientX, event.clientY);
+  }
+
+  function stop() {
+    if (ended) return;
+    ended = true;
+    cancelAnimationFrame(tick);
+    flush();
+    target?.postMessage({ type: 'panEnd', id }, '*');
+    shield.remove();
+    window.removeEventListener('blur', stop);
+  }
+
+  shield.addEventListener('pointermove', move);
+  shield.addEventListener('pointerdown', stop);
+  shield.addEventListener('pointerup', event => {
+    if (pointerId !== null && event.pointerId !== pointerId) return;
+    move(event);
+    stop();
+  });
+  shield.addEventListener('pointercancel', stop);
+  shield.addEventListener('lostpointercapture', stop);
+  window.addEventListener('blur', stop);
+  document.body.append(shield);
+  return {
+    stop,
+    moveFromFrame(x: number, y: number) {
+      if (!ended && pointerId === null) queue(rect.left + x * scale, rect.top + y * scale);
+    },
+  };
+}
+
+export function useFrameMousePan(iframeRef: RefObject<HTMLIFrameElement | null> | undefined, scaleRef?: RefObject<number>) {
+  useEffect(() => {
+    if (!iframeRef) return;
+    let activePan: ({ id: number } & ReturnType<typeof trackFramePan>) | null = null;
+    const onMessage = (event: MessageEvent) => {
+      const iframe = iframeRef.current;
+      if (!iframe || event.source !== iframe.contentWindow) return;
+      const data = event.data as Partial<IframeGestureMessage> | null;
+      if (!data?.__atlasHtmlGesture) return;
+      if (data.type === 'panStart' && Number.isFinite(data.id) && Number.isFinite(data.clientX) && Number.isFinite(data.clientY)) {
+        activePan?.stop();
+        activePan = { id: data.id!, ...trackFramePan(iframe, data.id!, data.clientX!, data.clientY!, scaleRef?.current ?? 1) };
+      } else if (data.type === 'panTrack' && activePan?.id === data.id && Number.isFinite(data.clientX) && Number.isFinite(data.clientY)) {
+        activePan?.moveFromFrame(data.clientX!, data.clientY!);
+      } else if (data.type === 'panEnd' && activePan?.id === data.id) {
+        activePan?.stop();
+        activePan = null;
+      }
+    };
+    window.addEventListener('message', onMessage);
+    return () => {
+      window.removeEventListener('message', onMessage);
+      activePan?.stop();
+    };
+  }, [iframeRef, scaleRef]);
+}
 
 type PreviewZoomStageProps = {
   mode?: 'iframe' | 'content';
@@ -195,9 +293,9 @@ export function PreviewZoomStage({
     if (stageRef.current) stageRef.current.style.translate = offset.current.x + 'px ' + offset.current.y + 'px';
   }, []);
   const pendingScrollRef = useRef<{ left: number; top: number } | null>(null);
-  const suppressNextClickRef = useRef(false);
   const scaleRef = useRef(scale);
   scaleRef.current = scale;
+  useFrameMousePan(iframeRef, scaleRef);
   const panModeRef = useRef(panMode);
   panModeRef.current = panMode;
 
@@ -329,126 +427,43 @@ export function PreviewZoomStage({
   useEffect(() => {
     const vp = viewportRef.current;
     if (!vp) return;
-    if (freePan) {
-      let drag: {id:number;x:number;y:number;left:number;top:number} | null = null;
-      let frame = 0;
-      const down = (e:PointerEvent) => {
-        if (drag || !(e.button === 1 || (e.button === 0 && (panModeRef.current || spaceHeldRef.current || e.altKey)))) return;
-        e.preventDefault();
-        vp.setPointerCapture(e.pointerId);
-        drag = {id:e.pointerId,x:e.clientX,y:e.clientY,left:offset.current.x,top:offset.current.y};
+    let scrollers: ReturnType<typeof collectPanScrollers> = [];
+    return bindPreviewDrag(vp, {
+      start(event) {
+        if (!(event.target instanceof Element) || event.target.closest('.preview-zoom-viewport') !== vp) return false;
+        if (event.button !== 1 && !(event.button === 0 && (panModeRef.current || spaceHeldRef.current || event.altKey))) return false;
+        if (!freePan) scrollers = collectPanScrollers(event.target, vp, previewScrollAdapters);
         setDragging(true);
-      };
-      const move = (e:PointerEvent) => {
-        if (drag?.id !== e.pointerId || !drag) return;
-        offset.current = {x:drag.left+e.clientX-drag.x,y:drag.top+e.clientY-drag.y};
-        if (!frame) frame = requestAnimationFrame(() => {frame=0; paintOffset();});
-      };
-      const end = (e:PointerEvent) => {
-        if (drag?.id !== e.pointerId) return;
-        if (e.type === 'pointerup') move(e);
-        drag = null;
-        if (vp.hasPointerCapture(e.pointerId)) vp.releasePointerCapture(e.pointerId);
-        setDragging(false);
-      };
-      vp.addEventListener('pointerdown',down);
-      vp.addEventListener('pointermove',move);
-      vp.addEventListener('pointerup',end);
-      vp.addEventListener('pointercancel',end);
-      vp.addEventListener('lostpointercapture',end);
-      return () => {
-        cancelAnimationFrame(frame);
-        vp.removeEventListener('pointerdown',down);
-        vp.removeEventListener('pointermove',move);
-        vp.removeEventListener('pointerup',end);
-        vp.removeEventListener('pointercancel',end);
-        vp.removeEventListener('lostpointercapture',end);
-      };
-    }
-    let activeDrag: { x: number; y: number; scrollLeft: number; scrollTop: number; moved: boolean } | null = null;
-
-    const onWindowMove = (e: MouseEvent) => {
-      if (!activeDrag) return;
-      const dx = e.clientX - activeDrag.x;
-      const dy = e.clientY - activeDrag.y;
-      if (Math.abs(dx) > 2 || Math.abs(dy) > 2) activeDrag.moved = true;
-      vp.scrollLeft = activeDrag.scrollLeft - dx;
-      vp.scrollTop = activeDrag.scrollTop - dy;
-    };
-
-    const stopDrag = () => {
-      if (!activeDrag) return;
-      if (activeDrag.moved) {
-        suppressNextClickRef.current = true;
-        requestAnimationFrame(() => {
-          suppressNextClickRef.current = false;
-        });
-      }
-      activeDrag = null;
-      setDragging(false);
-      window.removeEventListener('mousemove', onWindowMove);
-      window.removeEventListener('mouseup', stopDrag);
-      window.removeEventListener('blur', stopDrag);
-    };
-
-    const onMouseDown = (e: MouseEvent) => {
-      const isMiddle = e.button === 1;
-      const isPanLeft = e.button === 0 && (panModeRef.current || spaceHeldRef.current || e.altKey);
-      if (!isMiddle && !isPanLeft) return;
-      e.preventDefault();
-      e.stopPropagation();
-      activeDrag = {
-        x: e.clientX,
-        y: e.clientY,
-        scrollLeft: vp.scrollLeft,
-        scrollTop: vp.scrollTop,
-        moved: false,
-      };
-      setDragging(true);
-      window.addEventListener('mousemove', onWindowMove);
-      window.addEventListener('mouseup', stopDrag);
-      window.addEventListener('blur', stopDrag);
-    };
-
-    const onAuxClick = (e: MouseEvent) => {
-      if (e.button === 1) {
-        e.preventDefault();
-        e.stopPropagation();
-      }
-    };
-
-    const onClickCapture = (e: MouseEvent) => {
-      if (suppressNextClickRef.current || panModeRef.current || spaceHeldRef.current || e.altKey) {
-        e.preventDefault();
-        e.stopPropagation();
-      }
-    };
-
-    vp.addEventListener('mousedown', onMouseDown, { capture: true, passive: false });
-    vp.addEventListener('auxclick', onAuxClick, { capture: true, passive: false });
-    vp.addEventListener('click', onClickCapture, { capture: true });
-    return () => {
-      stopDrag();
-      vp.removeEventListener('mousedown', onMouseDown, { capture: true });
-      vp.removeEventListener('auxclick', onAuxClick, { capture: true });
-      vp.removeEventListener('click', onClickCapture, { capture: true });
-    };
+        return true;
+      },
+      move(dx, dy) {
+        if (freePan) {
+          offset.current.x += dx;
+          offset.current.y += dy;
+          paintOffset();
+        } else panScrollChain(scrollers, -dx, -dy);
+      },
+      end() { setDragging(false); },
+    });
   }, [freePan, paintOffset]);
 
   useEffect(() => {
-    if (!iframeRef) return;
+    const vp = viewportRef.current;
+    if (!iframeRef || !vp) return;
+    const scrollers = collectPanScrollers(vp, vp);
     const onMessage = (event: MessageEvent) => {
-      const frameWin = iframeRef.current?.contentWindow;
+      const iframe = iframeRef.current;
+      const frameWin = iframe?.contentWindow;
       if (!frameWin || event.source !== frameWin) return;
       const data = event.data as Partial<IframeGestureMessage> | null;
       if (!data || !data.__atlasHtmlGesture) return;
-      const vp = viewportRef.current;
-      if (!vp) return;
-      if (data.type === 'panMove') {
-        vp.scrollLeft -= Number(data.dx || 0);
-        vp.scrollTop -= Number(data.dy || 0);
+      // The frame reports logical CSS pixels. The scroll container uses displayed pixels.
+      const s = scaleRef.current;
+      if (data.type === 'ready') {
+        frameWin.postMessage({ type: 'panMode', enabled: panModeRef.current, space: spaceHeldRef.current }, '*');
+      } else if (data.type === 'panMove') {
+        panScrollChain(scrollers, -Number(data.dx || 0) * s, -Number(data.dy || 0) * s);
       } else if (data.type === 'wheelZoom') {
-        const s = scaleRef.current;
         const cx = Number(data.clientX || 0) * s - vp.scrollLeft;
         const cy = Number(data.clientY || 0) * s - vp.scrollTop;
         zoomAtAnchor(Number(data.deltaY || 0), cx, cy);
@@ -457,6 +472,10 @@ export function PreviewZoomStage({
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
   }, [iframeRef, zoomAtAnchor]);
+
+  useEffect(() => {
+    iframeRef?.current?.contentWindow?.postMessage({ type: 'panMode', enabled: panMode, space: spaceHeld }, '*');
+  }, [iframeRef, panMode, spaceHeld]);
 
   const vw = vpSize.w || 720;
   const vh = vpSize.h || 420;
@@ -477,10 +496,10 @@ export function PreviewZoomStage({
     innerStyle = isDefault
       ? { width: '100%', height: '100%' }
       : {
-          width: `${scale < 1 ? Math.round(vw / scale) : vw}px`,
-          height: `${scale < 1 ? Math.round(vh / scale) : vh}px`,
-          transform: `scale(${scale})`,
-          transformOrigin: '0 0',
+          width: `${scale < 1 ? Math.ceil(vw / scale) : vw}px`,
+          height: `${scale < 1 ? Math.ceil(vh / scale) : vh}px`,
+          // CSS zoom changes the embedded document's rendering density.
+          zoom: scale,
         };
   } else if (!isDefault) {
     const baseW = baseSize.w || vw;
@@ -514,7 +533,7 @@ export function PreviewZoomStage({
     <span
       ref={viewportRef}
       className={vpClasses}
-      style={freePan ? {overflow:'clip', touchAction:panMode?'none':undefined} : undefined}
+      style={freePan ? {overflow:'clip'} : undefined}
       data-zoomed={!isDefault ? 'true' : undefined}
       data-pan-active={isZoomedOrPan ? 'true' : undefined}
       onKeyDown={(e) => {
@@ -542,13 +561,6 @@ export function PreviewZoomStage({
         >
           {children}
         </span>
-        {(panMode || spaceHeld) && (
-          <span
-            role="application"
-            aria-label={t('preview.zoom.pan')}
-            className={dragging ? 'preview-zoom-pan-overlay is-dragging' : 'preview-zoom-pan-overlay'}
-          />
-        )}
       </span>
     </span>
   );

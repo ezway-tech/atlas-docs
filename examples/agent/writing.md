@@ -8,17 +8,19 @@ order: 1
 
 Copy only the parts you need into a topic under `docs/`, then replace sample content with verified facts.
 
-| Item | Meaning |
-| --- | --- |
-| Library | The directory containing docs, uploads, history, and db.json |
+## What does the terminal display?
+
+The terminal displays the order number. A single fact needs only a sentence.
+
+The next two examples answer different questions about the same order. Pick the one your reader needs.
 
 ## Where does an order go?
 
-The café terminal reaches the order service over a site-to-site VPN. Keep network boundaries and the connection visible.
+The cafÃ© terminal reaches the order service over a site-to-site VPN. Keep network boundaries and the connection visible.
 
 ```d2
 direction: right
-store: Café network {
+store: CafÃ© network {
   pos: POS terminal
   router: VPN router
   pos -> router
@@ -37,7 +39,7 @@ The terminal receives an order number after the service stores the order.
 
 ```mermaid
 sequenceDiagram
-  participant POS as Café terminal
+  participant POS as CafÃ© terminal
   participant API as Order service
   participant DB as Orders database
   POS->>API: Submit order

@@ -12,6 +12,8 @@ import AppHeader from './AppHeader';
 import AppBrand from './AppBrand';
 import ThemeToggle from './ThemeToggle';
 import AppearanceDialog from './AppearanceDialog';
+import {Input} from './ui/controls';
+import {Collapsible} from './ui/patterns';
 import './help.css';
 
 function sections(body: string) {
@@ -44,14 +46,18 @@ function href(url: string, file: string) {
 export default function Help({slug}: {slug?: string}) {
   const [query, setQuery] = useState('');
   const [appearanceOpen, setAppearanceOpen] = useState(false);
+  const [navOpen, setNavOpen] = useState(true);
+  const [tocOpen, setTocOpen] = useState(true);
 
   useEffect(() => {
     void readUiTheme({useSettings: document.documentElement.hasAttribute('data-project-theme')});
   }, []);
 
   useEffect(() => {
-    if (window.matchMedia('(max-width:700px)').matches)
-      document.querySelectorAll('.help-shell details').forEach(d => d.removeAttribute('open'));
+    if (window.matchMedia('(max-width:700px)').matches) {
+      setNavOpen(false);
+      setTocOpen(false);
+    }
   }, []);
 
   const article = docs.find(d => d.slug === slug);
@@ -100,8 +106,7 @@ export default function Help({slug}: {slug?: string}) {
       )}
       <div className="help-grid">
         <aside className="help-nav">
-          <details open>
-            <summary>Browse guides</summary>
+          <Collapsible open={navOpen} onOpenChange={setNavOpen} summary="Browse guides">
             <nav aria-label="Help guides">
               <Link href="/help">Help home</Link>
               {docs.map(d => (
@@ -110,12 +115,12 @@ export default function Help({slug}: {slug?: string}) {
                 </Link>
               ))}
             </nav>
-          </details>
+          </Collapsible>
         </aside>
         <main className="help-main">
           <label className="help-search">
             Search help
-            <input
+            <Input
               type="search"
               value={query}
               onChange={e => setQuery(e.target.value)}
@@ -185,8 +190,7 @@ export default function Help({slug}: {slug?: string}) {
         </main>
         <aside className="help-toc">
           {article && (
-            <details open>
-              <summary>On this page</summary>
+            <Collapsible open={tocOpen} onOpenChange={setTocOpen} summary="On this page">
               <nav>
                 {headings
                   .filter(h => h.level > 1)
@@ -196,7 +200,7 @@ export default function Help({slug}: {slug?: string}) {
                     </a>
                   ))}
               </nav>
-            </details>
+            </Collapsible>
           )}
         </aside>
       </div>
