@@ -1,5 +1,13 @@
 # Changelog
 
+## 6.5.0 — 2026-12-15
+
+- Open **Utilities → Secret Manager** to store credentials in a separate encrypted vault for each local project. Search by key or filter by category and tags.
+- Choose **Insert reference** in Source to link an entry from Markdown. A reference such as `[[secret:demo]]` stores the ID in the document. Open it in Atlas to view the value after unlocking.
+- Use `atlas-docs secret --help` for terminal access. Export an encrypted vault before moving a project. Document ZIP exports contain references only.
+- Atlas checks the backup on writable unlock and saves up to ten encrypted versions per project path after changes. Keep a copy on another device. You need the master password used for that version.
+- Use the shared Filters menu in the resource library and dictionary. Existing Docker deployments should add the new vault backup mount without changing the project volume.
+
 ## 6.4.0 — 2026-12-14
 
 - Turn Markdown tables, CSV, TSV and JSON records into bar, line, area, pie, scatter, heatmap, radar, treemap or Sankey charts. Pick columns, inspect values and copy a Markdown snapshot. Try the examples in Little Café.

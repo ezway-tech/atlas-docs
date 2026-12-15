@@ -14,15 +14,16 @@ Atlas Docs turns local Markdown, API definitions, and structured files into a br
 
 *The Example project (Little Café content). Managed installs open Example or a recent project; new user projects start empty.*
 
-## What's new in 6.4.0
+## What's new in 6.5.0
 
-- Turn Markdown tables, CSV, TSV and JSON records into bar, line, area, pie, scatter, heatmap, radar, treemap or Sankey charts. Pick columns, inspect values and copy a Markdown snapshot. Try the examples in Little Café.
-- Search across hidden and visible columns, filter by field, sort rows and hide columns in simple Markdown tables. Switch between grid, labeled rows and transposed views. Charts follow the table filter and sort order.
-- Save a preview once, enable auto-save or set a project default for that preview type. Restore zoom, layout, table settings and spreadsheet views in this browser without changing the source.
-- Extend previews down the page or enter fullscreen independently. Pan across nested content, zoom HTML, wrap code and fit Mermaid diagrams to the available width.
-- Select text to look up terms, expand definitions and aliases, or continue the same search in documents. Atlas remembers panel, folder and tab choices for each project.
-- Organize traditional libraries up to ten folders deep. Use a project-root `.atlasignore` to skip files during browsing, search and folder imports. Back up ignored documents separately because library ZIP exports omit them and their revisions.
-- Follow the updated agent guide to choose a format, verify units and publish charts with Vega-Lite.
+- Open **Utilities → Secret Manager** to store credentials in a separate encrypted vault for each local project. Search by key or filter by category and tags.
+- Choose **Insert reference** in Source to link an entry from Markdown. A reference such as `[[secret:demo]]` stores the ID in the document. Open it in Atlas to view the value after unlocking.
+- Use `atlas-docs secret --help` for terminal access. Export an encrypted vault before moving a project. Document ZIP exports contain references only.
+- Atlas checks the backup on writable unlock and saves up to ten encrypted versions per project path after changes. Keep a copy on another device. You need the master password used for that version.
+
+![Secret Manager with sample project entries](https://raw.githubusercontent.com/ezway-tech/atlas-docs/main/guides/assets/originals/secret-manager.png)
+
+[Watch the demo](https://github.com/ezway-tech/atlas-docs/releases/download/v6.5.0/atlas-docs-demo.webm) · [Backup locations and recovery](https://github.com/ezway-tech/atlas-docs/blob/main/guides/operations.md#secret-storage-and-cli)
 
 ## Quick start (npm)
 
@@ -182,7 +183,7 @@ npx atlas-docs@latest --data-dir "/absolute/path/to/library"
 Pin a version when you need to stay on a known release:
 
 ```sh
-npx atlas-docs@6.4.0 --data-dir "/absolute/path/to/library"
+npx atlas-docs@6.5.0 --data-dir "/absolute/path/to/library"
 ```
 
 ### Global install

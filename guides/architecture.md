@@ -88,6 +88,8 @@ Markdown supports headings, tables, links, images, Mermaid, and embedded structu
 
 ## Backup and recovery boundaries
 
+The vault API and CLI share the project lock and encrypted record format in `vault.mjs`. Vault writes create independent encrypted snapshots outside the project. A failed snapshot sets `backupFailed` on the response while the committed change remains saved. Document ZIPs keep references only. See [vault recovery](operations.md#secret-storage-and-cli).
+
 ZIP export snapshots library data and includes a versioned archive manifest with hashes. Import validates an archive and runs the same schema checks/migrations as library open before changing the target. An import journal supports interrupted-import recovery. Schema upgrades use a separate full filesystem backup outside the library tree (not limited by the UI ZIP ceiling). See [operations](operations.md).
 
 ## Development verification

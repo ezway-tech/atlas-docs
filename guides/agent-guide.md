@@ -4,6 +4,8 @@
 
 Use this guide when maintaining a project's documentation in Atlas Docs. For changes to Atlas Docs itself, read the [architecture guide](architecture.md).
 
+Keep secret values and master passwords out of documents, screenshots and logs. Preserve existing `[[secret:ID]]` references. Use only IDs provided for this project. Leave `.atlas-vault` and encrypted backup files to Secret Manager.
+
 ## Connect the source repository
 
 Source-checkout example with a confirmed project folder (not a universal default):
