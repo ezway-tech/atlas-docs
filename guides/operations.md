@@ -34,6 +34,32 @@ Example includes Markdown, OpenAPI, SQL, YAML, JSON, media, comments, and histor
 
 Open Example from Projects; it is separate from your own library. Do not seed or import over existing content. To test a newer sample, use a separate temporary registry and libraries directory. The maintenance command `npm run seed:demo` accepts a temporary absolute `DATA_DIR` and refuses a nonempty library. Unset that variable before launching the app, then open the prepared folder through Projects.
 
+## Secret storage and CLI
+
+Use a trusted local machine. Each project can have a separate `.atlas-vault` directory. The master password wraps a random AES-256-GCM key using scrypt. Record contents are encrypted. Folder names, filenames and references are visible. Keep vaults and exported backups out of public repositories. Changing the password rewraps the key. Earlier backup files still require their original password.
+
+From an initialized project root run these commands in a terminal. To select a different project, append `--project PATH`. Source checkouts can replace `atlas-docs` with `node app/src/cli/atlas-docs.mjs` from the repository root and supply the project path.
+
+```sh
+atlas-docs secret init
+atlas-docs secret add
+atlas-docs secret list
+atlas-docs secret edit ID
+atlas-docs secret edit ID --editor
+atlas-docs secret show ID
+atlas-docs secret delete ID
+atlas-docs secret backup ../vault.backup.json
+atlas-docs secret restore ../vault.backup.json
+```
+
+Use an ID or a unique name. Run restore only on an initialized project without a vault. Default editing prompts for individual fields, hides values and writes only encrypted records. The show command requires confirmation before printing plaintext. The terminal may retain output.
+
+For add or edit, `--editor` requires separate confirmation each time. Set `VISUAL` or `EDITOR` to an executable that waits for the file to close, such as `code --wait`. Atlas creates a private temporary JSON file, validates it when the editor exits successfully and encrypts the changes. Keep the ID and existing field keys stable. Invalid input can be corrected or discarded. A conflicting save requires reopening the entry. Atlas removes its temporary files on normal exit and checks for abandoned files on the next interactive secret command. Editor backups, sync, crashes and local history can leave readable copies.
+
+The manager refreshes every five seconds while open. Move or rename encrypted records only within their vault and keep the `.secret.json` suffix. Duplicate IDs block writes. A crash during a write may leave an empty `.atlas-vault.lock` directory at the project root. Verify all writers have stopped and back up the project before removing that empty lock directory.
+
+For Docker, run `docker exec -it CONTAINER atlas-docs secret list --project /libraries/PROJECT`. For a host editor, bind mount the project and run the npm CLI on the host. An editor running inside the container must be installed there.
+
 ## Docker
 
 ### Docker Hub image (end users)

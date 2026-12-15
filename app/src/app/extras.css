@@ -11,7 +11,7 @@
 .md-sql-canvas{height:var(--inline-preview-height,320px);min-height:220px}
 .md-embed{margin:12px 0;border:1px solid var(--line);border-radius:10px;overflow:auto;background:var(--surface)}
 .md-embed.md-openapi{max-height:var(--inline-preview-height,70vh)}
-.md-code-monaco .md-monaco{border-top:1px solid var(--line)}
+.md-code-monaco .md-monaco{border-top:1px solid var(--line);background:var(--surface);color:var(--ink)}
 .md-monaco .monaco-editor,.md-monaco .overflow-guard{border-radius:0 0 8px 8px}
 .top-actions a:not(.top-help){display:flex;align-items:center;padding:8px;border-radius:8px;color:var(--body)}
 .top-actions a:not(.top-help):hover,.top-actions a.on{background:var(--soft)}

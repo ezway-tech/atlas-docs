@@ -259,6 +259,15 @@ function installFrameGestures(bind, bindMouse, collect, scroll) {
   }, true);
   addEventListener('keyup', event => { if (event.code === 'Space') space = false; }, true);
   addEventListener('blur', () => { space = false; });
+  let pointerFrame = 0;
+  let pointer;
+  addEventListener('pointermove', event => {
+    pointer = { clientX: event.clientX, clientY: event.clientY };
+    if (!pointerFrame) pointerFrame = requestAnimationFrame(() => {
+      pointerFrame = 0;
+      send('zoomPointer', pointer);
+    });
+  }, true);
   bindMouse(root, { start, move, end });
   bind(root, {
     start: event => event.pointerType === 'touch' && start(event),

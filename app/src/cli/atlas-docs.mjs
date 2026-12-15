@@ -12,9 +12,14 @@ import {runUpdate, maybeNotifyUpdate} from './commands/update.mjs';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, path.basename(here) === 'bin' ? '..' : '../..');
 try {
-  const options = parseOptions(process.argv.slice(2));
+  const options = process.argv[2] === 'secret'
+    ? {command: 'secret'}
+    : parseOptions(process.argv.slice(2));
   const manifest = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8'));
-  if (options.help) printHelp();
+  if (options.command === 'secret') {
+    const {runSecret} = await import('./commands/secret.mjs');
+    await runSecret(process.argv.slice(3));
+  } else if (options.help) printHelp();
   else if (options.version) console.log(manifest.version);
   else if (options.command === 'library') await runLibrary(options.libraryArgs, options.cwd || process.cwd());
   else if (options.command === 'doctor') await runDoctor(root, options, manifest);

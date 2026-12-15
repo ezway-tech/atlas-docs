@@ -100,6 +100,7 @@ try {
   const cli = path.join(pkg, 'bin/atlas-docs.mjs');
   assert.match(capture(npmArgs(['exec', '--offline', '--prefix', installed, '--', 'atlas-docs', '--version'])), new RegExp(version.replaceAll('.', '\\.')));
   assert.match(capture([cli, '--help']), /--data-dir/);
+  assert.match(capture([cli, 'secret', '--help']), /--editor/);
   assert.deepEqual(await readdir(cwd), [], 'help and version must not create data');
   const packedFiles = await files(pkg);
   assert.ok(packedFiles.includes('runtime/.next-npm-release/BUILD_ID'));

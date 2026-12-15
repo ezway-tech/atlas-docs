@@ -117,7 +117,7 @@ export async function loadPreview(
       addEventListener('message', event => {
         const frame = preview.contentWindow;
         if (event.source === parent && ['panMode','panDrag','panEnd'].includes(event.data?.type)) frame.postMessage(event.data, '*');
-        else if (event.source === frame && event.data?.__atlasHtmlGesture) parent.postMessage(event.data, '*');
+        else if (event.source === frame && (event.data?.__atlasHtmlGesture||typeof event.data?.atlasSecret==='string')) parent.postMessage(event.data, '*');
       });
     </script>`;
     const child = document.createElement('iframe');
@@ -128,6 +128,22 @@ export async function loadPreview(
       noNetwork +
       '">' +
       template.innerHTML +
+      String.raw`<script>(()=>{
+        const walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
+        const nodes=[];
+        while(walker.nextNode())nodes.push(walker.currentNode);
+        for(const node of nodes){
+          if(node.parentElement.closest('script,style,textarea,code,pre,a,button'))continue;
+          const text=node.data,parts=[];let offset=0;
+          for(const m of text.matchAll(/\[\[secret:([\w-]{1,80}(?:\.[\w-]{1,80})?)\]\]/g)){
+            const button=document.createElement('button');
+            button.type='button';button.textContent='🔐 '+(m[1].split('.')[1]||'Secret');
+            button.onclick=e=>{if(e.isTrusted)parent.postMessage({atlasSecret:m[1]},'*')};
+            parts.push(text.slice(offset,m.index),button);offset=m.index+m[0].length;
+          }
+          if(offset)node.replaceWith(...parts,text.slice(offset));
+        }
+      })()</script>` +
       '<script>' + frameGestureScript + '</script>';
     result.frame =
       '<meta http-equiv="Content-Security-Policy" content="' +

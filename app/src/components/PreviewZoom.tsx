@@ -147,7 +147,7 @@ export function PreviewZoomControls({
 
 export type IframeGestureMessage = {
   __atlasHtmlGesture: true;
-  type: 'ready' | 'panStart' | 'panTrack' | 'panMove' | 'panEnd' | 'wheelZoom';
+  type: 'ready' | 'panStart' | 'panTrack' | 'panMove' | 'panEnd' | 'wheelZoom' | 'zoomPointer';
   id?: number;
   dx?: number;
   dy?: number;
@@ -288,11 +288,11 @@ export function PreviewZoomStage({
   const contentRef = useRef<HTMLSpanElement | null>(null);
   const stageRef = useRef<HTMLSpanElement>(null);
   const offset = useRef({x:0,y:0});
-  const anchor = useRef<{x:number;y:number;localX:number;localY:number} | null>(null);
+  const pointer = useRef<{x:number;y:number} | null>(null);
   const paintOffset = useCallback(() => {
     if (stageRef.current) stageRef.current.style.translate = offset.current.x + 'px ' + offset.current.y + 'px';
   }, []);
-  const pendingScrollRef = useRef<{ left: number; top: number } | null>(null);
+  const previous = useRef({scale, left:0, top:0, width:0, height:0});
   const scaleRef = useRef(scale);
   scaleRef.current = scale;
   useFrameMousePan(iframeRef, scaleRef);
@@ -314,19 +314,10 @@ export function PreviewZoomStage({
       const oldScale = scaleRef.current;
       const nextScale = stepPreviewZoom(oldScale, deltaY < 0 ? 1.15 : 1 / 1.15);
       if (nextScale === oldScale) return;
-      const ratio = nextScale / oldScale;
-      if (freePan && contentRef.current) {
-        const rect = contentRef.current.getBoundingClientRect();
-        const frame = vp.getBoundingClientRect();
-        const x = anchorX + frame.left, y = anchorY + frame.top;
-        anchor.current = {x,y,localX:(x-rect.left)/oldScale,localY:(y-rect.top)/oldScale};
-      } else pendingScrollRef.current = {
-        left: (vp.scrollLeft + anchorX) * ratio - anchorX,
-        top: (vp.scrollTop + anchorY) * ratio - anchorY,
-      };
+      pointer.current = {x:anchorX,y:anchorY};
       onScaleChange(() => nextScale);
     },
-    [onScaleChange, freePan],
+    [onScaleChange],
   );
 
   useEffect(() => {
@@ -368,24 +359,38 @@ export function PreviewZoomStage({
     return () => ro.disconnect();
   }, [mode, children, scale, fluidContent]);
 
-  useLayoutEffect(() => {
-    const target = anchor.current;
-    const rect = contentRef.current?.getBoundingClientRect();
-    if (!target || !rect) return;
-    offset.current.x += target.x - rect.left - target.localX * scale;
-    offset.current.y += target.y - rect.top - target.localY * scale;
-    paintOffset();
-    anchor.current = null;
-  }, [scale, paintOffset]);
-
-  useEffect(() => {
-    const pending = pendingScrollRef.current;
-    const vp = viewportRef.current;
-    if (!pending || !vp) return;
-    pendingScrollRef.current = null;
-    vp.scrollLeft = Math.max(0, pending.left);
-    vp.scrollTop = Math.max(0, pending.top);
+  // All scale changes (toolbar, keyboard and wheel) use the same viewport point.
+  // Save the old origin before the browser can clamp scrolling on zoom-out.
+  const rememberOrigin = useCallback(() => {
+    const vp = viewportRef.current, stage = stageRef.current;
+    if (!vp || !stage) return;
+    previous.current = {
+      scale, width:vp.clientWidth, height:vp.clientHeight,
+      left:stage.offsetLeft + offset.current.x - vp.scrollLeft,
+      top:stage.offsetTop + offset.current.y - vp.scrollTop,
+    };
   }, [scale]);
+  useLayoutEffect(() => {
+    const vp = viewportRef.current, stage = stageRef.current;
+    if (!vp || !stage) return;
+    const old = previous.current;
+    if (old.scale !== scale) {
+      const point = pointer.current;
+      const x = point && point.x >= 0 && point.x <= old.width ? point.x : old.width / 2;
+      const y = point && point.y >= 0 && point.y <= old.height ? point.y : old.height / 2;
+      const ratio = scale / old.scale;
+      const left = x - (x - old.left) * ratio - stage.offsetLeft;
+      const top = y - (y - old.top) * ratio - stage.offsetTop;
+      if (freePan) {
+        offset.current = {x:left,y:top};
+        paintOffset();
+      } else {
+        vp.scrollLeft = -left;
+        vp.scrollTop = -top;
+      }
+    }
+    rememberOrigin();
+  }, [scale, freePan, paintOffset, rememberOrigin, vpSize, baseSize, fluidHeight]);
 
   useEffect(() => {
     const vp = viewportRef.current;
@@ -441,11 +446,12 @@ export function PreviewZoomStage({
           offset.current.x += dx;
           offset.current.y += dy;
           paintOffset();
+          rememberOrigin();
         } else panScrollChain(scrollers, -dx, -dy);
       },
       end() { setDragging(false); },
     });
-  }, [freePan, paintOffset]);
+  }, [freePan, paintOffset, rememberOrigin]);
 
   useEffect(() => {
     const vp = viewportRef.current;
@@ -463,10 +469,12 @@ export function PreviewZoomStage({
         frameWin.postMessage({ type: 'panMode', enabled: panModeRef.current, space: spaceHeldRef.current }, '*');
       } else if (data.type === 'panMove') {
         panScrollChain(scrollers, -Number(data.dx || 0) * s, -Number(data.dy || 0) * s);
-      } else if (data.type === 'wheelZoom') {
+      } else if (data.type === 'wheelZoom' || data.type === 'zoomPointer') {
         const cx = Number(data.clientX || 0) * s - vp.scrollLeft;
         const cy = Number(data.clientY || 0) * s - vp.scrollTop;
-        zoomAtAnchor(Number(data.deltaY || 0), cx, cy);
+        if (!Number.isFinite(cx) || !Number.isFinite(cy)) return;
+        if (data.type === 'zoomPointer') pointer.current = {x:cx,y:cy};
+        else zoomAtAnchor(Number(data.deltaY || 0), cx, cy);
       }
     };
     window.addEventListener('message', onMessage);
@@ -481,6 +489,8 @@ export function PreviewZoomStage({
   const vh = vpSize.h || 420;
   const isDefault = scale === 1;
   const isZoomedOrPan = !isDefault || panMode || spaceHeld;
+  // Growing the viewport with its content leaves no scroll range for the vertical anchor.
+  const unscaledHeight = (fluidContent && fluidHeight) || baseSize.h;
 
   let stageStyle: React.CSSProperties | undefined;
   let innerStyle: React.CSSProperties | undefined;
@@ -503,7 +513,7 @@ export function PreviewZoomStage({
         };
   } else if (!isDefault) {
     const baseW = baseSize.w || vw;
-    const baseH = (fluidContent ? fluidHeight : baseSize.h) || baseSize.h || vh;
+    const baseH = unscaledHeight || vh;
     const virtualW = fluidContent && scale < 1 ? Math.round(vw / scale) : baseW;
     const scaledW = Math.max(1, Math.ceil(virtualW * scale));
     const scaledH = Math.max(1, Math.ceil(baseH * scale));
@@ -532,8 +542,14 @@ export function PreviewZoomStage({
   return (
     <span
       ref={viewportRef}
+      onScroll={rememberOrigin}
+      onPointerMove={e=>{
+        const rect=e.currentTarget.getBoundingClientRect();
+        pointer.current={x:e.clientX-rect.left,y:e.clientY-rect.top};
+      }}
       className={vpClasses}
-      style={freePan ? {overflow:'clip'} : undefined}
+      style={freePan ? {overflow:'clip'} : mode === 'content' && scale > 1 && unscaledHeight
+        ? {height:unscaledHeight} : undefined}
       data-zoomed={!isDefault ? 'true' : undefined}
       data-pan-active={isZoomedOrPan ? 'true' : undefined}
       onKeyDown={(e) => {

@@ -178,6 +178,7 @@ export default function SourceEditor({value,onChange,apiRef,dark,lang='markdown'
   },[fontSize]);
 
   return <Monaco
+    loading={readOnly?<pre style={{width:'100%',height:'100%',overflow:'hidden',background:'var(--surface)',color:'var(--ink)'}}>{value.slice(0,4000)}</pre>:t('common.loading')}
     value={value}
     language={monacoLang}
     theme={monacoTheme}

@@ -254,6 +254,32 @@ test('Markdown preview height and fullscreen are independent',async({page})=>{
  await expect(sqlZoom).not.toHaveText(scale!);
 });
 
+test('toolbar zoom keeps the last pointer location in each code and HTML preview',async({page})=>{
+ await page.goto('/?inline-preview');
+ for(const card of [
+  page.locator('.expandable-preview').filter({hasText:'Line 50'}),
+  page.locator('.expandable-preview').filter({has:page.locator('iframe')}),
+ ]){
+  const viewport=card.locator('.preview-zoom-viewport');
+  if(await card.locator('iframe').count()){
+   await expect(card.frameLocator('iframe').frameLocator('iframe').getByRole('textbox')).toBeVisible();
+  }
+  await viewport.scrollIntoViewIfNeeded();
+  const bounds=(await viewport.boundingBox())!;
+  const x=Math.round(bounds.width*.72),y=Math.round(bounds.height*.28);
+  await page.mouse.move(bounds.x+x,bounds.y+y);
+  const error=(scale:number)=>viewport.evaluate((el,{x,y,scale})=>
+   Math.max(Math.abs(el.scrollLeft-x*(scale-1)),Math.abs(el.scrollTop-y*(scale-1))),{x,y,scale});
+  const plus=card.getByRole('button',{name:'Phóng lớn',exact:true});
+  await plus.click();
+  await expect.poll(()=>error(1.2)).toBeLessThan(2);
+  await plus.click();
+  await expect.poll(()=>error(1.44)).toBeLessThan(2);
+  await card.locator('.preview-zoom-btn').first().click();
+  await expect.poll(()=>error(1.2)).toBeLessThan(2);
+ }
+});
+
 test('HTML zoom updates the iframe rendering density and keeps gestures aligned',async({page})=>{
  await page.goto('/?inline-preview');
  const card=page.locator('.expandable-preview').filter({has:page.locator('iframe')});

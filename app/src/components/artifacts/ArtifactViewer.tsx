@@ -1,4 +1,5 @@
 'use client';
+import {openSecrets} from '../SecretManager';
 import TableChart from '../TableChart';
 import {readData} from '@/lib/table-chart';
 import {useHasView,useViewState} from '../ViewMemory';
@@ -117,6 +118,10 @@ export default function ArtifactViewer({
       if (event.source !== frame.current?.contentWindow) return;
       const el=frame.current;
       if(!el||!event.source)return;
+      const ref=event.data?.atlasSecret;
+      if(data?.engine==='html'&&typeof ref==='string'&&/^[\w-]{1,80}(?:\.[\w-]{1,80})?$/.test(ref)){
+        openSecrets({reference:ref});return;
+      }
       if(event.data?.action==='sheetView'&&data?.engine==='sheets'&&tracked){
         const {sheet,filter,sort,dir}=event.data;
         if(typeof sheet==='string'&&typeof filter==='string'&&(!sort||typeof sort==='string')){

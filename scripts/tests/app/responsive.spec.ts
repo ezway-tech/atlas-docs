@@ -100,6 +100,61 @@ test.beforeEach(async({page})=>{
  await mockApi(page);
 });
 
+test('reader preserves interactive previews and tracks headings across workspace actions',async({page})=>{
+ await page.setViewportSize({width:1440,height:900});
+ const raw=['# Welcome','```html','<input value="Overview">','```','```powershell','Get-Date','```',
+  ...Array.from({length:40},(_,i)=>'## Section '+i+'\n\nParagraph '+i+'\n')].join('\n');
+ const doc={id:'start/welcome',title:'Welcome',category:'start',kind:'md',updatedAt:'2026-11-04',raw,content:raw,headings:extractHeadings(raw)};
+ const other={...doc,id:'start/other',title:'Other',raw:'# Other',content:'# Other',headings:extractHeadings('# Other')};
+ let release!:()=>void;
+ const pending=new Promise<void>(resolve=>{release=resolve;});
+ await page.route('**/api/docs',route=>route.fulfill({json:[doc,other]}));
+ await page.route('**/api/docs/start/welcome',route=>route.fulfill({json:doc}));
+ await page.route('**/api/docs/start/other',async route=>{await pending;await route.fulfill({json:other});});
+ await page.goto('/docs/start/welcome');
+ const reader=page.locator('.reader');
+ const input=reader.frameLocator('iframe').frameLocator('iframe').locator('input');
+ const editor=await reader.locator('.monaco-editor').elementHandle();
+ await input.fill('Detail');
+ const stable=async()=>{
+  await expect(input).toHaveValue('Detail');
+  expect(await editor!.evaluate(node=>node.isConnected)).toBe(true);
+ };
+ const arrow=page.locator('.folder-node .arrow').first();
+ for(const button of [arrow,arrow,page.locator('.panel-left-toggle'),page.locator('.panel-left-toggle'),
+  page.getByRole('tab',{name:/Bình luận/}),page.getByRole('tab',{name:'Mục lục'})]){
+  await button.click();
+  await stable();
+ }
+ await reader.locator('h1').first().click();
+ await page.keyboard.press('Control+f');
+ await page.locator('.find-bar input').fill('Paragraph 5');
+ await expect(reader.locator('.find-current')).toHaveText('Paragraph 5');
+ await page.keyboard.press('Escape');
+ await stable();
+ const toc=page.locator('.toc-tree a');
+ await toc.filter({hasText:/^Section 11$/}).click();
+ await expect.poll(()=>reader.locator('#section-11').evaluate(el=>Math.round(el.getBoundingClientRect().top-el.closest('.reader')!.getBoundingClientRect().top))).toBe(20);
+ await expect(page.locator('.toc-tree a.active')).toHaveText('Section 11');
+ await reader.locator('#section-20').evaluate(el=>el.scrollIntoView({behavior:'instant'}));
+ await expect(page.locator('.toc-tree a.active')).toHaveText('Section 20');
+ await stable();
+ await page.locator('.breadcrumbs button').filter({hasText:/Lịch sử|History/}).click();
+ await expect(page.getByRole('dialog')).toBeVisible();
+ await page.keyboard.press('Escape');
+ await stable();
+ await page.locator('.sidebar a[href="/docs/start/other"]').click();
+ try{
+  await expect(reader).toHaveAttribute('aria-busy','true');
+  await expect(reader).toHaveAttribute('inert','');
+  await stable();
+ }finally{release();}
+ await expect(reader.locator('.reader-inner > h1')).toHaveText('Other');
+ await expect(reader).toHaveAttribute('aria-busy','false');
+ await expect(reader.locator('iframe')).toHaveCount(0);
+ expect(await reader.evaluate(el=>el.scrollTop)).toBe(0);
+});
+
 test('remembers desktop panels, tab and collapsed tree across reloads',async({page})=>{
  await page.setViewportSize({width:1440,height:900});
  await page.goto('/docs/start/welcome');

@@ -466,8 +466,14 @@ export function panZoomStage(node, options = {}) {
     apply();
   }
 
+  let lastPointer;
+  viewport.addEventListener('pointermove', event => {
+    const rect = viewport.getBoundingClientRect();
+    lastPointer = { x: event.clientX - rect.left, y: event.clientY - rect.top };
+  });
   function zoomAt(factor, anchor) {
-    const pt = anchor || { x: viewport.clientWidth / 2, y: viewport.clientHeight / 2 };
+    if (anchor) lastPointer = anchor;
+    const pt = lastPointer || { x: viewport.clientWidth / 2, y: viewport.clientHeight / 2 };
     const next = Math.min(5, Math.max(0.1, scale * factor));
     const ratio = next / scale;
     scale = next;

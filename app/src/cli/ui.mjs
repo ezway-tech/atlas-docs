@@ -16,6 +16,7 @@ export function printHelp() {
 
 Usage:
   atlas-docs [start] [options]
+  atlas-docs secret --help
   atlas-docs library use <path>
   atlas-docs library info
   atlas-docs update [--check]

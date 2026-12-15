@@ -1,4 +1,6 @@
 'use client';
+import {SecretButton} from './SecretManager';
+import {secretReferences} from '@/lib/secret-references';
 import {Button as UiButton} from './ui/controls';
 import {ViewDocument,BlockView,useViewState} from './ViewMemory';
 import {indexPreviews,type Inventory} from '@/lib/preview-views';
@@ -115,7 +117,8 @@ function FenceMonaco({value,language,dark,expanded,wrap}:{wrap:boolean;value:str
   const apiRef=useRef<EditorRef|null>(null);
   const {scale}=useUiAppearance();
   const contentHeight=embedHeight(value,Infinity,120,Math.round(18*scale));
-  return <div className="md-monaco"><SourceEditor value={value} onChange={()=>{}} apiRef={apiRef} wordWrap={wrap} dark={dark} language={language} readOnly height={expanded?'100cqh':`min(${contentHeight}, var(--inline-preview-height, 360px))`}/></div>;
+  const height=expanded?'100cqh':`min(${contentHeight}, var(--inline-preview-height, 360px))`;
+  return <div className="md-monaco" style={{height}}><SourceEditor value={value} onChange={()=>{}} apiRef={apiRef} wordWrap={wrap} dark={dark} language={language} readOnly height={height}/></div>;
 }
 
 function SqlBlock({value,dark}:{value:string;dark:boolean}){
@@ -201,50 +204,73 @@ function resolveDocHref(docId:string,href:string){
   return '/docs/'+id;
 }
 
+type Annotations={comments:Comment[];activeId?:string|null;onComment?:(id:string)=>void;findBlock?:string};
+const AnnotationContext=React.createContext<Annotations>({comments:[]});
+function annotated(tag:'p'|'h1'|'h2'|'h3'|'li'|'blockquote'){
+  return function Annotated({children,node,...rest}:any){
+    const {comments,activeId,onComment,findBlock}=React.useContext(AnnotationContext);
+    const {t}=useLocale();
+    const text=plain(children),id=blockId(text);
+    const found=comments.filter(c=>c.blockId===id||(!!c.quote&&text.includes(c.quote))),active=found.some(c=>c.id===activeId);
+    const result=highlight(children,found,onComment||(()=>{}),t('reader.commentGoTo'));
+    const pins=onComment&&found.length>0?<span className="comment-pins">{found.map((c,i)=><Tooltip key={c.id} content={t('reader.commentPin',{n:i+1})}><UiButton type="button" onClick={()=>onComment(c.id)} aria-label={t('reader.commentPin',{n:i+1})} className={c.id===activeId?'focused':''}><MessageCircle size={13}/>{i+1}</UiButton></Tooltip>)}</span>:null;
+    const props={...rest,'data-block':id,className:`md-block ${found.length?'has-comment':''} ${active?'active-comment':''} ${id===findBlock?'find-current':''}`};
+    const Tag=tag;
+    return <Tag {...props}>{result}{pins}</Tag>;
+  };
+}
+
 export default function Markdown({content,docId,viewScope,comments=[],activeId,onComment,findBlock,dark=false }:{content:string;docId:string;viewScope?:string;comments?:Comment[];activeId?:string|null;onComment?:(id:string)=>void;findBlock?:string;dark?:boolean}){
   const {t}=useLocale();
-  const annotate=(tag:'p'|'h1'|'h2'|'h3'|'li'|'blockquote',children:React.ReactNode,rest:Record<string,unknown>)=>{const text=plain(children),id=blockId(text);const found=comments.filter(c=>c.blockId===id||(!!c.quote&&text.includes(c.quote))),active=found.some(c=>c.id===activeId);const result=highlight(children,found,onComment||(()=>{}),t('reader.commentGoTo'));const pins=onComment&&found.length>0?<span className="comment-pins">{found.map((c,i)=><Tooltip key={c.id} content={t('reader.commentPin',{n:i+1})}><UiButton type="button" onClick={()=>onComment(c.id)} aria-label={t('reader.commentPin',{n:i+1})} className={c.id===activeId?'focused':''}><MessageCircle size={13}/>{i+1}</UiButton></Tooltip>)}</span>:null;const props={...rest,'data-block':id,className:`md-block ${found.length?'has-comment':''} ${active?'active-comment':''} ${id===findBlock?'find-current':''}`};switch(tag){case'p':return <p {...props}>{result}{pins}</p>;case'h1':return <h1 {...props}>{result}{pins}</h1>;case'h2':return <h2 {...props}>{result}{pins}</h2>;case'h3':return <h3 {...props}>{result}{pins}</h3>;case'li':return <li {...props}>{result}{pins}</li>;default:return <blockquote {...props}>{result}{pins}</blockquote>;}};
+  const annotations=React.useMemo(()=>({comments,activeId,onComment,findBlock}),[comments,activeId,onComment,findBlock]);
+  // Search and comment updates must not replace embedded frames or editors.
   const blocks=React.useMemo<Inventory>(()=>new Map(),[content,docId]);
-  const remember=(render:(props:any)=>React.ReactNode)=>function Embedded(props:any){
-    return <BlockView offset={props.node?.position?.start?.offset}>{render(props)}</BlockView>;
-  };
-  const components={
-    p:({children,...rest}:any)=>annotate('p',children,rest),
-    h1:({children,...rest}:any)=>annotate('h1',children,rest),
-    h2:({children,...rest}:any)=>annotate('h2',children,rest),
-    h3:({children,...rest}:any)=>annotate('h3',children,rest),
-    li:({children,...rest}:any)=>annotate('li',children,rest),
-    blockquote:({children,...rest}:any)=>annotate('blockquote',children,rest),
-    table:remember(({children})=><ReadingTable>{children}</ReadingTable>),
-    pre:remember(({children})=>{
-      const code=children as React.ReactElement<{children:React.ReactNode;className?:string}>;
-      if(React.isValidElement(code)){
-        const lang=code.props.className?.replace('language-',''),source=String(code.props.children||'').trimEnd();
-        if(lang==='artifact'){
-          try{
-            const spec=JSON.parse(source);
-            if(typeof spec.name==='string'&&typeof spec.src==='string'&&viewerFor(spec.name)){
-              const src=/^\/api\/media\/[0-9a-f-]{36}$/i.test(spec.src)?withMediaSession(spec.src,peekAtlasSession()||{}):
-                /^\/api\/docs\/project\/(?:[\w~.% -]+\/)*[\w~.% -]+$/.test(spec.src)?spec.src+'?bytes=1':projectFile('/api/docs/'+docId,spec.src);
-              const preview=<ArtifactViewer name={spec.name} src={src} dark={dark} inlineResizable/>;
-              return spec.collapsed===true?<Collapsible className="artifact-collapsible" summary={spec.name}>{preview}</Collapsible>:preview;
-            }
-          }catch{/* Keep incomplete embed definitions readable while editing. */}
+  const tree=React.useMemo(()=>{
+    const remember=(render:(props:any)=>React.ReactNode)=>function Embedded(props:any){
+      return <BlockView offset={props.node?.position?.start?.offset}>{render(props)}</BlockView>;
+    };
+    const components={
+      p:annotated('p'),
+      h1:annotated('h1'),
+      h2:annotated('h2'),
+      h3:annotated('h3'),
+      li:annotated('li'),
+      blockquote:annotated('blockquote'),
+      table:remember(({children})=><ReadingTable>{children}</ReadingTable>),
+      pre:remember(({children})=>{
+        const code=children as React.ReactElement<{children:React.ReactNode;className?:string}>;
+        if(React.isValidElement(code)){
+          const lang=code.props.className?.replace('language-',''),source=String(code.props.children||'').trimEnd();
+          if(lang==='artifact'){
+            try{
+              const spec=JSON.parse(source);
+              if(typeof spec.name==='string'&&typeof spec.src==='string'&&viewerFor(spec.name)){
+                const src=/^\/api\/media\/[0-9a-f-]{36}$/i.test(spec.src)?withMediaSession(spec.src,peekAtlasSession()||{}):
+                  /^\/api\/docs\/project\/(?:[\w~.% -]+\/)*[\w~.% -]+$/.test(spec.src)?spec.src+'?bytes=1':projectFile('/api/docs/'+docId,spec.src);
+                const preview=<ArtifactViewer name={spec.name} src={src} dark={dark} inlineResizable/>;
+                return spec.collapsed===true?<Collapsible className="artifact-collapsible" summary={spec.name}>{preview}</Collapsible>:preview;
+              }
+            }catch{/* Keep incomplete embed definitions readable while editing. */}
+          }
+          if(lang&&['vega','vega-lite','html','svg','dot','bpmn','geojson','csv','tsv','excalidraw'].includes(lang))return <ArtifactViewer name={'preview.'+lang} source={source} dark={dark} inlineResizable/>;
         }
-        if(lang&&['vega','vega-lite','html','svg','dot','bpmn','geojson','csv','tsv','excalidraw'].includes(lang))return <ArtifactViewer name={'preview.'+lang} source={source} dark={dark} inlineResizable/>;
-      }
-      return React.isValidElement(code)?<Code language={code.props.className?.replace('language-','')||'text'} dark={dark}>{code.props.children}</Code>:<ExpandablePreview title="TEXT" inlineResizable>{()=><div className="code-block"><pre>{children}</pre></div>}</ExpandablePreview>;
-    }),
-    a:({href,children}:any)=>{
-      const docs=folderLink(docId,String(href||''))||resolveDocHref(docId,String(href||''));
-      if(docs)return <Link href={docs}>{children}</Link>;
-      const session=peekAtlasSession();
-      const url=withMediaSession(String(href||''),session||{});
-      return <a href={url} target={url.startsWith('http')?'_blank':undefined} rel="noreferrer">{children}</a>;
-    },
-    img:remember(({src,alt})=>{const session=peekAtlasSession();const mediaSrc=folderLink(docId,String(src||''),true)||withMediaSession(String(src||''),session||{});const altText=String(alt||t('reader.imageAltDefault'));return <MarkdownImage mediaSrc={mediaSrc} altText={altText} alt={alt} zoomLabel={alt?t('reader.zoomImageNamed',{alt:String(alt)}):t('reader.zoomImage')} expandLabel={t('reader.zoomFullscreen')}/>;}),
-    code:({children,className,...rest}:any)=><code className={className} {...rest}>{children}</code>
-  };
-  const wiki=markdownWiki(content);
-  return <article className="markdown-body"><ViewDocument scope={viewScope} doc={docId} blocks={blocks}><ReactMarkdown remarkPlugins={[remarkGfm]} rehypePlugins={[rehypeSlug,indexPreviews(blocks)]} components={components}>{wiki}</ReactMarkdown></ViewDocument></article>;
+        return React.isValidElement(code)?<Code language={code.props.className?.replace('language-','')||'text'} dark={dark}>{code.props.children}</Code>:<ExpandablePreview title="TEXT" inlineResizable>{()=><div className="code-block"><pre>{children}</pre></div>}</ExpandablePreview>;
+      }),
+      a:({href,children}:any)=>{
+        if(typeof href==='string'&&href.startsWith('#atlas-vault='))return <SecretButton reference={href.slice(13)}/>;
+        const docs=folderLink(docId,String(href||''))||resolveDocHref(docId,String(href||''));
+        if(docs)return <Link href={docs}>{children}</Link>;
+        const session=peekAtlasSession();
+        const url=withMediaSession(String(href||''),session||{});
+        return <a href={url} target={url.startsWith('http')?'_blank':undefined} rel="noreferrer">{children}</a>;
+      },
+      img:remember(({src,alt})=>{const session=peekAtlasSession();const mediaSrc=folderLink(docId,String(src||''),true)||withMediaSession(String(src||''),session||{});const altText=String(alt||t('reader.imageAltDefault'));return <MarkdownImage mediaSrc={mediaSrc} altText={altText} alt={alt} zoomLabel={alt?t('reader.zoomImageNamed',{alt:String(alt)}):t('reader.zoomImage')} expandLabel={t('reader.zoomFullscreen')}/>;}),
+      code:({children,className,...rest}:any)=><code className={className} {...rest}>{children}</code>
+    };
+    const wiki=markdownWiki(content);
+    return <ReactMarkdown remarkPlugins={[remarkGfm]} rehypePlugins={[rehypeSlug,indexPreviews(blocks),secretReferences]} components={components}>{wiki}</ReactMarkdown>;
+  },[blocks,content,docId,dark,t]);
+  return <article className="markdown-body"><ViewDocument scope={viewScope} doc={docId} blocks={blocks}>
+    <AnnotationContext.Provider value={annotations}>{tree}</AnnotationContext.Provider>
+  </ViewDocument></article>;
 }

@@ -127,6 +127,16 @@ Open a file from an in-place project tree or select an upload in Resources. Use 
 - Jupyter displays saved cells with a heading outline, code/output toggles, and code copy. Vega and Vega-Lite support chart interaction and image export.
 - MP4, WebM, MP3 and WAV use the media player. Playback depends on browser codec support. Rotate glTF, GLB or STL models by dragging, switch wireframe/grid/camera presets, or double-click to reset. GeoJSON displays a searchable feature list, local geometry, and feature properties.
 
+## Secret Manager
+
+Open **Utilities → Secret Manager** in a local workspace. Choose a master password of at least 12 characters. Keep it safe. Atlas cannot recover a forgotten password. Use **Lock** when you leave. The vault locks after 15 minutes without vault activity. Switching projects or reloading the page also requires another unlock.
+
+Choose a template or start blank. Add fields, change their labels and types, and use the arrows to reorder them. Set **Folder** to a path such as `work/database`. Folder and file names are visible on disk, so keep confidential information out of them. Saving a template copies the field definitions without the values or notes. Save the entry separately.
+
+In the source editor, choose **Insert reference**, select an entry and insert the whole entry or a single field. You can also copy a reference from the manager. Use `[[secret:demo]]` or `[[secret:demo.password]]` in Markdown, a table cell or the visible text of an HTML preview. Replace the example IDs with the ones Atlas provides. Custom fields have stable keys that can differ from their labels. Opening a reference displays an Atlas dialog. Embedded scripts do not receive secret values. Copying a value places it on the system clipboard. Clipboard history may retain it.
+
+**Export encrypted vault** saves a separate backup. The document ZIP contains references only. To restore the vault, open Secret Manager in an initialized project without a vault, choose **Restore vault**, and enter the password used when you made the backup. Full filesystem backups include the hidden `.atlas-vault` folder. Deleting a project from disk also deletes its vault.
+
 ## Project dictionary
 
 Open **Utilities → Project dictionary** to find, add, edit, or delete terms. Each term has a name and definition. Add aliases such as abbreviations, a topic, a usage example, or a related document when helpful. Multiple terms can share an alias. Search by name, alias, or definition. Combine a topic filter with **Without a linked document** to find entries to complete. Use **Recently updated** to see recent edits first. Older entries without an update date appear last in this view.

@@ -120,9 +120,11 @@ export default function ZoomLayer({image,svg,onClose,initialMode='fullscreen'}:P
     requestAnimationFrame(run);
   },[fit,syncNatural]);
 
+  const pointer=useRef<{x:number;y:number}|null>(null);
   const zoomAt=useCallback((factor:number,point?:{x:number;y:number})=>{
     const el=frame.current;if(!el)return;
-    const anchor=point||{x:el.clientWidth/2,y:el.clientHeight/2};
+    if(point)pointer.current=point;
+    const anchor=pointer.current||{x:el.clientWidth/2,y:el.clientHeight/2};
     fitMode.current=false;
     setView(v=>zoomView(v,factor,anchor));
   },[]);
@@ -130,6 +132,7 @@ export default function ZoomLayer({image,svg,onClose,initialMode='fullscreen'}:P
   const bindFrame=useCallback((el:HTMLDivElement|null)=>{
     frameCleanup.current?.();
     frameCleanup.current=null;
+    pointer.current=null;
     frame.current=el;if(!el)return;
     const onWheel=(e:WheelEvent)=>{
       e.preventDefault();
@@ -176,7 +179,10 @@ export default function ZoomLayer({image,svg,onClose,initialMode='fullscreen'}:P
         <UiButton aria-label={mode==='medium'?t('preview.zoom.fullscreen'):t('preview.zoom.medium')} onClick={()=>{fitMode.current=true;setMode(v=>v==='medium'?'fullscreen':'medium');scheduleFit();}}>{mode==='medium'?<Expand size={18}/>:<Minimize size={18}/>}</UiButton>
         <Tooltip content={t('common.close')}><UiButton type="button" className="zoom-icon" aria-label={t('common.close')} onClick={onClose}><X size={18}/></UiButton></Tooltip>
       </div>
-      <div className="zoom-frame" ref={bindFrame}>
+      <div className="zoom-frame" ref={bindFrame} onPointerMove={e=>{
+        const rect=e.currentTarget.getBoundingClientRect();
+        pointer.current={x:e.clientX-rect.left,y:e.clientY-rect.top};
+      }}>
         <div ref={box} className="zoom-content" style={{transform:`translate(${view.x}px, ${view.y}px) scale(${view.scale})`}}>
           {image
             ?<img src={image.src} alt={image.alt} draggable={false} onLoad={()=>scheduleFit()}/>

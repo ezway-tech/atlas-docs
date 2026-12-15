@@ -10,6 +10,7 @@ async function setup(page:Page,source=raw){
  // Keep tests independent of user data, including settings writes.
  await page.route('**/api/**',async route=>{
   const url=new URL(route.request().url()),name=url.pathname;
+  if(name==='/api/libraries/session')return route.fulfill({json:{runtimeId:'heading-runtime',libraryId:'heading-library',libraryRoot:'C:/tmp/atlas-headings',mode:'library',displayName:'Heading test'}});
   const id=name.startsWith('/api/docs/')?name.slice('/api/docs/'.length):'test/heading';
   const doc={id,kind:'md',title:'Heading test',description:'',category:'test',updatedAt:'2026-11-03',order:1,raw:source,content:splitMarkdown(source).body,text:'',headings:extractHeadings(source)};
   const body=name==='/api/docs'?[doc]:name.startsWith('/api/docs/')?doc:name==='/api/settings'?{theme:'light',leftWidth:220,rightWidth:280,pinnedFolders:[],hiddenFolders:[],keymap:{}}:name==='/api/dashboard'?{docs:1,folders:0,topics:0,comments:0,assets:0}:name==='/api/links'?{incoming:[],outgoing:[],related:[]}:name==='/api/order'?{}:[];

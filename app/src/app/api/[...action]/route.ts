@@ -31,7 +31,7 @@ type Params={params:Promise<{action:string[]}>};
 let updatePending=false;
 const json=(x:unknown,status=200)=>Response.json(x,{status,headers:{'Cache-Control':'no-store'}});
 const parts=async(c:Params)=>(await c.params).action;
-const DATA_ACTIONS=new Set(['terms','folder-image','folder-files','docs','folders','settings','order','comments','history','links','dashboard','media','storage','backup']);
+const DATA_ACTIONS=new Set(['secrets','terms','folder-image','folder-files','docs','folders','settings','order','comments','history','links','dashboard','media','storage','backup']);
 /** GET /api/media/{uuid} bytes — browser img/video use rt/lib query instead of custom headers. */
 function isMediaBytesGet(name:string,method:string,seg:string[]){
   if(name==='folder-image'&&method==='GET')return true;
@@ -74,6 +74,11 @@ async function handler(req:NextRequest,c:Params){const seg=await parts(c),name=s
  }
  if(DATA_ACTIONS.has(name)){
    const project=await ensureLibraryPrepared();
+   if(name==='secrets'){
+     if(method!=='POST'||seg.length!==1||!assertLocalAppRequest(req,'x-atlas-vault','1'))return new Response(null,{status:403});
+     const {vaultRequest}=await import('@/lib/vault-api');
+     return vaultRequest(req,project.root!,!!project.readOnly);
+   }
    if(project.folderMode){
      if(name!=='folder-files'){
        const handled=await folderWorkspaceRequest(project.root!,!!project.readOnly,seg,req);

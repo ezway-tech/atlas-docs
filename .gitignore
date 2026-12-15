@@ -6,6 +6,10 @@ node_modules/
 *.log
 *.tsbuildinfo
 coverage/
+.atlas-vault/
+.atlas-vault.lock/
+.atlas-vault-*/
+atlas-vault*.backup.json
 
 /data/**
 !/data/.gitkeep
