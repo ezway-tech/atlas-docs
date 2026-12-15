@@ -39,6 +39,7 @@ const messages:Messages={
  "vault.deleting":"Các liên kết đến mục này sẽ mất hiệu lực.",
  "vault.locked":"Kho đã khóa. Hãy mở lại.",
  "vault.auth":"Sai mật khẩu hoặc dữ liệu hỏng.",
+ "vault.backupFailed":"Không thể tự động sao lưu kho bí mật. Hãy xuất bản sao lưu đã mã hóa theo cách thủ công.",
  "vault.invalid":"Kiểm tra các trường, mật khẩu xác nhận và quyền truy cập tệp.",
  "vault.conflict":"Kho đang bận hoặc đã thay đổi. Mở lại mục trước khi lưu.",
  "vault.readonly":"Dự án chỉ cho phép đọc.",

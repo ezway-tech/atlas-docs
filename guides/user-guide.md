@@ -129,6 +129,8 @@ Open a file from an in-place project tree or select an upload in Resources. Use 
 
 ## Secret Manager
 
+Atlas checks for an encrypted backup when you unlock a writable vault and saves a copy after changes. It keeps up to ten versions outside the project. Older versions may contain deleted entries and require an earlier password. If a backup warning appears, export an encrypted copy manually. See [backup locations](operations.md#secret-storage-and-cli).
+
 Open **Utilities → Secret Manager** in a local workspace. Choose a master password of at least 12 characters. Keep it safe. Atlas cannot recover a forgotten password. Use **Lock** when you leave. The vault locks after 15 minutes without vault activity. Switching projects or reloading the page also requires another unlock.
 
 On the Secret Manager page, search by key or open **Filters**. Search for one category and select any number of tags. Entries must match every selected tag. Use **Clear filters** to keep your search and remove the selections. Select a card to view an entry. Use the pencil to edit it or the trash icon to delete it.

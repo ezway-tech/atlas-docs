@@ -76,6 +76,7 @@ function baseEnvExtra(packageRoot, manifest, agentKit, backupEnv, options) {
     ATLAS_SEED_DEMO: demoSeed,
     ATLAS_DEMO_ROOT: demoRoot,
     ATLAS_DOCS_REGISTRY_DIR: (options.env || process.env).ATLAS_DOCS_REGISTRY_DIR || '',
+    ATLAS_DOCS_VAULT_BACKUP_DIR: (options.env || process.env).ATLAS_DOCS_VAULT_BACKUP_DIR || '',
     ATLAS_DOCS_ALLOWED_ROOTS: (options.env || process.env).ATLAS_DOCS_ALLOWED_ROOTS || '',
     ATLAS_LIBRARIES_ROOT: (options.env || process.env).ATLAS_LIBRARIES_ROOT || '',
     ATLAS_DOCS_LIBRARIES_DIR: (options.env || process.env).ATLAS_DOCS_LIBRARIES_DIR || '',

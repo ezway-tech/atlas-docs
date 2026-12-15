@@ -2,6 +2,8 @@ import * as fs from 'node:fs/promises';
 import path from 'node:path';
 import { randomBytes, randomUUID, createCipheriv, createDecipheriv, createHash, scrypt } from 'node:crypto';
 import { promisify } from 'node:util';
+import { resolveRegistryDir, libraryIdentityKey } from './user-registry.mjs';
+import { pathIsWithinRoot } from './paths.mjs';
 
 const digest = (data) => createHash('sha256').update(data).digest('hex');
 const derive = promisify(scrypt);
@@ -77,7 +79,7 @@ async function unwrap(raw, password) {
   try {
     const key = Buffer.from(open(kek, h.wrapped, 'key'), 'base64');
     check(key.length === 32);
-    return { key, version: digest(raw) };
+    return { key, version: digest(raw), backupFailed: false };
   } finally {
     kek.fill(0);
   }
@@ -130,10 +132,18 @@ async function current(root, session) {
   if (session && session.version !== digest(raw)) fail('locked');
   return raw;
 }
-export async function unlock(root, password) {
-  return unwrap(await current(root), password);
+export async function unlock(root, password, protect = false) {
+  const session = await unwrap(await current(root), password);
+  if (protect) {
+    try {
+      await exclusive(root, () => snapshot(root, session));
+    } catch {
+      session.backupFailed = true;
+    }
+  }
+  return session;
 }
-async function publish(root, raw, rows) {
+async function publish(root, raw, rows, session) {
   return exclusive(root, async () => {
     if (await exists(root)) fail('conflict');
     const tmp = await fs.mkdtemp(path.join(root, '.atlas-vault-'));
@@ -143,6 +153,7 @@ async function publish(root, raw, rows) {
         await fs.writeFile(path.join(tmp, record.id + suffix), bytes, { flag: 'wx', mode: 0o600 });
       }
       await fs.rename(tmp, base(root));
+      await snapshot(root, session);
     } finally {
       await fs.rm(tmp, { recursive: true, force: true });
     }
@@ -151,8 +162,9 @@ async function publish(root, raw, rows) {
 export async function initialize(root, password) {
   const key = randomBytes(32);
   const raw = await wrap(password, key);
-  await publish(root, raw, []);
-  return { key, version: digest(raw) };
+  const session = { key, version: digest(raw), backupFailed: false };
+  await publish(root, raw, [], session);
+  return session;
 }
 export async function changePassword(root, session, oldPassword, password) {
   const verified = await unlock(root, oldPassword);
@@ -162,6 +174,9 @@ export async function changePassword(root, session, oldPassword, password) {
     await exclusive(root, async () => {
       await current(root, session);
       await atomic(path.join(base(root), header), raw);
+      verified.version = digest(raw);
+      await snapshot(root, verified);
+      session.backupFailed = verified.backupFailed;
     });
   } finally {
     verified.key.fill(0);
@@ -213,6 +228,7 @@ export async function save(root, session, input, remove = false) {
     if (row ? row.revision !== revision : !!revision || remove) fail('conflict');
     if (remove) {
       await fs.unlink(row.file);
+      await snapshot(root, session);
       return;
     }
     const file = row?.file ?? path.join(base(root), record.id + suffix);
@@ -226,15 +242,63 @@ export async function save(root, session, input, remove = false) {
     }
     const bytes = JSON.stringify({ version: 1, data: seal(session.key, record, 'record') });
     await atomic(file, bytes);
+    await snapshot(root, session);
     return record.id;
   });
 }
+async function contents(root, session) {
+  const config = await current(root, session);
+  const rows = Array.from((await scan(root, session)).values(), ({ bytes }) => bytes).sort();
+  return { config, rows };
+}
+function pack(session, { config, rows }) {
+  return { config, archive: seal(session.key, rows, 'backup') };
+}
 export async function backup(root, session) {
-  return exclusive(root, async () => {
-    const config = await current(root, session);
-    const rows = Array.from((await scan(root, session)).values(), ({ bytes }) => bytes);
-    return { config, archive: seal(session.key, rows, 'backup') };
-  });
+  return exclusive(root, async () => pack(session, await contents(root, session)));
+}
+
+// Called under the project lock. A failed copy must not turn a committed edit into a retry.
+async function snapshot(root, session) {
+  try {
+    const project = await fs.realpath(root);
+    const parent = path.resolve(process.env.ATLAS_DOCS_VAULT_BACKUP_DIR?.trim() ||
+      path.join(resolveRegistryDir(), 'vault-backups'));
+    check(!pathIsWithinRoot(parent, project));
+    await fs.mkdir(parent, { recursive: true, mode: 0o700 });
+    check(!pathIsWithinRoot(parent, project));
+    const label = path.basename(project).replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 48);
+    const dir = path.join(parent, label + '-' + libraryIdentityKey(project));
+    check(!pathIsWithinRoot(dir, project));
+    await fs.mkdir(dir, { recursive: true, mode: 0o700 });
+    await directory(dir);
+    const data = await contents(root, session);
+    const hash = digest(JSON.stringify(data));
+    const files = (await fs.readdir(dir))
+      .filter((name) => /^atlas-vault-\d{13}-[a-f0-9]{64}\.backup\.json$/.test(name)).sort().reverse();
+    const last = files[0];
+    if (!last?.endsWith('-' + hash + '.backup.json') ||
+        !(await matchesSnapshot(path.join(dir, last), session, hash))) {
+      const stamp = Math.max(Date.now(), last ? Number(last.split('-')[2]) + 1 : 0);
+      const name = 'atlas-vault-' + stamp + '-' + hash + '.backup.json';
+      await atomic(path.join(dir, name), JSON.stringify(pack(session, data)));
+      files.unshift(name);
+    }
+    for (const old of files.slice(10)) await fs.unlink(path.join(dir, old));
+    session.backupFailed = false;
+  } catch {
+    session.backupFailed = true;
+  }
+}
+async function matchesSnapshot(file, session, hash) {
+  try {
+    if (!(await fs.lstat(file)).isFile()) return false;
+    const { config, archive } = JSON.parse(await fs.readFile(file, 'utf8'));
+    const rows = open(session.key, archive, 'backup');
+    return digest(JSON.stringify({ config, rows })) === hash;
+  } catch {
+    return false;
+  }
 }
 export async function restore(root, password, { config, archive }) {
   check(typeof config === 'string' && config.length < 4096);
@@ -247,7 +311,7 @@ export async function restore(root, password, { config, archive }) {
       ids.add(record.id);
       return { record, bytes };
     });
-    await publish(root, config, rows);
+    await publish(root, config, rows, session);
     return session;
   } catch (e) {
     session.key.fill(0);

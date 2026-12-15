@@ -39,6 +39,7 @@ const messages:Messages={
  "vault.deleting":"Las referencias dejarán de funcionar.",
  "vault.locked":"Almacén bloqueado.",
  "vault.auth":"Contraseña incorrecta o datos dañados.",
+ "vault.backupFailed":"Falló la copia automática. Exporta una copia cifrada manualmente.",
  "vault.invalid":"Comprueba los campos, la contraseña y los permisos.",
  "vault.conflict":"Cambios en el almacén. Vuelve a abrir la entrada.",
  "vault.readonly":"Proyecto de solo lectura.",

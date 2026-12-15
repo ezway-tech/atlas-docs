@@ -180,7 +180,7 @@ export async function runSecret(args) {
       ? await vault.initialize(root, password)
       : op === 'restore'
         ? await vault.restore(root, password, archive)
-        : await vault.unlock(root, password);
+        : await vault.unlock(root, password, projectState === 'ready');
   try {
     if (['init', 'restore'].includes(op)) return console.log('OK');
     if (op === 'backup')
@@ -218,5 +218,6 @@ export async function runSecret(args) {
     if (next) console.log('Saved', await vault.save(root, session, next));
   } finally {
     session.key.fill(0);
+    if (session.backupFailed) console.error('Automatic vault backup failed. Export an encrypted backup manually.');
   }
 }

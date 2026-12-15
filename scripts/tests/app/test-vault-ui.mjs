@@ -11,6 +11,8 @@ import { emptyDatabase } from '../../../app/src/library/schema.mjs';
 import * as vault from '../../../app/src/library/vault.mjs';
 const { chromium } = appRequire('@playwright/test');
 const root = await fs.mkdtemp(path.join(tmpdir(), 'atlas-secret-ui-'));
+const backups = await fs.mkdtemp(path.join(tmpdir(), 'atlas-secret-copies-'));
+process.env.ATLAS_DOCS_VAULT_BACKUP_DIR = backups;
 const origin = 'http://127.0.0.1:3159';
 let browser,
   server,
@@ -261,4 +263,5 @@ try {
     await exit;
   }
   await fs.rm(root, { recursive: true, force: true, maxRetries: 4 });
+  await fs.rm(backups, { recursive: true, force: true, maxRetries: 4 });
 }

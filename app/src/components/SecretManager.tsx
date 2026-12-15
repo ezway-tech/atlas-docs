@@ -150,6 +150,7 @@ function VaultDialog({
     [visible, setVisible] = useState(false),
     [confirm, setConfirm] = useState<EntrySummary | null>(null);
   const [readonly, setReadonly] = useState(false);
+  const [backupFailed, setBackupFailed] = useState(false);
   const [archive, setArchive] = useState<File | null>(null);
   const [password, setPassword] = useState(''),
     [repeat, setRepeat] = useState(''),
@@ -194,6 +195,7 @@ function VaultDialog({
       throw Error('locked');
     }
     if (op !== 'list' && op !== 'status') last.current = Date.now();
+    if (typeof result?.backupFailed === 'boolean') setBackupFailed(result.backupFailed);
     return result;
   }
   function report(e: unknown) {
@@ -507,7 +509,7 @@ function VaultDialog({
       {inline || background ? (
         <div className="resource-header">
           <div>
-            <span className="resource-eyebrow">{t('utilities.menu.label')}</span>
+            <span className="resource-eyebrow">{t('utilities.menu.label').toUpperCase()}</span>
             <h1>{v('title')}</h1>
             <p>{v('description')}</p>
           </div>
@@ -532,6 +534,7 @@ function VaultDialog({
         </header>
       )}
       {!background && error && <p role="alert">{error}</p>}
+      {!background && backupFailed && <p role="alert">{v('backupFailed')}</p>}
       {!background && notice && <small role="status">{notice}</small>}
       <fieldset disabled={busy}>
         {!background &&

@@ -39,6 +39,7 @@ const messages:Messages={
  "vault.deleting":"参照が無効になります。",
  "vault.locked":"保管庫はロックされています。",
  "vault.auth":"パスワードが違うかデータが破損しています。",
+ "vault.backupFailed":"自動バックアップに失敗しました。暗号化されたバックアップを手動でエクスポートしてください。",
  "vault.invalid":"入力内容とファイル権限を確認してください。",
  "vault.conflict":"変更がありました。項目を開き直してください。",
  "vault.readonly":"読み取り専用です。",

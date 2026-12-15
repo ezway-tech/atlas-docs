@@ -39,6 +39,7 @@ const messages:Messages={
  "vault.deleting":"References will stop working.",
  "vault.locked":"Vault locked. Unlock again.",
  "vault.auth":"Incorrect password or damaged data.",
+ "vault.backupFailed":"Automatic vault backup failed. Export an encrypted backup manually.",
  "vault.invalid":"Check the fields, password confirmation and file permissions.",
  "vault.conflict":"Vault changed or busy. Reopen the entry before saving.",
  "vault.readonly":"This project is read-only.",

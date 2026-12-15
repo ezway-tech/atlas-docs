@@ -9,8 +9,10 @@ services:
       ATLAS_DOCS_REGISTRY_DIR: /atlas-registry
       ATLAS_DOCS_ALLOWED_ROOTS: /libraries
       ATLAS_DOCS_UPGRADE_BACKUP_DIR: /upgrade-backups
+      ATLAS_DOCS_VAULT_BACKUP_DIR: /vault-backups
       NODE_ENV: production
     volumes:
+      - ${ATLAS_DOCS_VAULT_BACKUP_HOST:-./.atlas-vault-backups}:/vault-backups
       - atlas-docs-libraries:/libraries
       - atlas-docs-registry:/atlas-registry
       - atlas-docs-upgrade-backups:/upgrade-backups

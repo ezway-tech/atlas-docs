@@ -30,6 +30,7 @@ app/public/help-assets/
 /dist/
 /atlas-docs-data/
 /.atlas-docs-upgrade-backups/
+/.atlas-vault-backups/
 atlas-docs.config.json
 
 # Projects storage and generated agent-kit

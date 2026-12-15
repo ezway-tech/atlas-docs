@@ -39,6 +39,7 @@ const messages:Messages={
  "vault.deleting":"引用将失效。",
  "vault.locked":"保险库已锁定。",
  "vault.auth":"密码错误或数据损坏。",
+ "vault.backupFailed":"自动备份失败。请手动导出加密备份。",
  "vault.invalid":"请检查字段、确认密码和文件权限。",
  "vault.conflict":"保险库已更改，请重新打开条目。",
  "vault.readonly":"此项目为只读。",

@@ -16,11 +16,39 @@ const entry = {
   value: 'sample-plaintext\nsecond line',
 };
 async function fixture(t) {
+  const backups = await fs.mkdtemp(path.join(os.tmpdir(), 'atlas-vault-copies-'));
+  process.env.ATLAS_DOCS_VAULT_BACKUP_DIR = backups;
+  t.after(() => fs.rm(backups, { recursive: true, force: true }));
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'atlas-vault-test-'));
   t.after(() => fs.rm(root, { recursive: true, force: true }));
   await initializeFolder(root);
   return root;
 }
+test('Automatic copies survive project loss, rotate and restore with the current password', async (t) => {
+  const root = await fixture(t);
+  const backups = process.env.ATLAS_DOCS_VAULT_BACKUP_DIR;
+  const session = await v.initialize(root, password);
+  const [folder] = await fs.readdir(backups);
+  const dir = path.join(backups, folder);
+  await v.unlock(root, password, true);
+  assert.equal((await fs.readdir(dir)).length, 1);
+  await fs.writeFile(path.join(dir, (await fs.readdir(dir))[0]), 'broken');
+  await v.unlock(root, password, true);
+  assert.equal((await fs.readdir(dir)).length, 2);
+  for (let i = 0; i < 11; i++) await v.save(root, session, { ...entry, id: 'item' + i });
+  await v.save(root, session, await v.get(root, session, 'item0'), true);
+  await v.changePassword(root, session, password, password + '2');
+  assert.equal(session.backupFailed, false);
+  const files = (await fs.readdir(dir)).sort();
+  assert.equal(files.length, 10);
+  await fs.rm(root, { recursive: true, force: true });
+  const raw = await fs.readFile(path.join(dir, files.at(-1)), 'utf8');
+  assert.ok(!raw.includes('sample-plaintext'));
+  const dest = await fixture(t);
+  const restored = await v.restore(dest, password + '2', JSON.parse(raw));
+  assert.equal((await v.get(dest, restored, 'item10')).value, entry.value);
+  await assert.rejects(v.get(dest, restored, 'item0'), /missing/);
+});
 test('Encrypted records, stable IDs, stale revisions and flat category storage', async (t) => {
   const root = await fixture(t);
   const s = await v.initialize(root, password);

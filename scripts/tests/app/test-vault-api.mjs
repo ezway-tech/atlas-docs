@@ -12,6 +12,7 @@ test('Vault API scopes sessions by project, guards writes and expires idle sessi
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'atlas-session-check-'));
   t.after(() => fs.rm(dir, { recursive: true, force: true }));
   const file = path.join(dir, 'api.mjs');
+  process.env.ATLAS_DOCS_VAULT_BACKUP_DIR = path.join(dir, 'backups');
   await appRequire('esbuild').build({
     entryPoints: ['src/lib/vault-api.ts'],
     tsconfig: 'tsconfig.json',
@@ -48,13 +49,19 @@ test('Vault API scopes sessions by project, guards writes and expires idle sessi
     category: 'prod/app',
     tags: 'web',
   };
-  assert.equal((await call('save', token, { record })).status, 200);
+  process.env.ATLAS_DOCS_VAULT_BACKUP_DIR = file;
+  const saved = await call('save', token, { record });
+  assert.equal(saved.status, 200);
+  assert.equal(saved.data.backupFailed, true);
+  process.env.ATLAS_DOCS_VAULT_BACKUP_DIR = path.join(dir, 'backups');
   const [summary] = (await call('list', token)).data;
   assert.equal(summary.category, record.category);
   assert.ok(!('value' in summary));
   assert.equal((await call('get', token, { id: record.id })).data.value, record.value);
   assert.equal((await call('list', token, {}, false, dir)).status, 401);
-  const next = (await call('unlock', '', { password })).data.token;
+  const unlocked = (await call('unlock', '', { password })).data;
+  assert.equal(unlocked.backupFailed, false);
+  const next = unlocked.token;
   const clock = Date.now();
   t.mock.method(Date, 'now', () => clock + 899000);
   assert.equal((await call('list', next)).status, 200);

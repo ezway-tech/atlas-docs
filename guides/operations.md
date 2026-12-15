@@ -36,6 +36,14 @@ Open Example from Projects; it is separate from your own library. Do not seed or
 
 ## Secret storage and CLI
 
+Atlas keeps the ten most recent encrypted vault snapshots per project path. A writable unlock checks the latest copy. Creating, restoring or changing a vault also saves a copy. Deleting a secret or a project leaves earlier copies in place. Older copies need the password in use when they were saved.
+
+For npm, the default is `vault-backups` under the registry directory (`%LOCALAPPDATA%\atlas-docs` on Windows, `$XDG_CONFIG_HOME/atlas-docs` or `~/.config/atlas-docs` elsewhere). Set `ATLAS_DOCS_VAULT_BACKUP_DIR` to an absolute directory outside the project to use another disk. Use the same setting for the server and CLI.
+
+Both Compose files mount `./.atlas-vault-backups` on the host at `/vault-backups`. Set `ATLAS_DOCS_VAULT_BACKUP_HOST` to change the host directory. On Linux, create it before startup and grant UID 1000 write access. Use an image that includes automatic backups. Mounting a directory alone does not add the feature to older images.
+
+Look for the project name followed by a path ID. Pick the newest `atlas-vault-*.backup.json` and use **Restore vault** in an initialized project without a vault. If automatic backup fails, the edit stays saved. Export an encrypted backup manually, fix the destination and unlock again. Keep a copy on another device to survive disk loss.
+
 Use a trusted local machine. Each project can have a separate `.atlas-vault` directory. The master password wraps a random AES-256-GCM key using scrypt. Record contents are encrypted. Each entry has a key, a free-form value, a category and tags. Categories and tags are encrypted with the entry. Filenames and references are visible. Keep vaults and exported backups out of public repositories. Changing the password rewraps the key. Earlier backup files still require their original password.
 
 From an initialized project root run these commands in a terminal. To select a different project, append `--project PATH`. Source checkouts can replace `atlas-docs` with `node app/src/cli/atlas-docs.mjs` from the repository root and supply the project path.

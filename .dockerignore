@@ -2,6 +2,8 @@
 data
 atlas-docs-data
 .atlas-docs-upgrade-backups
+.atlas-vault-backups
+**/atlas-vault-*.backup.json
 atlas-docs.config.json
 dist
 scripts/fixtures

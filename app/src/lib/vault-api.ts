@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import * as vault from '@/library/vault.mjs';
 
-type Session = { root: string; key: Buffer; version: string; expires: number };
+type Session = { root: string; key: Buffer; version: string; expires: number; backupFailed?: boolean };
 const sessions = new Map<string, Session>();
 const ttl = 15 * 60_000;
 let unlocking = false;
@@ -39,18 +39,18 @@ export async function vaultRequest(req: Request, root: string, readOnly: boolean
           if (!session || !valid) return reply({ error: 'locked' }, 401);
           await vault.changePassword(root, session, oldPassword, password);
           for (const [key, s] of sessions) if (s.root === root) revoke(key);
-          return reply({});
+          return reply({ backupFailed: session.backupFailed });
         }
         const next =
           op === 'init'
             ? await vault.initialize(root, password)
             : op === 'restore'
               ? await vault.restore(root, password, archive)
-              : await vault.unlock(root, password);
+              : await vault.unlock(root, password, !readOnly);
         revoke(token);
         const key = randomBytes(32).toString('hex');
         sessions.set(key, { ...next, root, expires: Date.now() + ttl });
-        return reply({ token: key });
+        return reply({ token: key, backupFailed: next.backupFailed });
       } finally {
         unlocking = false;
       }
@@ -64,7 +64,7 @@ export async function vaultRequest(req: Request, root: string, readOnly: boolean
         return reply(await vault.get(root, session, id));
       case 'save':
       case 'delete':
-        return reply({ id: await vault.save(root, session, record, op === 'delete') });
+        return reply({ id: await vault.save(root, session, record, op === 'delete'), backupFailed: session.backupFailed });
       case 'backup':
         return reply(await vault.backup(root, session));
       case 'touch':
