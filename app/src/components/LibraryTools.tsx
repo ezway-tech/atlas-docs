@@ -1,6 +1,5 @@
 'use client';
 
-import {openSecrets} from './SecretManager';
 import {KeyRound} from 'lucide-react';
 import type {ReactNode} from 'react';
 import {useRouter} from 'next/navigation';
@@ -60,7 +59,7 @@ export default function LibraryTools({
           <MenuItem onSelect={() => router.push('/dictionary')}>
             <BookA size={16} /> {t('terms.title')}
           </MenuItem>
-          <MenuItem onSelect={()=>openSecrets()}>
+          <MenuItem onSelect={() => router.push('/secrets')}>
             <KeyRound size={16}/> {t('vault.title')}
           </MenuItem>
           <MenuItem onSelect={onBackup}>

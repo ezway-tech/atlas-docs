@@ -10,6 +10,7 @@ import {Tooltip} from './Tooltip';
 import {ConfirmDialog,Dialog} from './ui/dialog';
 import {Button,Checkbox,Field,IconButton,Input,Textarea} from './ui/controls';
 import {Select} from './ui/select';
+import {LibraryFilters} from './LibraryFilters';
 
 const SELECTION_ALLOWED='.reader-inner, .main-inner, .dictionary-page, .comments-body';
 const SELECTION_BLOCKED='input, textarea, select, button, [contenteditable="true"], .monaco-editor, .find-bar, .format-bar, .editor-scroll, .term-selection, [data-ui-dialog]';
@@ -103,7 +104,9 @@ export default function Dictionary({initialQuery,docs,readOnly,search}:{initialQ
  const [topic,setTopic]=useState(''),[unlinked,setUnlinked]=useState(false),[sort,setSort]=useState('name');
  const topics=useMemo(()=>Array.from(new Set(terms.flatMap(term=>term.topic?[term.topic]:[]))).sort(compareText),[terms,compareText]);
  const activeTopic=topics.includes(topic)?topic:'';
- const filtered=!!(needle||activeTopic||unlinked);
+ const filterCount=Number(!!activeTopic)+Number(unlinked);
+ const clearFilters=()=>{setTopic('');setUnlinked(false);};
+ const filtered=!!needle||filterCount>0;
  const matches=useMemo(()=>{
    const eligible=terms.filter(term=>(!activeTopic||term.topic===activeTopic)&&(!unlinked||!docMap.has(term.docId)));
    const rows=findTerms(eligible,q,lowerText,compareText).map(hit=>hit.term);
@@ -164,10 +167,10 @@ export default function Dictionary({initialQuery,docs,readOnly,search}:{initialQ
 
    <div className="resource-summary">
     <span>{t('terms.summary.count',{count:terms.length})}</span>
-    {filtered&&<span>{t('terms.summary.matches',{count:matches.length})}</span>}
+    {needle&&!filterCount&&<span role="status">{t('terms.summary.matches',{count:matches.length})}</span>}
    </div>
 
-   <div className="resource-toolbar dictionary-toolbar">
+   <div className="resource-toolbar">
     <label className="resource-search">
      <Search size={18}/>
      <Input ref={searchRef} aria-label={t('terms.lookup')} placeholder={t('terms.lookup')} value={q} onChange={e=>setQ(e.target.value)}/>
@@ -177,9 +180,13 @@ export default function Dictionary({initialQuery,docs,readOnly,search}:{initialQ
       </IconButton>
      )}
     </label>
-    <Select label={t('terms.topic')} value={activeTopic?'topic:'+activeTopic:'all'} onValueChange={v=>setTopic(v==='all'?'':v.slice(6))}
-      options={[{value:'all',label:t('terms.allTopics')},...topics.map(label=>({value:'topic:'+label,label}))]}/>
-    <label><Checkbox checked={unlinked} onChange={e=>setUnlinked(e.target.checked)}/> {t('terms.unlinked')}</label>
+    <LibraryFilters label={t('resources.filter.title')} count={filterCount} onClear={clearFilters}>
+     <Field label={t('terms.topic')}>
+      <Select label={t('terms.topic')} value={activeTopic?'topic:'+activeTopic:'all'} onValueChange={v=>setTopic(v==='all'?'':v.slice(6))}
+       options={[{value:'all',label:t('terms.allTopics')},...topics.map(label=>({value:'topic:'+label,label}))]}/>
+     </Field>
+     <label className="dictionary-unlinked"><Checkbox checked={unlinked} onChange={e=>setUnlinked(e.target.checked)}/> {t('terms.unlinked')}</label>
+    </LibraryFilters>
     <Select label={t('terms.sort')} value={sort} onValueChange={setSort} options={[{value:'name',label:'A–Z'},{value:'recent',label:t('terms.recent')}]}/>
     {q.trim()&&(
      <Button variant="secondary" onClick={()=>search(q.trim())}>
@@ -187,6 +194,15 @@ export default function Dictionary({initialQuery,docs,readOnly,search}:{initialQ
      </Button>
     )}
    </div>
+
+   {filterCount>0&&(
+    <div className="resource-active-filters" aria-label={t('resources.filter.title')}>
+     {activeTopic&&<Button aria-label={t('common.remove')+' '+t('terms.topic')+' '+activeTopic} onClick={()=>setTopic('')}>{t('terms.topic')}: {activeTopic}<X size={14}/></Button>}
+     {unlinked&&<Button aria-label={t('common.remove')+' '+t('terms.unlinked')} onClick={()=>setUnlinked(false)}>{t('terms.unlinked')}<X size={14}/></Button>}
+     <Button className="resource-clear-filters" onClick={clearFilters}>{t('resources.filter.clear')}</Button>
+     <span role="status">{t('terms.summary.matches',{count:matches.length})}</span>
+    </div>
+   )}
 
    {error?(
     <div className="resource-empty" role="alert">

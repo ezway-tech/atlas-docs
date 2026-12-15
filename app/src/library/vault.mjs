@@ -17,43 +17,17 @@ const check = (condition) => {
 };
 const validId = (id) => typeof id === 'string' && /^[a-zA-Z0-9_-]{1,80}$/.test(id);
 const short = (value) => typeof value === 'string' && value.length <= 256;
-const types = ['text', 'password', 'number', 'url', 'email', 'date', 'multiline'];
-function segments(folder) {
-  check(typeof folder === 'string' && folder.length < 500);
-  const parts = folder ? folder.split('/') : [];
-  for (const p of parts)
-    check(
-      p.length <= 100 &&
-        !/^[. ]|[. ]$|[<>:"\\|?*\x00-\x1f]|^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(p) &&
-        p.length,
-    );
-  return parts;
-}
 export function validateRecord(r) {
   check(
-    validId(r.id) &&
-      short(r.name) &&
-      r.name.trim() &&
+    r &&
+      validId(r.id) &&
+      short(r.key) &&
+      r.key.trim() &&
+      typeof r.value === 'string' &&
+      short(r.category) &&
       short(r.tags) &&
-      typeof r.notes === 'string' &&
-      typeof r.template === 'boolean' &&
-      Array.isArray(r.fields) &&
-      r.fields.length <= 200,
+      Object.keys(r).every((k) => ['id', 'key', 'value', 'category', 'tags'].includes(k)),
   );
-  segments(r.folder);
-  const keys = new Set();
-  for (const f of r.fields) {
-    check(
-      validId(f.key) &&
-        !keys.has(f.key) &&
-        short(f.label) &&
-        f.label.trim() &&
-        types.includes(f.type) &&
-        typeof f.value === 'string' &&
-        (!r.template || !f.value),
-    );
-    keys.add(f.key);
-  }
   check(Buffer.byteLength(JSON.stringify(r)) < 1024 * 1024);
 }
 function seal(key, data, context) {
@@ -166,9 +140,7 @@ async function publish(root, raw, rows) {
     try {
       await fs.writeFile(path.join(tmp, header), raw, { mode: 0o600 });
       for (const { record, bytes } of rows) {
-        const dir = path.join(tmp, ...segments(record.folder));
-        await fs.mkdir(dir, { recursive: true, mode: 0o700 });
-        await fs.writeFile(path.join(dir, record.id + suffix), bytes, { flag: 'wx', mode: 0o600 });
+        await fs.writeFile(path.join(tmp, record.id + suffix), bytes, { flag: 'wx', mode: 0o600 });
       }
       await fs.rename(tmp, base(root));
     } finally {
@@ -195,52 +167,36 @@ export async function changePassword(root, session, oldPassword, password) {
     verified.key.fill(0);
   }
 }
-function decode(key, bytes, folder) {
+function decode(key, bytes) {
   const envelope = JSON.parse(bytes);
   check(envelope.version === 1);
   const record = open(key, envelope.data, 'record');
-  record.folder = folder;
   validateRecord(record);
   return record;
 }
 async function scan(root, session) {
   await current(root, session);
   const rows = new Map();
-  async function walk(dir, folder) {
-    await directory(dir);
-    for (const entry of await fs.readdir(dir, { withFileTypes: true })) {
-      const file = path.join(dir, entry.name);
-      check(!entry.isSymbolicLink());
-      if (entry.isDirectory()) {
-        const next = folder ? folder + '/' + entry.name : entry.name;
-        segments(next);
-        await walk(file, next);
-      } else if (entry.name.endsWith(suffix)) {
-        const bytes = await regular(file);
-        const record = decode(session.key, bytes, folder);
-        if (rows.has(record.id)) fail('conflict');
-        rows.set(record.id, {
-          file,
-          record,
-          bytes,
-          revision: digest(folder + '\0' + entry.name + '\0' + bytes),
-        });
-      }
-    }
+  const dir = base(root);
+  for (const entry of await fs.readdir(dir, { withFileTypes: true })) {
+    check(!entry.isSymbolicLink() && !entry.isDirectory());
+    if (!entry.name.endsWith(suffix)) continue;
+    const file = path.join(dir, entry.name);
+    const bytes = await regular(file);
+    const record = decode(session.key, bytes);
+    if (rows.has(record.id)) fail('conflict');
+    rows.set(record.id, { file, record, bytes, revision: digest(entry.name + '\0' + bytes) });
   }
-  await walk(base(root), '');
   return rows;
 }
 export async function list(root, session) {
   const rows = await scan(root, session);
-  return Array.from(rows.values(), ({ record: r, revision }) => ({
-    id: r.id,
-    name: r.name,
-    folder: r.folder,
-    tags: r.tags,
-    template: r.template,
+  return Array.from(rows.values(), ({ record: { id, key, category, tags }, revision }) => ({
+    id,
+    key,
+    category,
+    tags,
     revision,
-    fields: r.fields.map(({ key, label, type }) => ({ key, label, type })),
   }));
 }
 export async function get(root, session, id) {
@@ -259,17 +215,7 @@ export async function save(root, session, input, remove = false) {
       await fs.unlink(row.file);
       return;
     }
-    let dir = base(root);
-    for (const part of segments(record.folder)) {
-      dir = path.join(dir, part);
-      try {
-        await fs.mkdir(dir, { mode: 0o700 });
-      } catch (e) {
-        if (e.code !== 'EEXIST') throw e;
-      }
-      await directory(dir);
-    }
-    const file = row?.file ?? path.join(dir, record.id + suffix);
+    const file = row?.file ?? path.join(base(root), record.id + suffix);
     if (!row) {
       try {
         await fs.lstat(file);
@@ -279,32 +225,14 @@ export async function save(root, session, input, remove = false) {
       }
     }
     const bytes = JSON.stringify({ version: 1, data: seal(session.key, record, 'record') });
-    if (row && record.folder !== row.record.folder) {
-      const target = path.join(dir, path.basename(file));
-      try {
-        await fs.lstat(target);
-        fail('conflict');
-      } catch (e) {
-        if (e.code !== 'ENOENT') throw e;
-      }
-      await fs.rename(file, target);
-      try {
-        await atomic(target, bytes);
-      } catch (e) {
-        await fs.rename(target, file);
-        throw e;
-      }
-    } else await atomic(file, bytes);
+    await atomic(file, bytes);
     return record.id;
   });
 }
 export async function backup(root, session) {
   return exclusive(root, async () => {
     const config = await current(root, session);
-    const rows = Array.from((await scan(root, session)).values(), ({ record, bytes }) => [
-      record.folder,
-      bytes,
-    ]);
+    const rows = Array.from((await scan(root, session)).values(), ({ bytes }) => bytes);
     return { config, archive: seal(session.key, rows, 'backup') };
   });
 }
@@ -313,8 +241,8 @@ export async function restore(root, password, { config, archive }) {
   const session = await unwrap(config, password);
   try {
     const ids = new Set();
-    const rows = open(session.key, archive, 'backup').map(([folder, bytes]) => {
-      const record = decode(session.key, bytes, folder);
+    const rows = open(session.key, archive, 'backup').map((bytes) => {
+      const record = decode(session.key, bytes);
       check(!ids.has(record.id));
       ids.add(record.id);
       return { record, bytes };

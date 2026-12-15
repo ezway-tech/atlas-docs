@@ -291,8 +291,9 @@
 .term-selection{position:fixed;z-index:100;display:flex;align-items:center;gap:4px;padding:4px;background:var(--surface);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px #09132426}
 .term-selection .ui-icon-button{width:34px;height:34px;border-radius:7px;color:var(--body)}
 .term-selection .ui-icon-button:hover{background:var(--accentsoft);color:var(--accent)}
-.dictionary-page{max-width:1200px}
-.dictionary-toolbar{margin-bottom:20px}
+.dictionary-page .resource-summary span:only-child{margin-left:0}
+.dictionary-page .resource-active-filters>button{max-width:100%;white-space:normal;overflow-wrap:anywhere}
+.dictionary-page .dictionary-list{gap:18px}
 .dictionary-clear{width:28px;height:28px;color:var(--muted)}
 .dictionary-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:16px}
 .dictionary-card{display:flex;flex-direction:column;gap:12px;min-width:0;padding:18px 20px;background:var(--surface);border:1px solid var(--line);border-radius:12px;transition:border-color .15s,box-shadow .15s}
@@ -373,8 +374,7 @@ html.dark .dictionary-error{background:#4c1d24;color:#fda4af}
 .quick-term-body dd,.term-example{white-space:pre-wrap;overflow-wrap:anywhere}
 .quick-term-body dd a{display:inline;padding:0;color:var(--accent);text-decoration:underline;text-underline-offset:3px}
 @container (max-width:420px){.quick-term-body>div{grid-template-columns:1fr;gap:2px}}
-.dictionary-toolbar{flex-wrap:wrap}
-.dictionary-toolbar label:has(input[type=checkbox]){display:inline-flex;align-items:center;gap:.35rem}
+.dictionary-unlinked{display:flex;align-items:center;gap:8px;margin-top:14px}
 .dictionary-topic-picks{display:flex;flex-wrap:wrap;gap:6px;margin:-6px 0 12px}
 .dictionary-modal{max-height:90dvh;overflow:auto}
 

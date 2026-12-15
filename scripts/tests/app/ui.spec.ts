@@ -60,6 +60,40 @@ test('icons keep their intended size in compact controls on desktop and mobile',
  }
 });
 
+test('dictionary matches resource width and combines search with removable filters',async({page})=>{
+ await page.setViewportSize({width:1920,height:1080});
+ const toolbar=page.locator('.resource-toolbar');
+ const width=(await toolbar.boundingBox())!.width;
+ await page.route('**/api/terms',route=>route.fulfill({json:[
+  {id:'1',name:'Latte',topic:'Menu',definition:'Coffee',docId:'menu'},
+  {id:'2',name:'Iced latte',topic:'Menu',definition:'Coffee',docId:''},
+  {id:'3',name:'Milk',topic:'Ingredients',definition:'Dairy',docId:''},
+  {id:'4',name:'Tea',topic:'Menu',definition:'Tea',docId:''},
+ ]}));
+ await page.goto('/?dictionary');
+ const cards=page.locator('.dictionary-card');
+ await expect(cards).toHaveCount(4);
+ expect((await toolbar.boundingBox())!.width).toBe(width);
+ expect((await cards.first().boundingBox())!.y).toBe((await cards.last().boundingBox())!.y);
+ await page.locator('.resource-filter-trigger').click();
+ await page.getByRole('combobox',{name:'Chủ đề'}).click();
+ await page.getByRole('option',{name:'Menu'}).click();
+ await page.getByRole('checkbox').check();
+ await page.getByRole('button',{name:'Xong',exact:true}).click();
+ await expect(cards).toHaveCount(2);
+ await expect(page.locator('.resource-filter-count')).toHaveText('2');
+ await page.locator('.resource-search input').fill('latte');
+ await expect(cards).toHaveCount(1);
+ await expect(cards).toContainText('Iced latte');
+ await page.setViewportSize({width:390,height:844});
+ expect(await toolbar.evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
+ await page.locator('.resource-active-filters button').nth(1).click();
+ await expect(cards).toHaveCount(2);
+ await page.locator('.resource-clear-filters').click();
+ await expect(page.locator('.resource-active-filters')).toHaveCount(0);
+ await expect(cards).toHaveCount(2);
+});
+
 test('resource filters are grouped, removable and fit mobile toolbar',async({page})=>{
  const assets=[{id:'a.png',filename:'a.png',mimeType:'image/png',source:'upload',size:20,createdAt:'2026-01-01',alt:''},{id:'b.png',filename:'b.png',mimeType:'image/png',source:'paste',size:10,createdAt:'2026-01-02',alt:''},{id:'c.pdf',filename:'c.pdf',mimeType:'application/pdf',source:'upload',size:30,createdAt:'2026-01-03',alt:''}];
  await page.route('**/api/media',r=>r.fulfill({json:assets}));await page.reload();

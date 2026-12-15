@@ -131,11 +131,13 @@ Open a file from an in-place project tree or select an upload in Resources. Use 
 
 Open **Utilities → Secret Manager** in a local workspace. Choose a master password of at least 12 characters. Keep it safe. Atlas cannot recover a forgotten password. Use **Lock** when you leave. The vault locks after 15 minutes without vault activity. Switching projects or reloading the page also requires another unlock.
 
-Choose a template or start blank. Add fields, change their labels and types, and use the arrows to reorder them. Set **Folder** to a path such as `work/database`. Folder and file names are visible on disk, so keep confidential information out of them. Saving a template copies the field definitions without the values or notes. Save the entry separately.
+On the Secret Manager page, search by key or open **Filters**. Search for one category and select any number of tags. Entries must match every selected tag. Use **Clear filters** to keep your search and remove the selections. Select a card to view an entry. Use the pencil to edit it or the trash icon to delete it.
 
-In the source editor, choose **Insert reference**, select an entry and insert the whole entry or a single field. You can also copy a reference from the manager. Use `[[secret:demo]]` or `[[secret:demo.password]]` in Markdown, a table cell or the visible text of an HTML preview. Replace the example IDs with the ones Atlas provides. Custom fields have stable keys that can differ from their labels. Opening a reference displays an Atlas dialog. Embedded scripts do not receive secret values. Copying a value places it on the system clipboard. Clipboard history may retain it.
+Choose **Add entry**, give it a **Key** and paste any text into **Value**. Line breaks and spaces are preserved. Use **Category** and comma-separated **Tags** to group entries. Both are optional and encrypted. A category never creates a folder.
 
-**Export encrypted vault** saves a separate backup. The document ZIP contains references only. To restore the vault, open Secret Manager in an initialized project without a vault, choose **Restore vault**, and enter the password used when you made the backup. Full filesystem backups include the hidden `.atlas-vault` folder. Deleting a project from disk also deletes its vault.
+In the source editor, choose **Insert reference**, select an entry and insert its reference. To copy a reference, open the entry and select **Entry actions** (⋯) → **Copy reference**. Use `[[secret:demo]]` in Markdown, a table cell or the visible text of an HTML preview. Use the ID from Atlas. Changing a key or category keeps the same ID. Opening a reference displays an Atlas dialog. Embedded scripts do not receive secret values. Copying a value places it on the system clipboard. Clipboard history may retain it.
+
+Open **Vault options** (⋯) to change the master password or choose **Export encrypted vault** to save a separate backup. The document ZIP contains references only. To restore the vault, open Secret Manager in an initialized project without a vault, choose **Restore vault**, and enter the password used when you made the backup. Full filesystem backups include the hidden `.atlas-vault` folder. Deleting a project from disk also deletes its vault.
 
 ## Project dictionary
 

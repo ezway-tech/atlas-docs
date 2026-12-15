@@ -119,7 +119,7 @@ export default function ArtifactViewer({
       const el=frame.current;
       if(!el||!event.source)return;
       const ref=event.data?.atlasSecret;
-      if(data?.engine==='html'&&typeof ref==='string'&&/^[\w-]{1,80}(?:\.[\w-]{1,80})?$/.test(ref)){
+      if(data?.engine==='html'&&typeof ref==='string'&&/^[\w-]{1,80}$/.test(ref)){
         openSecrets({reference:ref});return;
       }
       if(event.data?.action==='sheetView'&&data?.engine==='sheets'&&tracked){

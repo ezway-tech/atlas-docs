@@ -41,6 +41,18 @@ test('Vault API scopes sessions by project, guards writes and expires idle sessi
   assert.equal((await call('get', '')).status, 401);
   assert.equal((await call('save', token, {}, true)).status, 403);
   assert.equal((await call('touch', token, {}, true)).status, 200);
+  const record = {
+    id: 'example',
+    key: 'Example',
+    value: 'line 1\nline 2',
+    category: 'prod/app',
+    tags: 'web',
+  };
+  assert.equal((await call('save', token, { record })).status, 200);
+  const [summary] = (await call('list', token)).data;
+  assert.equal(summary.category, record.category);
+  assert.ok(!('value' in summary));
+  assert.equal((await call('get', token, { id: record.id })).data.value, record.value);
   assert.equal((await call('list', token, {}, false, dir)).status, 401);
   const next = (await call('unlock', '', { password })).data.token;
   const clock = Date.now();

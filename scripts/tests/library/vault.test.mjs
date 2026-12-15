@@ -10,12 +10,10 @@ import { editExternal, promptRecord } from '../../../app/src/cli/commands/secret
 const password = 'test phrase only';
 const entry = {
   id: 'test',
-  name: 'Payment',
-  folder: 'ops',
-  notes: '',
+  key: 'Payment',
+  category: 'ops/cloud',
   tags: 'cloud',
-  template: false,
-  fields: [{ key: 'key', type: 'multiline', label: 'API', value: 'sample-plaintext\nsecond line' }],
+  value: 'sample-plaintext\nsecond line',
 };
 async function fixture(t) {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'atlas-vault-test-'));
@@ -23,26 +21,32 @@ async function fixture(t) {
   await initializeFolder(root);
   return root;
 }
-test('Encrypted records, stable IDs, stale revisions and folder isolation', async (t) => {
+test('Encrypted records, stable IDs, stale revisions and flat category storage', async (t) => {
   const root = await fixture(t);
   const s = await v.initialize(root, password);
   await v.save(root, s, entry);
-  const file = path.join(root, '.atlas-vault', 'ops', 'test.secret.json');
+  const file = path.join(root, '.atlas-vault', 'test.secret.json');
   const raw = await fs.readFile(file, 'utf8');
-  assert.doesNotMatch(raw, /sample-plaintext|Payment/);
+  assert.doesNotMatch(raw, /sample-plaintext|Payment|cloud/);
   assert.deepEqual((await listFolderFiles(root)).files, []);
   const first = await v.get(root, s, entry.id);
-  assert.deepEqual(first.fields, entry.fields);
-  assert.equal((await v.list(root, s))[0].fields[0].value, undefined);
+  assert.deepEqual(first.value, entry.value);
+  assert.equal((await v.list(root, s))[0].value, undefined);
   await fs.rename(file, path.join(root, '.atlas-vault', 'renamed.secret.json'));
   await assert.rejects(v.save(root, s, first), /conflict/);
   const moved = await v.get(root, s, entry.id);
-  assert.equal(moved.folder, '');
-  await v.save(root, s, { ...moved, folder: 'dev/app' });
+  assert.equal(moved.category, entry.category);
+  await v.save(root, s, { ...moved, category: '../dev/app' });
   await assert.rejects(v.save(root, s, moved, true), /conflict/);
-  await assert.rejects(v.save(root, s, { ...entry, folder: '../bad' }), /invalid/);
-  await assert.rejects(v.save(root, s, { ...entry, fields: [...entry.fields, ...entry.fields] }), /invalid/);
-  const target = path.join(root, '.atlas-vault', 'dev', 'app', 'renamed.secret.json');
+  await assert.rejects(v.save(root, s, { ...entry, folder: 'bad' }), /invalid/);
+  await assert.rejects(v.save(root, s, { ...entry, fields: [] }), /invalid/);
+  assert.equal((await v.list(root, s))[0].category, '../dev/app');
+  assert.deepEqual((await fs.readdir(path.join(root, '.atlas-vault'))).sort(), [
+    'renamed.secret.json',
+    'vault.json',
+  ]);
+  await assert.rejects(fs.stat(path.join(root, 'dev')), /ENOENT/);
+  const target = path.join(root, '.atlas-vault', 'renamed.secret.json');
   const bad = JSON.parse(raw);
   bad.data = 'AAAA' + bad.data.slice(4);
   await fs.writeFile(target, JSON.stringify(bad));
@@ -59,11 +63,15 @@ test('Wrong password, password rotation, protected backup and restore', async (t
   await assert.rejects(v.unlock(root, password), /auth/);
   const next = await v.unlock(root, password + '2');
   const data = await v.backup(root, next);
-  assert.doesNotMatch(JSON.stringify(data), /sample-plaintext|Payment/);
+  assert.doesNotMatch(JSON.stringify(data), /sample-plaintext|Payment|cloud/);
   await assert.rejects(v.restore(root, password + '2', data), /conflict/);
   const restored = await v.restore(dest, password + '2', data);
   const row = await v.get(dest, restored, entry.id);
-  assert.deepEqual(row.fields, entry.fields);
+  assert.deepEqual(row, { ...entry, revision: row.revision });
+  assert.deepEqual((await fs.readdir(path.join(dest, '.atlas-vault'))).sort(), [
+    'test.secret.json',
+    'vault.json',
+  ]);
   await v.save(dest, restored, row, true);
   assert.deepEqual(await v.list(dest, restored), []);
 });
@@ -74,13 +82,13 @@ test('Default CLI field prompts hide values without creating a temporary JSON fi
   try {
     process.env.TEMP = dir;
     process.env.TMPDIR = dir;
-    const answers = ['', '', '', '', 'e', '', 'private line', '.', ''];
+    const answers = ['', '', '', 'private line', '', '..', 'last line', '.'];
     const record = await promptRecord(structuredClone(entry), async (prompt, hidden) => {
       const value = answers.shift();
       if (value === 'private line') assert.equal(hidden, true);
       return value;
     });
-    assert.equal(record.fields[0].value, 'private line');
+    assert.equal(record.value, 'private line\n\n.\nlast line');
     assert.deepEqual(await fs.readdir(dir), ['db.json']);
   } finally {
     if (tmp === undefined) delete process.env.TEMP;
@@ -104,7 +112,7 @@ test('External editor requires consent, validates, handles nonzero exit and clea
   for (const body of [
     'process.exit(1)',
     "fs.writeFileSync(file,'{')",
-    "fs.writeFileSync(file,JSON.stringify({...JSON.parse(fs.readFileSync(file)),name:'Edited'}))",
+    "fs.writeFileSync(file,JSON.stringify({...JSON.parse(fs.readFileSync(file)),key:'Edited'}))",
   ]) {
     await fs.writeFile(
       script,
@@ -114,7 +122,7 @@ test('External editor requires consent, validates, handles nonzero exit and clea
         body,
     );
     const result = await editExternal(entry, ask);
-    assert.equal(result?.name, body.includes('Edited') ? 'Edited' : undefined);
+    assert.equal(result?.key, body.includes('Edited') ? 'Edited' : undefined);
     await assert.rejects(fs.stat(await fs.readFile(marker, 'utf8')), /ENOENT/);
   }
 });

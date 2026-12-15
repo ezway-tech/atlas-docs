@@ -9,7 +9,7 @@ import { inspectLibrary } from '../../library/inspect.mjs';
 import * as vault from '../../library/vault.mjs';
 
 const usage =
-  'atlas-docs secret init|list|add|edit|show|delete|backup|restore [ID, name or backup path] [--project PATH] [--editor]';
+  'atlas-docs secret init|list|add|edit|show|delete|backup|restore [ID, key or backup path] [--project PATH] [--editor]';
 const prefix = 'atlas-secret-' + (process.getuid?.() ?? 'user') + '-';
 const fail = (message) => {
   throw Error(message);
@@ -105,37 +105,19 @@ export async function editExternal(record, ask) {
   }
 }
 export async function promptRecord(record, ask) {
-  for (const key of ['name', 'folder', 'tags', 'notes']) {
-    const value = await ask(key + ' (Enter keeps, - clears): ', key === 'notes');
-    if (value) record[key] = value === '-' ? '' : value;
+  const next = { ...record };
+  for (const field of ['key', 'category', 'tags']) {
+    const value = await ask(field + ' (Enter keeps, - clears): ');
+    if (value) next[field] = value === '-' ? '' : value;
   }
-  const fields = [];
-  async function valueFor(type) {
-    if (type !== 'multiline') return ask('Value (hidden, Enter keeps): ', true);
-    const lines = [];
-    for (;;) {
-      const line = await ask('Hidden line (. ends): ', true);
-      if (line === '.') return lines.join('\n');
-      lines.push(line);
-    }
-  }
-  for (const field of record.fields) {
-    const action = await ask(clean(field.label) + ' [Enter keep / e edit / d delete]: ');
-    if (action === 'd') continue;
-    if (action === 'e') {
-      field.label = (await ask('Label: ')) || field.label;
-      if (!record.template) field.value = (await valueFor(field.type)) || field.value;
-    }
-    fields.push(field);
-  }
+  if (record.revision && (await ask('Replace value? [y/N] ')) !== 'y') return next;
+  const lines = [];
   for (;;) {
-    const key = await ask('New field key (blank to finish): ');
-    if (!key) break;
-    const label = (await ask('Label: ')) || key;
-    const type = (await ask('Type [password/text/number/url/email/date/multiline]: ')) || 'password';
-    fields.push({ key, label, type, value: record.template ? '' : await valueFor(type) });
+    const line = await ask('Value (hidden, . ends, .. for a literal dot): ', true);
+    if (line === '.') break;
+    lines.push(line.startsWith('..') ? line.slice(1) : line);
   }
-  return { ...record, fields };
+  return { ...next, value: lines.join('\n') };
 }
 export async function runSecret(args) {
   if (!args.length || args.includes('--help')) return console.log(usage);
@@ -154,7 +136,10 @@ export async function runSecret(args) {
   if (!process.stdin.isTTY || !process.stdout.isTTY) fail('Use an interactive terminal.');
   const root = await fs.realpath(project);
   const projectState = (await inspectLibrary(root)).state;
-  if (projectState !== 'ready' && !(projectState === 'folder-readonly' && ['list','show','backup'].includes(op)))
+  if (
+    projectState !== 'ready' &&
+    !(projectState === 'folder-readonly' && ['list', 'show', 'backup'].includes(op))
+  )
     fail('Select an initialized Atlas project with appropriate permissions.');
   await cleanup();
   async function ask(prompt, hidden = false) {
@@ -205,19 +190,19 @@ export async function runSecret(args) {
       });
     const list = await vault.list(root, session);
     if (op === 'list')
-      return console.table(list.map((r) => ({ id: r.id, folder: clean(r.folder), name: clean(r.name) })));
+      return console.table(
+        list.map((r) => ({ id: r.id, key: clean(r.key), category: clean(r.category), tags: clean(r.tags) })),
+      );
     let record = {
       id: randomUUID(),
-      name: target || '',
+      key: target || '',
+      value: '',
+      category: '',
       tags: '',
-      notes: '',
-      folder: '',
-      template: false,
-      fields: [],
     };
     if (op !== 'add') {
-      const found = list.filter((r) => r.id === target || r.name === target);
-      if (found.length !== 1) fail('Use a unique name or ID.');
+      const found = list.filter((r) => r.id === target || r.key === target);
+      if (found.length !== 1) fail('Use a unique key or ID.');
       record = await vault.get(root, session, found[0].id);
     }
     if (op === 'show') {

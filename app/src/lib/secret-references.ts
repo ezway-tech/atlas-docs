@@ -11,7 +11,7 @@ export function secretReferences() {
         if (child.type !== 'text' || !child.value.includes('[[secret:')) continue;
         const parts: ElementContent[] = [];
         let start = 0;
-        for (const match of child.value.matchAll(/\[\[secret:([\w-]{1,80}(?:\.[\w-]{1,80})?)\]\]/g)) {
+        for (const match of child.value.matchAll(/\[\[secret:([\w-]{1,80})\]\]/g)) {
           parts.push({ type: 'text', value: child.value.slice(start, match.index) });
           parts.push({
             type: 'element',

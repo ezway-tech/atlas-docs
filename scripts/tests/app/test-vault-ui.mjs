@@ -22,7 +22,7 @@ try {
   await fs.mkdir(path.join(root, 'docs', 'tests'));
   await fs.writeFile(
     path.join(root, 'docs', 'tests', 'secrets.md'),
-    '# Vault test\n\n| Ref |\n| --- |\n| [[secret:demo.password]] |\n\n```html\n<p>[[secret:demo]]</p>\n```\n',
+    '# Vault test\n\n| Ref |\n| --- |\n| [[secret:demo]] |\n\n```html\n<p>[[secret:demo]]</p>\n```\n',
   );
   server = spawn(
     process.execPath,
@@ -58,53 +58,187 @@ try {
   await page.getByLabel('Master password', { exact: true }).fill(pass);
   await page.getByLabel('Repeat password').fill(pass);
   await button('Create vault').click();
-  await page.getByLabel('Template', { exact: true }).selectOption('login');
+  await page.waitForURL('**/secrets');
+  const manager = page.locator('.vault-page');
+  await manager.getByText('No entries yet').waitFor();
+  const capture = async (name) => {
+    if (process.env.VAULT_SCREENSHOTS)
+      await page.screenshot({ animations: 'disabled', path: 'test-results/vault-' + name + '.png' });
+  };
+  await capture('empty');
+  await button('Vault options').click();
+  await page.getByRole('menuitem', { name: 'Export encrypted vault' }).waitFor();
+  await page.getByRole('menuitem', { name: 'Change master password' }).click();
+  await page.getByLabel('Current password', { exact: true }).waitFor();
+  await button('Cancel').click();
+  const sample = '  sample-value\n\n  {"example":true}\n';
+  const editor = page.locator('.modal.atlas-vault');
   await button('Add entry').click();
-  await page.getByLabel('Name', { exact: true }).fill('First login');
-  await page.getByLabel('password', { exact: true }).fill('sample-value');
+  await editor.getByLabel('Key', { exact: true }).fill('First login');
+  assert.equal(await editor.locator('textarea').count(), 1);
+  assert.equal(await editor.getByRole('combobox').count(), 0);
+  await editor.getByRole('textbox', { name: 'Value', exact: true }).fill(sample);
+  await editor.getByLabel('Tags', { exact: true }).fill('demo, web');
+  await capture('editor');
   await button('Save').click();
   await page.getByText('First login', { exact: true }).waitFor();
   const session = await vault.unlock(root, pass);
   const [item] = await vault.list(root, session);
-  assert.equal((await vault.get(root, session, item.id)).fields[1].value, 'sample-value');
+  assert.equal(item.key, 'First login');
+  assert.ok(!('value' in item));
+  assert.equal((await vault.get(root, session, item.id)).value, sample);
   await vault.save(root, session, {
     id: 'demo',
-    name: 'Second login',
-    folder: '',
-    template: false,
-    tags: '',
-    notes: '',
-    fields: [{ key: 'password', label: 'Password', type: 'password', value: 'isolated-test' }],
+    key: 'Second login',
+    category: 'Operations',
+    tags: 'demo, ' + Array.from({ length: 35 }, (_, i) => 'tag' + i).join(','),
+    value: 'isolated-test',
   });
   await page.getByText('Second login', { exact: true }).waitFor();
+  await manager.getByRole('textbox', { name: 'Search' }).fill('Second');
+  assert.equal(await manager.locator('article').count(), 1);
+  await manager.getByRole('button', { name: 'Clear search' }).click();
+  await manager.getByText('First login').click();
+  await page.locator('.modal.atlas-vault header').getByText('First login').waitFor();
+  assert.equal(await page.getByText('sample-value').count(), 0);
+  assert.equal(await editor.locator('footer').count(), 0);
+  await capture('detail');
+  await button('Entry actions').click();
+  const menuItem = (name) => page.getByRole('menuitem', { name, exact: true });
+  await menuItem('Copy reference').waitFor();
+  await menuItem('Lock').waitFor();
+  await menuItem('Delete').click();
+  await page.locator('.ui-confirm').getByRole('button', { name: 'Cancel' }).click();
+  await button('Entry actions').click();
+  await menuItem('Edit').click();
+  await editor.getByLabel('Key', { exact: true }).waitFor();
+  await button('Cancel').click();
+  await manager.getByText('First login').click();
+  await button('Reveal').click();
+  assert.equal(await editor.locator('code').textContent(), sample);
+  await page.keyboard.press('Escape');
+  const card = manager.locator('article').filter({ hasText: 'First login' });
+  await card.getByRole('button', { name: 'Edit' }).click();
+  assert.equal(await editor.getByRole('textbox', { name: 'Value', exact: true }).inputValue(), sample);
+  await editor.getByLabel('Category', { exact: true }).fill('Testing / QA');
+  await button('Save').click();
+  await card.getByText('Testing / QA').waitFor();
+  await capture('cards');
+  const summary = manager.locator('.resource-summary');
+  assert.match(await summary.innerText(), /All entries 2/);
+  await button('Filters').click();
+  const filters = page.getByRole('dialog', { name: 'Filters', exact: true });
+  const tagSearch = filters.getByRole('combobox', { name: 'Tags' });
+  const categorySearch = filters.getByRole('combobox', { name: 'Category' });
+  await tagSearch.fill('tag34');
+  assert.equal(await filters.getByRole('listbox', { name: 'Tags' }).getByRole('option').count(), 1);
+  await tagSearch.fill('dem');
+  await tagSearch.press('ArrowDown');
+  await tagSearch.press('Enter');
+  await tagSearch.fill('we');
+  await filters.getByRole('option', { name: 'web', exact: true }).click();
+  assert.equal(await manager.locator('article').count(), 1);
+  await categorySearch.fill('oper');
+  await categorySearch.press('Enter');
+  await manager.getByText('No entries found').waitFor();
+  await categorySearch.fill('test');
+  await categorySearch.press('Enter');
+  await tagSearch.fill('');
+  await capture('filters');
+  assert.ok(await filters.evaluate(el => el.scrollHeight <= el.clientHeight + 1));
+  await filters.getByRole('button', { name: 'Done' }).click();
+  await manager.getByText('3', { exact: true }).waitFor();
+  assert.equal(await manager.locator('article').count(), 1);
+  await button('Remove Tags web').click();
+  await button('Clear filters').click();
+  assert.equal(await manager.locator('article').count(), 2);
+  await manager.getByRole('combobox', { name: 'Sort by key' }).click();
+  await page.getByRole('option', { name: 'Z–A' }).click();
+  assert.match(await manager.locator('article').first().innerText(), /Second login/);
+  const updated = await vault.get(root, session, item.id);
+  assert.equal(updated.category, 'Testing / QA');
+  assert.equal(updated.value, sample);
+  assert.equal(
+    (await fs.readdir(path.join(root, '.atlas-vault'), { withFileTypes: true })).some((entry) =>
+      entry.isDirectory(),
+    ),
+    false,
+  );
+  await page.setViewportSize({ width: 390, height: 844 });
+  await button('Add entry').click();
+  await editor.getByLabel('Key', { exact: true }).fill('Temporary');
+  await editor.getByRole('textbox', { name: 'Value', exact: true }).fill('Temporary value');
+  await capture('mobile');
+  assert.ok(await editor.locator('header').evaluate((el) => el.offsetHeight < 75));
+  assert.ok(await editor.evaluate((el) => el.scrollWidth <= el.clientWidth));
+  await button('Save').click();
+  const temporary = manager.locator('article').filter({ hasText: 'Temporary' });
+  await temporary.getByRole('button', { name: 'Delete' }).click();
+  await page.locator('.ui-confirm .danger').click();
+  await temporary.waitFor({ state: 'detached' });
+  assert.ok(await manager.evaluate((el) => el.scrollWidth <= el.clientWidth));
+  await page.setViewportSize({ width: 1280, height: 720 });
   await button('Lock').click();
   await button('Unlock').waitFor();
-  await page.locator('.atlas-vault').getByRole('button', { name: 'Close' }).click();
+  await manager.getByLabel('Master password', { exact: true }).waitFor();
   await page.goto(origin + '/docs/tests/secrets', { waitUntil: 'domcontentloaded' });
+  await page.evaluate(() => {
+    window.vaultScreens = [];
+    const observer = new MutationObserver(() => {
+      const dialog = document.querySelector('.modal.atlas-vault');
+      if (!dialog) return;
+      const screen = dialog.classList.contains('vault-unlock')
+        ? 'unlock'
+        : dialog.classList.contains('vault-detail')
+          ? 'detail'
+          : 'other';
+      if (window.vaultScreens.at(-1) !== screen) window.vaultScreens.push(screen);
+    });
+    observer.observe(document.body, { subtree: true, childList: true, attributes: true });
+  });
   await page.locator('table .vault-link').first().click();
+  await button('Unlock').waitFor();
+  const unlockWidth = await editor.evaluate((el) => el.offsetWidth);
+  assert.ok(await editor.locator('input[type=password]').evaluate((el) => el === document.activeElement));
+  await capture('unlock');
   await page.getByLabel('Master password', { exact: true }).fill(pass);
   await button('Unlock').click();
+  await button('Reveal').waitFor();
+  assert.deepEqual(await page.evaluate(() => window.vaultScreens), ['unlock', 'detail']);
+  assert.equal(await editor.evaluate((el) => el.offsetWidth), unlockWidth);
+  assert.deepEqual(
+    await editor.evaluate((el) => [el, el.parentElement].map((node) => getComputedStyle(node).animationName)),
+    ['none', 'none'],
+  );
+  await button('Entry actions').click();
+  await menuItem('All entries').waitFor();
+  await capture('detail-menu');
+  await page.keyboard.press('Escape');
   await button('Reveal').click();
   await page.getByText('isolated-test', { exact: true }).waitFor();
   await page.keyboard.press('Escape');
   const frame = page.frames().find((f) => f.parentFrame()?.parentFrame());
   assert.ok(frame, 'HTML frame');
   assert.ok(!(await frame.content()).includes('isolated-test'));
+  await page.evaluate(() => {
+    window.vaultScreens = [];
+  });
   await frame.getByRole('button', { name: /Secret/ }).click();
-  await page.locator('.atlas-vault').getByText('Second login', { exact: true }).waitFor();
+  await page.locator('.atlas-vault header').getByText('Second login', { exact: true }).waitFor();
+  assert.deepEqual(await page.evaluate(() => window.vaultScreens), ['detail']);
   await page.keyboard.press('Escape');
   await button('Edit').first().click();
   await page.locator('.mode-tabs').getByText('Source', { exact: true }).click();
   await button('Insert reference').click();
   await page.locator('.atlas-vault').getByText('First login', { exact: true }).click();
-  await button('Insert full reference').click();
-  const saved=page.waitForResponse(r=>r.request().method()==='PUT' && r.url().includes('/api/docs/'));
+  await editor.getByRole('button', { name: 'Insert reference', exact: true }).click();
+  const saved = page.waitForResponse((r) => r.request().method() === 'PUT' && r.url().includes('/api/docs/'));
   await page.locator('#save-button').click();
-  const response=await saved;
-  assert.equal(response.status(),200,await response.text());
-  await appRequire('@playwright/test').expect.poll(
-    () => fs.readFile(path.join(root, 'docs', 'tests', 'secrets.md'), 'utf8')
-  ).toContain('[[secret:' + item.id + ']]');
+  const response = await saved;
+  assert.equal(response.status(), 200, await response.text());
+  await appRequire('@playwright/test')
+    .expect.poll(() => fs.readFile(path.join(root, 'docs', 'tests', 'secrets.md'), 'utf8'))
+    .toContain('[[secret:' + item.id + ']]');
   const source = await fs.readFile(path.join(root, 'docs', 'tests', 'secrets.md'), 'utf8');
   assert.ok(source.includes('[[secret:' + item.id + ']]'));
   assert.ok(!source.includes('sample-value'));

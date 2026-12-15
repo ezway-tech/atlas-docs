@@ -135,9 +135,9 @@ export async function loadPreview(
         for(const node of nodes){
           if(node.parentElement.closest('script,style,textarea,code,pre,a,button'))continue;
           const text=node.data,parts=[];let offset=0;
-          for(const m of text.matchAll(/\[\[secret:([\w-]{1,80}(?:\.[\w-]{1,80})?)\]\]/g)){
+          for(const m of text.matchAll(/\[\[secret:([\w-]{1,80})\]\]/g)){
             const button=document.createElement('button');
-            button.type='button';button.textContent='🔐 '+(m[1].split('.')[1]||'Secret');
+            button.type='button';button.textContent='🔐 Secret';
             button.onclick=e=>{if(e.isTrusted)parent.postMessage({atlasSecret:m[1]},'*')};
             parts.push(text.slice(offset,m.index),button);offset=m.index+m[0].length;
           }
