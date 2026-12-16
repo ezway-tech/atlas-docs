@@ -2,7 +2,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   KeyRound,
+  FileText,
+  Type,
   Lock,
+  Check,
   Copy,
   Eye,
   EyeOff,
@@ -18,6 +21,9 @@ import {
   Link2,
   ShieldCheck,
 } from 'lucide-react';
+import { maxVaultFileBytes } from '@/library/vault-file.mjs';
+import { FilePicker } from './ui/file-picker';
+import { UtilityHeader } from './ui/utility-header';
 import { atlasFetch } from '@/lib/atlas-client';
 import { useLocale } from './LocaleProvider';
 import { Dialog, ConfirmDialog } from './ui/dialog';
@@ -25,7 +31,7 @@ import { Button, Input, Textarea, IconButton } from './ui/controls';
 import { LibraryFilters } from './LibraryFilters';
 import { FilterOptions } from './ui/filter-options';
 import { Select } from './ui/select';
-import { DropdownMenu, MenuItem, MenuSeparator } from './ui/patterns';
+import { DropdownMenu, MenuItem, MenuSeparator, ToggleGroup } from './ui/patterns';
 import { Tooltip } from './Tooltip';
 import './secrets.css';
 
@@ -38,7 +44,29 @@ function Action({ label, ...props }: React.ComponentProps<typeof IconButton>) {
 }
 
 type EntrySummary = { id: string; revision?: string; key: string; category: string; tags: string };
-type Entry = EntrySummary & { value: string };
+type Entry = EntrySummary & { value: string; file?: { name: string; type: string; size: number } };
+
+function encodeFile(file: File) {
+  return new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(reader.error);
+    reader.onload = () => resolve(String(reader.result).split(',').pop()!);
+    reader.readAsDataURL(file);
+  });
+}
+
+function downloadBlob(blob: Blob, name: string) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+function FileInfo({ file }: { file: NonNullable<Entry['file']> }) {
+  return <code>{file.name} · {file.size.toLocaleString()} B{file.type && ' · ' + file.type}</code>;
+}
+
 type RequestView = { reference?: string; insert?: (text: string) => void };
 const tagsOf = (tags: string) =>
   tags
@@ -137,6 +165,8 @@ function VaultDialog({
     [draft, setDraft] = useState<Entry | null>(null);
   const [category, setCategory] = useState('');
   const [tags, setTags] = useState<string[]>([]);
+  const [pendingCategory, setPendingCategory] = useState('');
+  const [pendingTags, setPendingTags] = useState<string[]>([]);
   const [sort, setSort] = useState('asc');
   function clearSelections() {
     setCategory('');
@@ -151,11 +181,13 @@ function VaultDialog({
     [confirm, setConfirm] = useState<EntrySummary | null>(null);
   const [readonly, setReadonly] = useState(false);
   const [backupFailed, setBackupFailed] = useState(false);
-  const [archive, setArchive] = useState<File | null>(null);
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [password, setPassword] = useState(''),
     [repeat, setRepeat] = useState(''),
     [old, setOld] = useState('');
   const activity = useRef(false);
+  const [newFile, setNewFile] = useState(false);
+  const fileMode = draft?.revision ? !!draft.file : newFile;
   const passwordInput = useRef<HTMLInputElement>(null);
   const dialogHeading = useRef<HTMLHeadingElement>(null);
   const active = useRef(true);
@@ -172,7 +204,7 @@ function VaultDialog({
   function reset() {
     token.current = '';
     setDraft(null);
-    setArchive(null);
+    setSelectedFile(null);
     setItems([]);
     setVisible(false);
     setError('');
@@ -202,7 +234,7 @@ function VaultDialog({
     const code = e instanceof Error ? e.message : 'invalid';
     if (code === 'locked') reset();
     setError(
-      v(['locked', 'missing', 'auth', 'conflict', 'readonly', 'invalid'].includes(code) ? code : 'invalid'),
+      v(['locked', 'missing', 'auth', 'conflict', 'readonly', 'invalid', 'fileLimit'].includes(code) ? code : 'invalid'),
     );
   }
   async function run(fn: () => Promise<void>) {
@@ -297,12 +329,13 @@ function VaultDialog({
     const data = await api(mode, {
       password,
       oldPassword: old,
-      ...(mode === 'restore' ? { archive: JSON.parse(await archive!.text()) } : {}),
+      ...(mode === 'restore' ? { archive: JSON.parse(await selectedFile!.text()) } : {}),
     });
     if (mode === 'password') {
       reset();
       return;
     }
+    setSelectedFile(null);
     token.current = data.token;
     try {
       await start();
@@ -313,6 +346,7 @@ function VaultDialog({
   function back() {
     setMode('list');
     setDraft(null);
+    setSelectedFile(null);
     setVisible(false);
     setError('');
     setNotice('');
@@ -326,6 +360,8 @@ function VaultDialog({
     });
   }
   function add() {
+    setSelectedFile(null);
+    setNewFile(false);
     setDraft({
       id: crypto.randomUUID(),
       key: '',
@@ -338,6 +374,11 @@ function VaultDialog({
     setError('');
     setVisible(false);
   }
+  useEffect(() => {
+    if (!notice) return;
+    const timer = window.setTimeout(() => setNotice(''), 2000);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
   async function copy(text: string) {
     await navigator.clipboard.writeText(text);
     setNotice(v('copied'));
@@ -354,18 +395,21 @@ function VaultDialog({
   }
   async function save() {
     if (!draft) return;
-    await api('save', { record: draft });
+    const file = selectedFile;
+    let record = draft;
+    if (fileMode && file) {
+      if (file.size > maxVaultFileBytes) throw Error('fileLimit');
+      const { name, type, size } = file;
+      record = { ...draft, file: { name, type, size }, value: await encodeFile(file) };
+    } else if (fileMode && !draft.file) throw Error('fileLimit');
+    await api('save', { record });
     await refresh();
     back();
     clearFilters();
   }
   async function download() {
     const data = await api('backup');
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' }));
-    a.download = 'atlas-vault.backup.json';
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    downloadBlob(new Blob([JSON.stringify(data)], { type: 'application/json' }), 'atlas-vault.backup.json');
   }
   const categories = Array.from(new Set(items.map((r) => r.category).filter(Boolean))).sort(compareText);
   const tagOptions = Array.from(new Set(items.flatMap((r) => tagsOf(r.tags)))).sort(compareText);
@@ -488,18 +532,27 @@ function VaultDialog({
       </>
     );
   const dismiss = page ? back : close;
+  const detailLabel = (
+    <strong className="vault-detail-label">
+      {v(draft?.file ? 'file' : 'value')}
+      <span role="status">
+        {notice && <Check size={13} aria-hidden="true" />}
+        {notice}
+      </span>
+    </strong>
+  );
   const content = (background = false) => (
     <div
       className={
         inline || background
           ? 'resource-library atlas-vault vault-page'
-          : 'modal atlas-vault' +
+          : 'modal utility-modal atlas-vault' +
             (unlockingReference
-              ? ' vault-unlock'
+              ? ' utility-compact vault-unlock'
               : passwords
-                ? ' vault-auth'
+                ? ' utility-compact vault-auth'
                 : mode === 'view'
-                  ? ' vault-detail'
+                  ? ' utility-compact vault-detail'
                   : '')
       }
       data-ui-block-shortcuts=""
@@ -520,22 +573,14 @@ function VaultDialog({
           )}
         </div>
       ) : (
-        <header>
-          <KeyRound size={20} />
-          <h2 ref={dialogHeading} tabIndex={-1}>
-            {title}
-          </h2>
+        <UtilityHeader icon={KeyRound} title={title} headingRef={dialogHeading} busy={busy} onClose={dismiss}>
           <fieldset className="vault-actions" disabled={busy}>
             {actions}
           </fieldset>
-          <Action label={t('common.close')} disabled={busy} onClick={dismiss}>
-            <X size={17} />
-          </Action>
-        </header>
+        </UtilityHeader>
       )}
       {!background && error && <p role="alert">{error}</p>}
       {!background && backupFailed && <p role="alert">{v('backupFailed')}</p>}
-      {!background && notice && <small role="status">{notice}</small>}
       <fieldset disabled={busy}>
         {!background &&
           passwords &&
@@ -551,12 +596,7 @@ function VaultDialog({
             >
               {!unlockingReference && <h3>{v(mode)}</h3>}
               {mode === 'restore' && (
-                <Input
-                  type="file"
-                  required
-                  accept=".json"
-                  onChange={(e) => setArchive(e.target.files?.[0] || null)}
-                />
+                <FilePicker accept=".json" hint=".json" file={selectedFile} onChange={setSelectedFile} />
               )}
               {mode === 'password' && (
                 <label>
@@ -597,12 +637,13 @@ function VaultDialog({
                 </>
               )}
               <footer>
-                <Button type="submit" variant="primary">
+                <Button type="submit" variant="primary" disabled={mode === 'restore' && !selectedFile}>
                   {v(mode)}
                 </Button>
                 {['init', 'restore'].includes(mode) && (
                   <Button
                     onClick={() => {
+                      setSelectedFile(null);
                       clearPasswords();
                       setMode(mode === 'init' ? 'restore' : 'init');
                     }}
@@ -650,21 +691,33 @@ function VaultDialog({
               <LibraryFilters
                 label={t('resources.filter.title')}
                 count={filterCount}
-                onClear={clearSelections}
+                onOpen={() => {
+                  setPendingCategory(category);
+                  setPendingTags(tags);
+                }}
+                canClear={!!pendingCategory || pendingTags.length > 0}
+                onClear={() => {
+                  setPendingCategory('');
+                  setPendingTags([]);
+                }}
+                onDone={() => {
+                  setCategory(pendingCategory);
+                  setTags(pendingTags);
+                }}
               >
                 <FilterOptions
                   label={v('category')}
                   options={categories}
-                  selected={category ? [category] : []}
-                  onChange={(values) => setCategory(values[0] ?? '')}
+                  selected={pendingCategory ? [pendingCategory] : []}
+                  onChange={(values) => setPendingCategory(values[0] ?? '')}
                   empty={v('noOptions')}
                 />
                 <FilterOptions
                   label={v('tags')}
                   options={tagOptions}
-                  selected={tags}
+                  selected={pendingTags}
                   multiple
-                  onChange={setTags}
+                  onChange={setPendingTags}
                   empty={v('noOptions')}
                 />
               </LibraryFilters>
@@ -778,16 +831,30 @@ function VaultDialog({
                 ))}
               </div>
             )}
-            <div className="vault-row">
-              <strong>{v('value')}</strong>
-              <code>{visible ? draft.value : '••••••••'}</code>
-              <Action label={v(visible ? 'hide' : 'show')} onClick={() => setVisible(!visible)}>
-                {visible ? <EyeOff size={16} /> : <Eye size={16} />}
-              </Action>
-              <Action label={t('common.copy')} onClick={() => void run(() => copy(draft.value))}>
-                <Copy size={16} />
-              </Action>
-            </div>
+            {draft.file ? (
+              <div className="vault-row">
+                {detailLabel}
+                <FileInfo file={draft.file} />
+                <Button variant="secondary" onClick={() => {
+                  const bytes = Uint8Array.from(atob(draft.value), (char) => char.charCodeAt(0));
+                  downloadBlob(new Blob([bytes], { type: 'application/octet-stream' }), draft.file!.name);
+                }}>
+                  <Download size={16} />
+                  {t('common.download')}
+                </Button>
+              </div>
+            ) : (
+              <div className="vault-row">
+                {detailLabel}
+                <code>{visible ? draft.value : '••••••••'}</code>
+                <Action label={v(visible ? 'hide' : 'show')} onClick={() => setVisible(!visible)}>
+                  {visible ? <EyeOff size={16} /> : <Eye size={16} />}
+                </Action>
+                <Action label={t('common.copy')} onClick={() => void run(() => copy(draft.value))}>
+                  <Copy size={16} />
+                </Action>
+              </div>
+            )}
             {view.insert && (
               <footer>
                 <Button onClick={back}>{v('back')}</Button>
@@ -816,18 +883,48 @@ function VaultDialog({
                 onChange={(e) => change({ key: e.target.value })}
               />
             </label>
-            <label>
-              {v('value')}
-              <Textarea
-                className="vault-value"
-                rows={7}
-                spellCheck={false}
-                autoCapitalize="off"
-                autoCorrect="off"
-                value={draft.value}
-                onChange={(e) => change({ value: e.target.value })}
+            {!draft.revision && (
+              <div className="vault-row vault-type">
+                <strong>{v('valueType')}</strong>
+                <ToggleGroup
+                  label={v('valueType')}
+                  value={fileMode ? 'file' : 'text'}
+                  onValueChange={(value) => {
+                    setNewFile(value === 'file');
+                    setSelectedFile(null);
+                    setError('');
+                  }}
+                  items={[
+                    { value: 'text', label: <><Type size={15} />{v('text')}</> },
+                    { value: 'file', label: <><FileText size={15} />{v('file')}</> },
+                  ]}
+                />
+              </div>
+            )}
+            {fileMode ? (
+              <FilePicker
+                hint={v('fileLimit')}
+                file={selectedFile}
+                stored={draft.file}
+                onChange={(file) => {
+                  setSelectedFile(file);
+                  setError(file && file.size > maxVaultFileBytes ? v('fileLimit') : '');
+                }}
               />
-            </label>
+            ) : (
+              <label>
+                {v('value')}
+                <Textarea
+                  className="vault-value"
+                  rows={7}
+                  spellCheck={false}
+                  autoCapitalize="off"
+                  autoCorrect="off"
+                  value={draft.value}
+                  onChange={(e) => change({ value: e.target.value })}
+                />
+              </label>
+            )}
             <div className="vault-row">
               <label>
                 {v('category')}
@@ -847,9 +944,13 @@ function VaultDialog({
                 />
               </label>
             </div>
-            <footer>
+            <footer className="utility-footer">
               <Button onClick={returnToList}>{t('common.cancel')}</Button>
-              <Button type="submit" variant="primary">
+              <Button
+                type="submit"
+                variant="primary"
+                disabled={fileMode && (selectedFile ? selectedFile.size > maxVaultFileBytes : !draft.file)}
+              >
                 {t('common.save')}
               </Button>
             </footer>

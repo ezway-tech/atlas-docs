@@ -36,7 +36,7 @@ try{
  await page.context().addCookies([{name:'atlas-locale',value:'vi',url:origin}]);
  await mkdir('test-results',{recursive:true});
  const shots=[];
- async function shot(name){const file='test-results/'+name+'.png';await page.screenshot({path:file});shots.push(file);const box=await page.evaluate(()=>{const dialog=document.querySelector('.storage-modal')||document.querySelector('.library-modal');const footer=document.querySelector('.storage-footer');const usage=document.querySelector('.storage-modal .usage-overview');const panel=document.querySelector('.storage-modal [role=tabpanel]');const footerBox=footer?.getBoundingClientRect();return {wide:document.documentElement.scrollWidth-innerWidth,dialog:dialog?dialog.scrollWidth-dialog.clientWidth:0,modalScroll:dialog?dialog.scrollHeight-dialog.clientHeight:0,panelScroll:panel?panel.scrollHeight-panel.clientHeight:0,display:usage?getComputedStyle(usage).display:'',footerBottom:footerBox?footerBox.bottom:null,footerTop:footerBox?footerBox.top:null,vh:innerHeight};});assert.ok(box.wide<=1,name+' page overflow '+box.wide);assert.ok(box.dialog<=1,name+' dialog overflow '+box.dialog);assert.ok(box.modalScroll<=1,name+' modal scroll '+box.modalScroll);if(box.display)assert.equal(box.display,'flex',name+' usage display '+box.display);if(box.footerBottom!=null){assert.ok(box.footerTop>=0,name+' footer top '+box.footerTop);assert.ok(box.footerBottom<=box.vh+1,name+' footer bottom '+box.footerBottom);}return box;}
+ async function shot(name){const file='test-results/'+name+'.png';await page.screenshot({path:file});shots.push(file);const box=await page.evaluate(()=>{const dialog=document.querySelector('.storage-modal')||document.querySelector('.library-modal');const footer=document.querySelector('.utility-footer');const usage=document.querySelector('.storage-modal .usage-overview');const panel=document.querySelector('.storage-modal [role=tabpanel]');const footerBox=footer?.getBoundingClientRect();return {wide:document.documentElement.scrollWidth-innerWidth,dialog:dialog?dialog.scrollWidth-dialog.clientWidth:0,modalScroll:dialog?dialog.scrollHeight-dialog.clientHeight:0,panelScroll:panel?panel.scrollHeight-panel.clientHeight:0,display:usage?getComputedStyle(usage).display:'',footerBottom:footerBox?footerBox.bottom:null,footerTop:footerBox?footerBox.top:null,vh:innerHeight};});assert.ok(box.wide<=1,name+' page overflow '+box.wide);assert.ok(box.dialog<=1,name+' dialog overflow '+box.dialog);assert.ok(box.modalScroll<=1,name+' modal scroll '+box.modalScroll);if(box.display)assert.equal(box.display,'flex',name+' usage display '+box.display);if(box.footerBottom!=null){assert.ok(box.footerTop>=0,name+' footer top '+box.footerTop);assert.ok(box.footerBottom<=box.vh+1,name+' footer bottom '+box.footerBottom);}return box;}
  const tools=page.getByRole('button',{name:'Tiện ích',exact:true});
  await page.goto(origin+'/workspace',{waitUntil:'domcontentloaded'});
  await tools.waitFor();
@@ -55,6 +55,9 @@ try{
  await page.getByRole('menuitem',{name:'Dung lượng & dọn dẹp'}).click();
  const storage=page.getByRole('dialog',{name:'Dung lượng & dọn dẹp'});
  await storage.waitFor();
+ const geometry=dialog=>dialog.evaluate(el=>[el.offsetWidth,getComputedStyle(el).padding,getComputedStyle(el.querySelector('.utility-header h2')).fontSize]);
+ const standard=await geometry(storage);
+ assert.deepEqual(standard,[760,'24px','20px']);
  assert.equal(await page.getByRole('dialog',{name:'Sao lưu & khôi phục'}).count(),0);
  assert.equal(scans,0);
  assert.equal(posts,0);
@@ -253,6 +256,21 @@ try{
  await backup.getByRole('button',{name:'Tải xuống bản sao lưu'}).click();
  await backup.getByText('Đã tải xuống bản sao lưu.').waitFor();
  await shot('library-backup-1440-light');
+ assert.deepEqual(await geometry(backup),standard);
+ await backup.getByRole('tab',{name:'Khôi phục dữ liệu'}).click();
+ const restoreButton=backup.getByRole('button',{name:'Khôi phục dữ liệu',exact:true});
+ assert.ok(await restoreButton.isDisabled());
+ await backup.locator('input[type=file]').setInputFiles({name:'test.zip',mimeType:'application/zip',buffer:Buffer.from('test')});
+ await backup.getByText('test.zip').waitFor();
+ await restoreButton.click();
+ const confirmation=page.getByRole('dialog',{name:'Khôi phục thư viện?'});
+ await confirmation.getByRole('button',{name:'Hủy'}).click();
+ await confirmation.waitFor({state:'hidden'});
+ await page.setViewportSize({width:390,height:844});
+ await shot('library-restore-390');
+ assert.deepEqual(await geometry(backup),[366,'16px','20px']);
+ await page.setViewportSize({width:1440,height:900});
+ await backup.getByRole('tab',{name:'Tạo bản sao lưu'}).click();
  await backup.getByRole('button',{name:'Nâng cao'}).click();
  const files=backup.getByRole('textbox',{name:'Các tập tin trong bản sao lưu'});
  await files.fill('100');

@@ -5,12 +5,15 @@ import { promisify } from 'node:util';
 import { resolveRegistryDir, libraryIdentityKey } from './user-registry.mjs';
 import { pathIsWithinRoot } from './paths.mjs';
 
+import { maxVaultFileBytes } from './vault-file.mjs';
+
 const digest = (data) => createHash('sha256').update(data).digest('hex');
 const derive = promisify(scrypt);
 const base = (root) => path.join(root, '.atlas-vault');
 const suffix = '.secret.json';
 const header = 'vault.json';
-const sizeLimit = 2 * 1024 * 1024;
+// File bytes are base64 inside the record, then the encrypted envelope is base64 again.
+const recordLimit = Math.ceil(maxVaultFileBytes * 16 / 9) + 32 * 1024;
 const fail = (code) => {
   throw new Error(code);
 };
@@ -28,9 +31,20 @@ export function validateRecord(r) {
       typeof r.value === 'string' &&
       short(r.category) &&
       short(r.tags) &&
-      Object.keys(r).every((k) => ['id', 'key', 'value', 'category', 'tags'].includes(k)),
+      Object.keys(r).every((k) => ['id', 'key', 'value', 'category', 'tags', 'file'].includes(k)),
   );
-  check(Buffer.byteLength(JSON.stringify(r)) < 1024 * 1024);
+  if (!Object.hasOwn(r, 'file')) {
+    check(Buffer.byteLength(JSON.stringify(r)) < 1024 * 1024);
+    return;
+  }
+  const file = r.file;
+  check(file && short(file.name) && file.name.trim() && !/[/\\\x00-\x1f\x7f]/.test(file.name) &&
+    file.name !== '.' && file.name !== '..' && short(file.type) && /^[\x20-\x7e]*$/.test(file.type) &&
+    Object.keys(file).every((key) => ['name', 'type', 'size'].includes(key)) &&
+    Number.isInteger(file.size) && file.size >= 0 && file.size <= maxVaultFileBytes &&
+    r.value.length === 4 * Math.ceil(file.size / 3));
+  const bytes = Buffer.from(r.value, 'base64');
+  check(bytes.length === file.size && bytes.toString('base64') === r.value);
 }
 function seal(key, data, context) {
   const iv = randomBytes(12);
@@ -84,7 +98,7 @@ async function unwrap(raw, password) {
     kek.fill(0);
   }
 }
-async function regular(file) {
+async function regular(file, sizeLimit = 2 * 1024 * 1024) {
   const st = await fs.lstat(file);
   check(st.isFile() && st.nlink === 1 && st.size <= sizeLimit);
   return fs.readFile(file, 'utf8');
@@ -183,6 +197,7 @@ export async function changePassword(root, session, oldPassword, password) {
   }
 }
 function decode(key, bytes) {
+  check(typeof bytes === 'string' && Buffer.byteLength(bytes) <= recordLimit);
   const envelope = JSON.parse(bytes);
   check(envelope.version === 1);
   const record = open(key, envelope.data, 'record');
@@ -197,7 +212,7 @@ async function scan(root, session) {
     check(!entry.isSymbolicLink() && !entry.isDirectory());
     if (!entry.name.endsWith(suffix)) continue;
     const file = path.join(dir, entry.name);
-    const bytes = await regular(file);
+    const bytes = await regular(file, recordLimit);
     const record = decode(session.key, bytes);
     if (rows.has(record.id)) fail('conflict');
     rows.set(record.id, { file, record, bytes, revision: digest(entry.name + '\0' + bytes) });

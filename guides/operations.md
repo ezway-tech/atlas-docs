@@ -44,7 +44,7 @@ Both Compose files mount `./.atlas-vault-backups` on the host at `/vault-backups
 
 Look for the project name followed by a path ID. Pick the newest `atlas-vault-*.backup.json` and use **Restore vault** in an initialized project without a vault. If automatic backup fails, the edit stays saved. Export an encrypted backup manually, fix the destination and unlock again. Keep a copy on another device to survive disk loss.
 
-Use a trusted local machine. Each project can have a separate `.atlas-vault` directory. The master password wraps a random AES-256-GCM key using scrypt. Record contents are encrypted. Each entry has a key, a free-form value, a category and tags. Categories and tags are encrypted with the entry. Filenames and references are visible. Keep vaults and exported backups out of public repositories. Changing the password rewraps the key. Earlier backup files still require their original password.
+Use a trusted local machine. Each project can have a separate `.atlas-vault` directory. The master password wraps a random AES-256-GCM key using scrypt. Record contents are encrypted. Each entry has a key, a text or file value, a category and tags. Categories and tags are encrypted with the entry. Record IDs and references are visible. Original attachment names are encrypted. Keep vaults and exported backups out of public repositories. Changing the password rewraps the key. Earlier backup files still require their original password.
 
 From an initialized project root run these commands in a terminal. To select a different project, append `--project PATH`. Source checkouts can replace `atlas-docs` with `node app/src/cli/atlas-docs.mjs` from the repository root and supply the project path.
 
@@ -60,7 +60,7 @@ atlas-docs secret backup ../vault.backup.json
 atlas-docs secret restore ../vault.backup.json
 ```
 
-Use an ID or a unique key. Run restore only on an initialized project without a vault. The default editor hides the value as you type. Enter a single period on its own line to finish. Double a leading period to keep it. The show command requires confirmation before printing plaintext. The terminal may retain output.
+Use Secret Manager to add, download or replace files. The CLI supports listing, deleting, backing up and restoring file entries. Use an ID or a unique key. Run restore only on an initialized project without a vault. The default editor hides the value as you type. Enter a single period on its own line to finish. Double a leading period to keep it. The show command requires confirmation before printing plaintext. The terminal may retain output.
 
 For add or edit, `--editor` requires separate confirmation each time. Set `VISUAL` or `EDITOR` to an executable that waits for the file to close, such as `code --wait`. Atlas creates a private temporary JSON file, validates it when the editor exits successfully and encrypts the changes. Keep the ID unchanged. Invalid input can be corrected or discarded. A conflicting save requires reopening the entry. Atlas removes its temporary files on normal exit and checks for abandoned files on the next interactive secret command. Editor backups, sync, crashes and local history can leave readable copies.
 

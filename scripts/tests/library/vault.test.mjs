@@ -154,3 +154,28 @@ test('External editor requires consent, validates, handles nonzero exit and clea
     await assert.rejects(fs.stat(await fs.readFile(marker, 'utf8')), /ENOENT/);
   }
 });
+
+test('File secrets validate binary data, keep metadata private and survive restore', async (t) => {
+  const root = await fixture(t);
+  const session = await v.initialize(root, password);
+  const bytes = Buffer.alloc(10 * 1024 * 1024, 0xff);
+  const file = { name: 'private-key.p12', size: bytes.length, type: 'application/x-pkcs12' };
+  const record = { ...entry, file, value: bytes.toString('base64') };
+  for (const patch of [{ name: '../key' }, { size: bytes.length + 1 }, { type: 1 }]) {
+    assert.throws(() => v.validateRecord({ ...record, file: { ...file, ...patch } }), /invalid/);
+  }
+  assert.throws(() => v.validateRecord({ ...record, file: { ...file, size: 1 }, value: '!!!!' }), /invalid/);
+  v.validateRecord({ ...record, file: { ...file, size: 0 }, value: '' });
+  await v.save(root, session, record);
+  assert.equal(session.backupFailed, false);
+  const [summary] = await v.list(root, session);
+  assert.ok(!('file' in summary) && !('value' in summary));
+  const raw = await fs.readFile(path.join(root, '.atlas-vault', 'test.secret.json'), 'utf8');
+  assert.doesNotMatch(raw, /private-key|x-pkcs12/);
+  const archive = await v.backup(root, session);
+  const dest = await fixture(t);
+  const restored = await v.restore(dest, password, archive);
+  const result = await v.get(dest, restored, record.id);
+  assert.deepEqual(result.file, file);
+  assert.ok(Buffer.from(result.value, 'base64').equals(bytes));
+});

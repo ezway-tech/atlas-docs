@@ -22,6 +22,33 @@ Do not modify a sibling source repository just because this repository sits besi
 
 ## Shared UI components
 
-Prefer the existing Atlas components for buttons, dialogs, menus and tooltips. Use the shared Tooltip for hover and keyboard-focus hints; avoid native HTML title tooltips. Group panel tips and gesture instructions behind a help button that opens the shared Dialog on activation. Keep accessible names and expanded state on the controls themselves.
+Apply these rules to every new or changed Atlas screen and component, including pages, navigation, sidebars, panels, toolbars, forms, lists, cards, tables, editors, previews, menus and dialogs.
 
-Use the shared preview header for tables, code, diagrams and media. Place the content label on the left and preview actions on the right. Keep column headings inside the table.
+### Reuse and visual style
+
+- Before changing UI, inspect the closest existing screen and [Atlas UI components](app/src/components/ui/README.md). Use the same component and interaction for the same task across the app. Prefer the Atlas wrappers around Radix. Extend an existing variant or extract a shared component when a pattern repeats.
+- Use the theme and size settings in [appearance.css](app/src/app/appearance.css) and the shared styles in [ui.css](app/src/app/ui.css) and [globals.css](app/src/app/globals.css). Match typography, spacing, control heights, borders, corner radii and shadows. Avoid local copies of shared styles and fixed colors that bypass the theme.
+- Use Lucide icons for app actions. Keep the same icon, localized label and action order wherever an action repeats. Use the existing translation catalogs for all user-facing text.
+- Match the layout of comparable screens. Keep headings and context on the left and related actions on the right. Reuse existing search, filter, sort, pagination and selection patterns. Keep row actions in a consistent position.
+
+### Controls and behavior
+
+- Use `Tabs` to switch between views or tasks, `ToggleGroup` for a short set of visible choices, `Select` for a longer list of values, `DropdownMenu` for commands and `Collapsible` for optional details.
+- Use shared buttons and fields. Give the main action clear priority, keep secondary actions quieter and reserve danger styling for destructive actions. Use `ConfirmDialog` when confirmation is needed.
+- Use `FilePicker` for single-file selection. Keep the native input hidden and support keyboard selection, drag and drop, replacement and removal. Apply the format and size rules of the task.
+- Keep labels, hints and validation errors next to their fields. Handle loading, empty results, errors, disabled controls and success feedback consistently. Prevent duplicate submissions and preserve drafts on failure.
+- Use `Tooltip` for hover and keyboard-focus hints. Avoid native HTML title tooltips. Keep accessible names and expanded state on the controls themselves. Group panel tips and gesture instructions behind a help button that opens the shared `Dialog`.
+- Use the shared preview header for tables, code, diagrams and media. Place the content label on the left and preview actions on the right. Keep column headings inside the table.
+
+### UI verification
+
+Check the affected UI on desktop and narrow screens, in light and dark themes and at larger UI scales. Verify long translated text, keyboard navigation, visible focus and relevant interaction states. Keep actions reachable and horizontal scrolling inside content that needs it. Run the relevant UI tests with temporary libraries. Report which checks ran and any remaining gaps.
+
+### Utility dialogs
+
+Use Backup & restore, Storage & cleanup and Secret Manager as examples. Reuse the Atlas components in `app/src/components/ui/` and the theme tokens. Keep shared layout rules in `utility-modal.css`.
+
+- Use `Dialog` with a direct child `div.modal.utility-modal`. The standard width is 760 px. Add `utility-compact` for short tasks such as unlocking or viewing one entry (580 px). Both widths follow the UI scale. Keep confirmations in `ConfirmDialog`.
+- Let content set the height. Keep 24 px of space around the dialog and 24 px of inner padding at standard scale. At 700 px or narrower, use 12 px outside and 16 px inside. Keep long content scrollable and actions reachable.
+- Use `UtilityHeader` with a Lucide icon, localized title, optional actions and the close button. Put the main action last in a right-aligned `utility-footer`. Keep busy, Escape, focus return and unsaved-change behavior intact.
+- For independent tasks, add `utility-tabbed` to the dialog and use `Tabs` with `className="utility-tabs"`. Keep restore confirmation separate from file selection.

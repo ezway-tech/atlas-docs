@@ -1,0 +1,109 @@
+.ui-dialog-overlay:has(> .utility-modal) {
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+.ui-dialog-overlay > .modal.utility-modal {
+  --utility-width: 760px;
+  --utility-padding: calc(24px * var(--ui-scale));
+  --utility-gutter: 48px;
+  width: min(calc(var(--utility-width) * var(--ui-scale)), calc(100vw - var(--utility-gutter)));
+  max-height: calc(100dvh - var(--utility-gutter));
+  min-height: 0;
+  padding: var(--utility-padding);
+  overflow: auto;
+  overscroll-behavior: contain;
+  font-size: calc(14px * var(--ui-scale));
+  line-height: 1.5;
+}
+.ui-dialog-overlay > .modal.utility-modal.utility-compact {
+  --utility-width: 580px;
+}
+.ui-dialog-overlay > .modal.utility-modal.utility-tabbed {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.utility-modal > .utility-header {
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: 10px;
+  margin: 0 0 16px;
+}
+.utility-modal:not(.utility-tabbed) > .utility-header {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 16px;
+}
+.utility-modal .utility-header h2 {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: calc(20px * var(--ui-scale));
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.utility-modal .utility-tabs {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+}
+.utility-tabs > .ui-tabs-header {
+  flex: none;
+  margin-bottom: 20px;
+  border-bottom: 1px solid var(--line);
+}
+.utility-tabs .ui-tabs {
+  gap: 0 24px;
+  background: transparent;
+  border: 0;
+  padding: 0;
+}
+.utility-tabs .ui-tabs > button {
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  padding: 10px 0;
+  font-size: inherit;
+  color: var(--body);
+}
+.utility-tabs .ui-tabs > button[data-state=active] {
+  border-bottom-color: var(--accent);
+  background: transparent;
+  color: var(--accent);
+  font-weight: 650;
+}
+.utility-tabs > [role=tabpanel] {
+  min-height: 0;
+  min-width: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.utility-tabs > [role=tabpanel][hidden] { display: none; }
+.utility-modal .utility-footer {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+  background: var(--surface);
+}
+@media (max-width: 700px) {
+  .ui-dialog-overlay > .modal.utility-modal {
+    --utility-padding: 16px;
+    --utility-gutter: 24px;
+  }
+}
+@media (max-height: 480px) {
+  .ui-dialog-overlay > .modal.utility-modal.utility-tabbed {
+    display: block;
+    overflow: auto;
+  }
+}

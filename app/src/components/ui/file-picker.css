@@ -1,0 +1,70 @@
+.ui-file-symbol {
+  display: grid;
+  place-items: center;
+  background: var(--accentsoft);
+  color: var(--accent);
+  width: 40px;
+  height: 40px;
+  border-radius: 11px;
+  flex-shrink: 0;
+}
+.ui-file-picker {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  background: color-mix(in srgb, var(--accentsoft) 35%, var(--surface));
+  border: 1px dashed color-mix(in srgb, var(--accent) 42%, var(--line));
+  border-radius: 12px;
+  padding: 4px;
+  container-type: inline-size;
+}
+.ui-file-picker[data-filled=true] {
+  border-style: solid;
+  border-color: var(--line);
+  background: var(--soft);
+}
+.ui-file-picker:is(:hover, :focus-within, [data-dragging=true]) {
+  border-color: var(--accent);
+  background: var(--accentsoft);
+}
+.ui-file-picker .ui-file-picker-trigger {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 16px;
+  border-radius: 9px;
+  text-align: start;
+  color: var(--ink);
+  font-size: 14px;
+}
+.ui-file-picker-info {
+  display: grid;
+  gap: 4px;
+  overflow-wrap: anywhere;
+}
+.ui-file-picker-info small {
+  color: var(--body);
+  font-weight: 400;
+}
+.ui-file-picker-action {
+  padding: 8px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 600;
+}
+@container (max-width: 390px) {
+  .ui-file-picker .ui-file-picker-trigger {
+    grid-template-columns: auto minmax(0, 1fr);
+    padding: 10px;
+  }
+  .ui-file-picker-action {
+    grid-column: 2;
+    justify-self: start;
+  }
+}

@@ -137,7 +137,9 @@ Open **Utilities → Secret Manager** in a local workspace. Choose a master pass
 
 On the Secret Manager page, search by key or open **Filters**. Search for one category and select any number of tags. Entries must match every selected tag. Use **Clear filters** to keep your search and remove the selections. Select a card to view an entry. Use the pencil to edit it or the trash icon to delete it.
 
-Choose **Add entry**, give it a **Key** and paste any text into **Value**. Line breaks and spaces are preserved. Use **Category** and comma-separated **Tags** to group entries. Both are optional and encrypted. A category never creates a folder.
+Choose **Add entry**, give it a **Key** and choose **Text** or **File**. Text preserves line breaks and spaces. File accepts one file of any format up to 10 MB. Atlas encrypts its original name, size, type and contents. Open the entry or its reference and choose **Download** to save an unencrypted copy. Use **Edit** to replace a file without changing its references. Leave the file picker empty to keep the existing file.
+
+Use **Category** and comma-separated **Tags** to group entries. Both are optional and encrypted. A category never creates a folder.
 
 In the source editor, choose **Insert reference**, select an entry and insert its reference. To copy a reference, open the entry and select **Entry actions** (⋯) → **Copy reference**. Use `[[secret:demo]]` in Markdown, a table cell or the visible text of an HTML preview. Use the ID from Atlas. Changing a key or category keeps the same ID. Opening a reference displays an Atlas dialog. Embedded scripts do not receive secret values. Copying a value places it on the system clipboard. Clipboard history may retain it.
 
@@ -238,7 +240,7 @@ Create a ZIP from the highlighted backup dialog. Restore only into an empty libr
 Review storage, then scan files in the highlighted dialog before selecting anything for cleanup.
 
 
-Open **Utilities → Backup & restore** to export a ZIP. Import accepts an empty library only; use a separate data directory to test recovery. Do not erase the working library just to enable import.
+Open **Utilities → Backup & restore**. On **Create a backup**, choose **Download backup** to export a ZIP. To restore into an empty library, open **Restore data**, choose or drop a ZIP, then select **Restore data** and confirm. Use a separate data directory to test recovery. Do not erase the working library just to enable import.
 
 Open **Utilities → Storage & cleanup** to review storage use. Use **Refresh** for fresh statistics, then **Scan files** to preview cleanup candidates. Review each reason, count, and size before confirming deletion. History-only references require deliberate review; unsaved browser drafts are not visible to the cleanup scanner.
 

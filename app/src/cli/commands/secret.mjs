@@ -205,6 +205,8 @@ export async function runSecret(args) {
       if (found.length !== 1) fail('Use a unique key or ID.');
       record = await vault.get(root, session, found[0].id);
     }
+    if (record.file && (op === 'edit' || op === 'show'))
+      fail('Open this file in Secret Manager to download or replace it.');
     if (op === 'show') {
       if ((await ask('Print plaintext to terminal? [y/N] ')) === 'y')
         console.log(JSON.stringify(record, null, 2));

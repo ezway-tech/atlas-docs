@@ -1082,20 +1082,8 @@ h2 {
   width: min(calc(650px * var(--ui-scale)), calc(100vw - 24px));
   padding: 0;
 }
-.library-modal {
-  width: min(calc(720px * var(--ui-scale)), calc(100vw - 24px));
-}
 .help-version-dialog {
   width: min(calc(520px * var(--ui-scale)), calc(100vw - 24px));
-}
-.ui-dialog-overlay.storage-backdrop > .storage-modal {
-  width: min(calc(760px * var(--ui-scale)), calc(100vw - 24px));
-  font-size: calc(14px * var(--ui-scale));
-  padding: calc(24px * var(--ui-scale));
-  overflow-y: auto;
-}
-.storage-modal .modal-heading h2 {
-  font-size: calc(20px * var(--ui-scale));
 }
 .storage-modal .limit-row {
   grid-template-columns: minmax(0, calc(180px * var(--ui-scale))) calc(96px * var(--ui-scale)) minmax(0, 1fr);
@@ -1113,7 +1101,7 @@ h2 {
   margin-top: calc(20px * var(--ui-scale));
 }
 .modal-actions .btn,
-.storage-footer .btn {
+.utility-footer .btn {
   max-width: 100%;
   white-space: normal;
   text-align: center;

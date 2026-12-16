@@ -2,6 +2,7 @@
 
 import {useEffect, useState} from 'react';
 import Link from 'next/link';
+import {ArrowLeft} from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import rehypeSlug from 'rehype-slug';
@@ -92,7 +93,8 @@ export default function Help({slug}: {slug?: string}) {
         trail={
           <>
             <Link className="top-help" href="/workspace">
-              Back to library
+              <ArrowLeft size={16} aria-hidden="true" />
+              <span>Back to library</span>
             </Link>
             <ThemeToggle onOpen={() => setAppearanceOpen(true)} />
           </>

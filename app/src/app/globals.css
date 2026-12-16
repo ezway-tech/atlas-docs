@@ -182,9 +182,8 @@ button.aside-toggle{width:calc(100% - 10px);padding:0;text-align:left;cursor:poi
 .tools-trigger>span,.top-help>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:12em}
 .tools-trigger svg,.top-help svg{width:16px;height:16px;flex-shrink:0}
 .top-help:hover,.tools-trigger:hover{background:var(--soft);color:var(--ink)}
-.library-modal{width:min(720px,96vw);max-height:min(860px,calc(100dvh - 48px));overflow:auto}
-.library-modal .modal-heading{position:sticky;top:0;z-index:2;align-items:center;background:var(--surface);padding-bottom:8px}
-.library-modal section{display:grid;gap:8px;margin:14px 0}
+.library-modal section{display:grid;gap:16px;margin:0 0 16px}
+.library-modal section p{margin:0}
 .library-modal h3{margin:0}
 .usage-overview{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
 .usage-overview .ui-button{width:auto;flex:none}
@@ -212,15 +211,10 @@ button.aside-toggle{width:calc(100% - 10px);padding:0;text-align:left;cursor:poi
 html.dark .storage-warn{color:#fbbf24}
 .library-modal .ui-collapse-trigger{padding:8px 0}
 @media(max-width:700px){
- .library-modal{width:100%;max-height:calc(100dvh - 24px)}
  .storage-fields,.storage-groups li,.usage-overview,.cleanup-row{grid-template-columns:1fr;display:grid}
  .cleanup-bar{position:static}
  .library-modal .modal-actions .btn,.cleanup-bar .btn{width:100%}
 }
-.ui-dialog-overlay.storage-backdrop{align-items:center;justify-content:center;padding:24px;overflow:hidden}
-.ui-dialog-overlay.storage-backdrop>.storage-modal{width:min(760px,calc(100vw - 48px));max-width:calc(100vw - 48px);max-height:calc(100dvh - 48px);height:auto;overflow:hidden;display:flex;flex-direction:column;min-height:0;padding:24px;font-size:14px;line-height:1.5}
-.storage-modal .modal-heading{flex:none;align-items:center;margin-bottom:20px}
-.storage-modal .modal-heading h2{font-size:20px;line-height:1.3}
 .storage-modal p,.storage-modal h3{margin:8px 0}
 .storage-modal p{line-height:1.5}
 .storage-modal .storage-meta{font-size:13px;line-height:1.5;color:var(--body)}
@@ -233,15 +227,8 @@ html.dark .storage-warn{color:#fbbf24}
 .storage-modal .storage-groups li{display:flex;justify-content:space-between;gap:12px;min-width:0}
 .storage-modal .storage-groups strong{font-variant-numeric:tabular-nums}
 .storage-modal .storage-limits{margin-top:12px}
-.storage-modal .storage-tabs{display:flex;flex-direction:column;flex:1 1 auto;min-height:0;min-width:0;overflow:hidden;border-top:1px solid var(--line);padding-top:12px}
-.storage-modal .storage-tabs>.ui-tabs-header{flex:none;margin-bottom:8px}
-.storage-modal .ui-tabs>button{font-size:14px;padding:10px 14px}
-.storage-modal .ui-tabs>button[data-state=active]{font-weight:650}
-.storage-modal .storage-tabs>[role=tabpanel]{flex:1 1 auto;min-height:0;min-width:0;overflow-x:hidden;overflow-y:auto}
-.storage-modal .storage-tabs>[role=tabpanel][hidden]{display:none}
 .storage-modal .storage-pane{min-width:0;display:grid;gap:8px}
 .storage-modal .storage-pane>p{margin:0}
-.storage-modal .storage-footer{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:12px;min-width:0;margin-top:12px;padding-top:12px;border-top:1px solid var(--line);background:var(--surface)}
 .storage-modal .storage-footer-end{margin-left:auto;display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px 12px;min-width:0}
 .storage-modal .ui-collapse-trigger{padding:6px 0;font-size:14px}
 .storage-modal label{margin:0;font-weight:400}
@@ -265,10 +252,7 @@ html.dark .storage-warn{color:#fbbf24}
 .storage-modal .limit-label{flex:1;min-width:0;font-weight:650}
 .storage-modal .limit-input{width:112px;flex:none}
 .storage-modal .limit-unit{flex:none;color:var(--body);font-size:13px}
-.ui-dialog-overlay.storage-detail-backdrop{align-items:center;justify-content:center;padding:24px;overflow:hidden}
-.ui-dialog-overlay.storage-detail-backdrop>.storage-detail{width:min(560px,calc(100vw - 48px));max-width:calc(100vw - 48px);max-height:calc(100dvh - 48px);overflow:hidden;display:flex;flex-direction:column;min-height:0;padding:24px;font-size:14px;line-height:1.5}
-.storage-detail .modal-heading{flex:none;align-items:center;margin-bottom:16px}
-.storage-detail .modal-heading h2{font-size:20px;margin:0}
+.utility-modal.storage-detail{display:flex;flex-direction:column}
 .storage-detail-body{min-height:0;overflow-x:hidden;overflow-y:auto}
 .storage-facts{margin:0;display:grid;gap:12px}
 .storage-facts div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px;align-items:baseline}
@@ -276,8 +260,7 @@ html.dark .storage-warn{color:#fbbf24}
 .storage-facts dt{color:var(--body)}
 .storage-facts dd{text-align:right;font-weight:650;font-variant-numeric:tabular-nums}
 @media(max-width:700px){
- .ui-dialog-overlay.storage-backdrop,.ui-dialog-overlay.storage-detail-backdrop{padding:12px}
- .ui-dialog-overlay.storage-backdrop>.storage-modal,.ui-dialog-overlay.storage-detail-backdrop>.storage-detail{width:calc(100vw - 24px);max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px);padding:16px}
+
  .storage-modal .storage-groups{grid-template-columns:1fr}
  .storage-modal .storage-groups li,.storage-modal .usage-overview{display:flex}
  .storage-modal .cleanup-row{grid-template-columns:minmax(0,1fr) auto}
@@ -315,7 +298,7 @@ html.dark .storage-warn{color:#fbbf24}
 
 
 /* Storage dialog: stable controls and aligned settings, scoped to this tool. */
-.storage-modal .ui-icon-button,.storage-modal .storage-close,.storage-detail .storage-close{display:inline-flex;align-items:center;justify-content:center;flex:0 0 36px;width:36px;min-width:36px;height:36px;padding:0}
+.utility-modal .utility-header .ui-icon-button,.storage-modal .ui-icon-button{display:inline-flex;align-items:center;justify-content:center;flex:0 0 36px;width:36px;min-width:36px;height:36px;padding:0}
 .storage-modal .storage-details-link{color:var(--accent);padding:4px 0;min-height:32px;font-size:13px;background:transparent;border:0}
 .storage-modal .storage-history-form{width:100%;max-width:520px;gap:12px;padding:8px 0}
 .storage-modal .storage-history-form .ui-collapse-trigger[data-state=open]{margin-bottom:12px}
@@ -323,11 +306,9 @@ html.dark .storage-warn{color:#fbbf24}
 .storage-modal .limit-input{width:96px;min-width:0;height:40px;padding:8px 12px}
 .storage-modal .limit-label{font-weight:650}
 .storage-modal .limit-unit{white-space:nowrap}
-.storage-modal .storage-footer{margin-top:20px;padding-top:16px}
-.storage-modal .storage-tabs>.ui-tabs-header{margin-bottom:16px}
 .storage-modal .cleanup-meta{font-size:13px}
 @media(max-width:600px){
- .storage-modal .ui-icon-button,.storage-modal .storage-close,.storage-detail .storage-close{flex-basis:44px;width:44px;min-width:44px;height:44px}
+ .utility-modal .utility-header .ui-icon-button,.storage-modal .ui-icon-button{flex-basis:44px;width:44px;min-width:44px;height:44px}
  .storage-modal .limit-row{grid-template-columns:96px minmax(0,1fr);gap:8px 12px}
  .storage-modal .limit-label{grid-column:1 / -1}
  .storage-modal .limit-input{width:96px}
@@ -336,11 +317,6 @@ html.dark .storage-warn{color:#fbbf24}
 }
 
 /* Navigation belongs directly below the dialog title. */
-.storage-modal .storage-tabs{border-top:0;padding-top:0}
-.storage-modal .storage-tabs>.ui-tabs-header{margin-bottom:20px;border-bottom:1px solid var(--line)}
-.storage-modal .storage-tabs .ui-tabs{gap:24px;background:transparent;border:0;padding:0}
-.storage-modal .storage-tabs .ui-tabs>button{border:0;border-bottom:2px solid transparent;border-radius:0;background:transparent;padding:10px 0;color:var(--body)}
-.storage-modal .storage-tabs .ui-tabs>button[data-state=active]{border-bottom-color:var(--accent);background:transparent;color:var(--accent)}
 .storage-modal .storage-pane>.usage-block{margin-bottom:12px;padding-bottom:20px;border-bottom:1px solid var(--line)}
 
 /* Library navigation and Help. */
