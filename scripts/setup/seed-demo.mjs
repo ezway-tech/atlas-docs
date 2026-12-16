@@ -142,7 +142,7 @@ function mergeBundledTerms(db, bundledTerms) {
 
 // Called only for the registered Example while its project lock is held.
 export async function updateExample(root, sample = demoRoot, edition = 0) {
-  if (edition >= 4) return;
+  if (edition >= 5) return;
   async function atomicWrite(file, bytes, replace) {
     const temp = path.join(path.dirname(file), '.example-' + randomUUID() + '.tmp');
     try {
@@ -218,6 +218,9 @@ export async function updateExample(root, sample = demoRoot, edition = 0) {
   const start = path.join(root, 'docs/start');
   await mkdir(start).catch(error => {if (error.code !== 'EEXIST') throw error;});
   if (!(await lstat(start)).isDirectory()) throw Error('Invalid Example start folder');
+  const table = path.join(start, 'expandable-table.md');
+  if (!await existing(table)) await atomicWrite(table, await readFile(path.join(sample, 'docs/start/expandable-table.md')), false);
+  if (edition === 4) return;
   const charts = path.join(start, 'charts.md');
   if (!await existing(charts)) await atomicWrite(charts, await readFile(path.join(sample, 'docs/start/charts.md')), false);
   if (edition < 3 && mergeBundledTerms(db, bundled.terms)) dbChanged = true;

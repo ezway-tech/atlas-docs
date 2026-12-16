@@ -192,6 +192,14 @@ Hover for details or use the preview zoom controls. **Copy Markdown** copies the
 
 Write a fenced `d2` block in a Markdown page and choose **Edit → Split**. Atlas renders it locally as you type. Open **Example → File viewers → AWS architecture with D2** for a working example with bundled AWS icons. Use **Fit** or expand the preview to inspect a large diagram.
 
+### Expandable tables
+
+Open **Example → Start here → Expandable Table** to try the three sample tables. Select a row to show its details. Search across fields or select one column to filter. Select a heading to sort, reverse the order, then restore the original order. Secrets are excluded from search and sorting.
+
+In a Markdown document, choose **Edit → Expandable table** in the toolbar. Name the table, add columns, and choose **Main** or **Details** for each field. Keep at least one main column. Use full HTTP or HTTPS links. Save the configuration to append the table to the document, then save and close the document editor.
+
+In reading mode, choose **Add row**, expand a row and choose **Edit** or **Delete**, or use **Edit rows** to work on all rows together. Save to update the document and its history. Use **Configure table** to rename or reorder columns. Clear a column before changing its type. Use a **Secret Manager** field for passwords. Choosing an entry saves only its reference. Ordinary text fields are public document content.
+
 ## Images and attachments
 
 ![Resource picker with the available demo attachments](assets/insert-resource.png)

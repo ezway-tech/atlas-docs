@@ -1,0 +1,313 @@
+.xt {
+  padding: 12px;
+  min-width: 0;
+  container-type: inline-size;
+  --xt-control: calc(40px * var(--ui-scale));
+}
+.xt-toolbar,
+.xt-tools,
+.xt-actions,
+.xt-row-heading,
+.xt-secret {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.xt-toolbar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, min(38%, 14rem)) auto;
+  gap: 10px;
+}
+.xt-search {
+  position: relative;
+  min-width: 0;
+}
+.xt-search > svg {
+  position: absolute;
+  top: 50%;
+  left: 12px;
+  transform: translateY(-50%);
+  color: var(--muted);
+  pointer-events: none;
+}
+.xt .xt-search input.ui-input,
+.xt-toolbar .ui-select-trigger {
+  width: 100%;
+  min-height: 0;
+  height: var(--xt-control);
+  padding-block: 0;
+  font-size: calc(14px * var(--ui-scale));
+}
+.xt .xt-search input.ui-input {
+  padding-left: 38px;
+}
+.xt-toolbar small {
+  color: var(--muted);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.xt .xt-sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0;
+  min-height: 28px;
+  font: inherit;
+  color: inherit;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+.xt-sort svg {
+  color: var(--muted);
+  flex: none;
+}
+.xt .xt-sort:hover,
+.xt th:not([aria-sort='none']) .xt-sort svg {
+  color: var(--accent);
+}
+.xt-scroll {
+  overflow: auto;
+  margin-top: 12px;
+  max-height: 60vh;
+}
+.expanded-preview .xt-scroll {
+  max-height: none;
+}
+.markdown-body .xt table {
+  display: table;
+  width: 100%;
+  margin: 0;
+  border-collapse: collapse;
+}
+.markdown-body .xt td,
+.markdown-body .xt th {
+  text-align: left;
+  padding: 7px 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  min-width: 7rem;
+}
+.markdown-body .xt th:first-child,
+.markdown-body .xt-summary td:first-child {
+  width: 36px;
+  min-width: 36px;
+  padding: 4px;
+}
+.xt-summary {
+  cursor: pointer;
+}
+.xt-summary:hover,
+.xt-summary[data-open='true'] {
+  background: color-mix(in srgb, var(--accent) 9%, var(--surface)) !important;
+}
+.markdown-body .xt td.xt-detail {
+  padding: 16px 20px;
+  background: var(--surface);
+  white-space: normal;
+}
+.xt .xt-detail dl {
+  display: grid;
+  grid-template-columns: minmax(90px, min(25%, 180px)) minmax(0, 1fr);
+  gap: 10px 20px;
+  margin: 0;
+  font-size: calc(14px * var(--ui-scale));
+  line-height: 1.5;
+}
+.xt .xt-detail dt,
+.xt .xt-detail dd {
+  margin: 0;
+  padding: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.xt .xt-detail dt {
+  font-weight: 600;
+  color: var(--body);
+}
+.xt .xt-detail dd {
+  color: var(--ink);
+}
+.xt-actions {
+  justify-content: flex-end;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.xt-detail dl:empty + .xt-actions {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.xt-actions .xt-delete,
+.xt-row-heading .ui-icon-button {
+  color: var(--danger);
+}
+.xt-actions .xt-delete:hover,
+.xt-row-heading .ui-icon-button:hover {
+  background: var(--danger-soft);
+}
+
+.ui-dialog-overlay > .modal.utility-modal.xt-editor {
+  --xt-control: calc(42px * var(--ui-scale));
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.xt-body {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 4px;
+  margin: 0 -4px;
+  container-type: inline-size;
+}
+.xt-fields {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.xt-column,
+.xt-record {
+  display: grid;
+  gap: 14px 16px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+}
+.xt-record + .xt-record {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+.xt-column {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 22%) minmax(0, 21%) auto;
+  align-items: center;
+  gap: 8px;
+  padding-block: 10px;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 10px;
+}
+.xt-row-heading,
+.xt-cell[data-type='notes'] {
+  grid-column: 1 / -1;
+}
+.xt-row-heading {
+  justify-content: space-between;
+  margin-bottom: -6px;
+}
+.xt-row-heading strong {
+  color: var(--accent);
+  background: var(--accentsoft);
+  padding: 4px 10px;
+  font-size: calc(13px * var(--ui-scale));
+  border-radius: 8px;
+  font-variant-numeric: tabular-nums;
+}
+.xt-cell {
+  display: grid;
+  min-width: 0;
+  gap: 6px;
+  overflow-wrap: anywhere;
+}
+@supports (grid-template-rows: subgrid) {
+  .xt-cell {
+    grid-row: span 2;
+    grid-template-rows: subgrid;
+    align-self: stretch;
+    align-items: start;
+  }
+}
+.xt-cell > span {
+  font-weight: 600;
+  color: var(--body);
+}
+.xt-editor .xt-fields :is(input.ui-input, textarea.ui-input, .ui-select-trigger),
+.xt-secret-trigger {
+  min-width: 0;
+  width: 100%;
+  padding: 9px 12px;
+  font: inherit;
+  border-radius: var(--ui-radius);
+}
+.xt-editor .xt-fields :is(input.ui-input, .ui-select-trigger),
+.xt-secret {
+  min-height: 0;
+  height: var(--xt-control);
+}
+.xt-editor .xt-fields textarea.ui-input {
+  resize: vertical;
+  min-height: var(--xt-control);
+}
+.xt-secret {
+  background: var(--soft);
+  border: 1px solid var(--line);
+  border-radius: var(--ui-radius);
+  padding-right: 4px;
+}
+.xt-secret .xt-secret-trigger {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 100%;
+  color: var(--accent);
+  font-weight: 600;
+  text-align: start;
+}
+.xt-secret:hover {
+  border-color: var(--accent);
+}
+.xt-secret-trigger svg {
+  flex: none;
+}
+.xt-editor .xt-add {
+  margin-right: auto;
+}
+.xt-editor [role='alert'] {
+  color: var(--danger);
+  overflow: auto;
+  max-height: 20dvh;
+  overflow-wrap: anywhere;
+}
+@container (max-width: 580px) {
+  .xt-column {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .xt-column input,
+  .xt-column .xt-tools {
+    grid-column: 1 / -1;
+  }
+  .xt-column .xt-tools {
+    justify-content: flex-end;
+  }
+}
+@container (max-width: 480px) {
+  .xt-record {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .xt-toolbar {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .xt-search {
+    grid-column: 1 / -1;
+  }
+  .xt .xt-detail dl {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+  .xt .xt-detail dd + dt {
+    margin-top: 8px;
+  }
+}
+@media (max-width: 520px) {
+  .xt-editor .utility-footer {
+    gap: 6px;
+    margin-top: 12px;
+    padding-top: 12px;
+  }
+}
+@media (max-height: 420px) {
+  .ui-dialog-overlay > .modal.utility-modal.xt-editor {
+    display: block;
+    overflow: auto;
+  }
+}

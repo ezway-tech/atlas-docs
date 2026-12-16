@@ -4,7 +4,7 @@ import {resolveRegistryDir, rememberSuccessfulOpen, ensureRegistered} from './us
 import {acquireLibraryLock} from './lock.mjs';
 import {uniqueDemoPath, inspectOpenTarget} from './library-ops.mjs';
 
-const EXAMPLE_EDITION = 4;
+const EXAMPLE_EDITION = 5;
 
 /** Read-only identity and availability for the project list, independent of its display name. */
 export async function readExampleProject({allowedRoots, env = process.env} = {}) {

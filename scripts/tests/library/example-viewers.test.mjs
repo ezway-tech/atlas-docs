@@ -46,6 +46,28 @@ test('bundled gallery covers 30 distinct resources and the welcome page links to
   assert.match(await readFile(path.join(demoRoot,'docs/start/welcome.md'),'utf8'),/\(file-viewers\.md\)/);
 });
 
+test('edition four adds expandable tables without restoring deleted pages or replacing edits',async()=>{
+  const tmp=await mkdtemp(path.join(tmpdir(),'atlas-table-upgrade-'));
+  try {
+    const options={allowedRoots:[tmp],env:{ATLAS_DOCS_REGISTRY_DIR:path.join(tmp,'registry'),ATLAS_DOCS_LIBRARIES_DIR:path.join(tmp,'projects')},seed:seedDemo,updateExample};
+    const {path:root}=await ensureDemoLibrary(options);
+    const marker=path.join(tmp,'registry/demo-state/source.json');
+    const previous=JSON.stringify({...JSON.parse(await readFile(marker,'utf8')),viewerEdition:4});
+    const page=path.join(root,'docs/start/expandable-table.md');
+    const charts=path.join(root,'docs/start/charts.md');
+    await rm(charts);
+    await rm(page);
+    await writeFile(marker,previous);
+    await ensureDemoLibrary(options);
+    assert.match(await readFile(page,'utf8'),/```expandable-table/);
+    await assert.rejects(access(charts),{code:'ENOENT'});
+    await writeFile(page,'My table');
+    await writeFile(marker,previous);
+    await ensureDemoLibrary(options);
+    assert.equal(await readFile(page,'utf8'),'My table');
+  } finally {await rm(tmp,{recursive:true,force:true});}
+});
+
 test('edition three adds charts once without replacing user changes',async()=>{
   const tmp=await mkdtemp(path.join(tmpdir(),'atlas-chart-upgrade-'));
   try {
@@ -101,7 +123,7 @@ test('edition two upgrades to the current edition with bundled terms once and ke
     const {path:root}=await ensureDemoLibrary(options);
     const marker=path.join(tmp,'registry/demo-state/source.json');
     const state=JSON.parse(await readFile(marker,'utf8'));
-    assert.equal(state.viewerEdition,4);
+    assert.equal(state.viewerEdition,5);
 
     // Existing terms may collide by name or by ID, even after a rename.
     const dbFile=path.join(root,'db.json');
@@ -120,7 +142,7 @@ test('edition two upgrades to the current edition with bundled terms once and ke
 
     await ensureDemoLibrary(options);
     const upgradedState=JSON.parse(await readFile(marker,'utf8'));
-    assert.equal(upgradedState.viewerEdition,4);
+    assert.equal(upgradedState.viewerEdition,5);
     const upgradedDb=JSON.parse(await readFile(dbFile,'utf8'));
     assertDatabaseShape(upgradedDb);
     // Custom terms kept, colliding 'Espresso' not duplicated, remaining bundled terms merged.

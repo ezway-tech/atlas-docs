@@ -6,6 +6,8 @@ import {ViewDocument,BlockView,useViewState} from './ViewMemory';
 import {indexPreviews,type Inventory} from '@/lib/preview-views';
 import TableChart from './TableChart';
 import {readData} from '@/lib/table-chart';
+import ExpandableTable from './ExpandableTable';
+import {readTable} from '../lib/expandable-table';
 import ReadingTable from './ReadingTable';
 
 import {Collapsible} from './ui/patterns';
@@ -220,7 +222,7 @@ function annotated(tag:'p'|'h1'|'h2'|'h3'|'li'|'blockquote'){
   };
 }
 
-export default function Markdown({content,docId,viewScope,comments=[],activeId,onComment,findBlock,dark=false }:{content:string;docId:string;viewScope?:string;comments?:Comment[];activeId?:string|null;onComment?:(id:string)=>void;findBlock?:string;dark?:boolean}){
+export default function Markdown({saveTable,content,docId,viewScope,comments=[],activeId,onComment,findBlock,dark=false }:{saveTable?:(content:string)=>Promise<void>;content:string;docId:string;viewScope?:string;comments?:Comment[];activeId?:string|null;onComment?:(id:string)=>void;findBlock?:string;dark?:boolean}){
   const {t}=useLocale();
   const annotations=React.useMemo(()=>({comments,activeId,onComment,findBlock}),[comments,activeId,onComment,findBlock]);
   // Search and comment updates must not replace embedded frames or editors.
@@ -237,10 +239,14 @@ export default function Markdown({content,docId,viewScope,comments=[],activeId,o
       li:annotated('li'),
       blockquote:annotated('blockquote'),
       table:remember(({children})=><ReadingTable>{children}</ReadingTable>),
-      pre:remember(({children})=>{
+      pre:remember(({children,node})=>{
         const code=children as React.ReactElement<{children:React.ReactNode;className?:string}>;
         if(React.isValidElement(code)){
           const lang=code.props.className?.replace('language-',''),source=String(code.props.children||'').trimEnd();
+          if(lang==='expandable-table'&&node?.position){
+            const block=readTable(content,node.position.start.line,node.position.end.line);
+            if(block)return <ExpandableTable data={block.data} save={saveTable?next=>saveTable(block.replace(next)):undefined}/>;
+          }
           if(lang==='artifact'){
             try{
               const spec=JSON.parse(source);
@@ -269,7 +275,7 @@ export default function Markdown({content,docId,viewScope,comments=[],activeId,o
     };
     const wiki=markdownWiki(content);
     return <ReactMarkdown remarkPlugins={[remarkGfm]} rehypePlugins={[rehypeSlug,indexPreviews(blocks),secretReferences]} components={components}>{wiki}</ReactMarkdown>;
-  },[blocks,content,docId,dark,t]);
+  },[blocks,content,docId,dark,t,saveTable]);
   return <article className="markdown-body"><ViewDocument scope={viewScope} doc={docId} blocks={blocks}>
     <AnnotationContext.Provider value={annotations}>{tree}</AnnotationContext.Provider>
   </ViewDocument></article>;
