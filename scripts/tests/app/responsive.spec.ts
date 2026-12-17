@@ -234,6 +234,31 @@ test('pinned tree keeps one expandable copy and restores it on unpin',async({pag
  await expect(doc).toHaveCount(1);
 });
 
+for(const width of [1440,390])test(`Topics search opens project search at ${width}px`,async({page})=>{
+ await page.setViewportSize({width,height:844});
+ await page.goto('/docs/start/welcome');
+ await expect(page.getByRole('heading',{level:1,name:/Responsive demo/})).toBeVisible();
+ if(width===390){
+  await closeRightIfOpen(page);
+  await page.getByRole('button',{name:'Đóng hoặc mở thư viện'}).click();
+  await page.evaluate(()=>{
+   document.documentElement.classList.add('dark');
+   document.documentElement.style.setProperty('--ui-scale','1.3');
+  });
+ }
+ const trigger=page.locator('.sidebar').getByRole('button',{name:'Tìm trong dự án',exact:true});
+ if(width===390)await trigger.click();
+ else await trigger.press('Enter');
+ const input=page.locator('.search-input input');
+ await expect(input).toBeFocused();
+ await expect(page.locator('.sidebar input:visible')).toHaveCount(0);
+ await input.fill('Responsive');
+ await page.screenshot({animations:'disabled',path:`test-results/topics-search-${width}.png`});
+ await page.keyboard.press('Escape');
+ await expect(input).toHaveCount(0);
+ await expect(trigger).toBeFocused();
+});
+
 test('mobile shell: search, sidebar, right panel, no page overflow',async({page})=>{
  await page.setViewportSize({width:390,height:844});
  await page.goto('/docs/start/welcome');
