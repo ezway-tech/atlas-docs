@@ -78,14 +78,14 @@ export function KeymapDialog({keymap,onClose,onSave}:{keymap:Keymap;onClose:()=>
   <div className="keymap-list" ref={listRef}>{!visible.length&&!fixed.length&&<div className="keymap-empty"><strong>{t('keymap.empty.title')}</strong><p>{t('keymap.empty.body')}</p><UiButton type="button" className="btn ghost" onClick={resetFilters}>{t('keymap.resetAll')}</UiButton></div>}{groups.map(group=>{
    const rows=visible.filter(command=>command.group===group.id);
    if(!rows.length)return null;
-   return <section key={group.id}><h3>{groupLabel(group.id)}</h3>{rows.map(command=>{
+   return <section key={group.id}>{category==='all'&&<h3>{groupLabel(group.id)}</h3>}{rows.map(command=>{
     const current=resolveChord(command.id,keymap);
     const listening=listen===command.id;
     const custom=Object.prototype.hasOwnProperty.call(keymap,command.id);
     const label=commandLabel(command.id);
     return <div className="keymap-row" key={command.id}><span>{label}</span><span>{listening?<em className="keymap-listen">{t('keymap.listen')}</em>:current?<kbd>{chordLabel(current)}</kbd>:<em>{t('keymap.unassigned')}</em>}</span><div className="keymap-row-actions"><UiButton type="button" className="btn ghost" aria-label={listening?`${t('keymap.changeCancel')}: ${label}`:`${t('keymap.changeShortcut')}: ${label}`} onClick={()=>{setError('');setListen(listening?null:command.id);}}>{listening?t('keymap.changeCancel'):t('keymap.change')}</UiButton>{custom&&<UiButton type="button" className="btn ghost" aria-label={`${t('keymap.resetDefault')}: ${label}`} onClick={()=>commit(command.id,command.default)}>{t('keymap.resetDefault')}</UiButton>}</div></div>;
    })}</section>;
-  })}{!!fixed.length&&<section><h3>{t('keymap.category.fixed')}</h3><p className="keymap-note">{t('keymap.fixedNote')}</p>{fixed.map(item=><div className="keymap-row keymap-fixed" key={item.keys}><span>{t('keymap.fixed.'+(fixedKeyId[item.keys]||'closeTop'))}</span><kbd>{item.keys}</kbd><span/><span/></div>)}</section>}</div>
+  })}{!!fixed.length&&<section>{category==='all'&&<h3>{t('keymap.category.fixed')}</h3>}<p className="keymap-note">{t('keymap.fixedNote')}</p>{fixed.map(item=><div className="keymap-row keymap-fixed" key={item.keys}><span>{t('keymap.fixed.'+(fixedKeyId[item.keys]||'closeTop'))}</span><kbd>{item.keys}</kbd><span/><span/></div>)}</section>}</div>
   </div></div>
   <div className="modal-actions"><span className="keymap-hint">{listen?t('keymap.hint.listening'):t('keymap.hint.saved')}</span><UiButton type="button" className="btn ghost" onClick={()=>{onSave({});setError('');setListen(null);}}>{t('keymap.resetAll')}</UiButton><UiButton type="button" className="btn primary" onClick={onClose}>{t('common.done')}</UiButton></div>
  </div></Dialog>;

@@ -10,7 +10,7 @@ import { viewerFor } from '@/lib/viewer-registry';
 import { PALETTE_MAP } from '@/lib/ui-appearance-tokens';
 import { useUiAppearance } from '@/lib/ui-theme';
 import { atlasFetch } from '@/lib/atlas-client';
-import ExpandablePreview from '../ExpandablePreview';
+import ExpandablePreview,{PreviewModes} from '../ExpandablePreview';
 import SourceEditor, { type EditorRef } from '../SourceEditor';
 import { MediaPlayer } from '../ui/media-player';
 import { Button, IconButton } from '../ui/controls';
@@ -182,21 +182,7 @@ export default function ArtifactViewer({
       setError((e as Error).message);
     }
   }
-  const modeControls = viewerFor(name)?.text ? (
-    <span className="preview-mode-group" role="group" aria-label={t('editor.mode.label')}>
-      {(['source', 'preview', 'split'] as const).map((m) => (
-        <Button key={m} className="preview-mode-btn" aria-pressed={m === mode} onClick={() => setMode(m)}>
-          {t(
-            m === 'source'
-              ? 'editor.mode.source'
-              : m === 'split'
-                ? 'editor.mode.split'
-                : 'editor.mode.preview',
-          )}
-        </Button>
-      ))}
-    </span>
-  ) : null;
+  const modeControls = viewerFor(name)?.text ? <PreviewModes mode={mode} setMode={setMode}/> : null;
   const [smart,toggleSmart]=useState(false);
   const [chart,setChart]=useViewState('showChart',false);
   const table=useMemo(()=>data&&['sheets','tree'].includes(data.engine)?readData(name,data.text):null,[data,name]);

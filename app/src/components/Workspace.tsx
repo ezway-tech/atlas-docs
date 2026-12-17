@@ -228,12 +228,24 @@ if(s.mode==='manager'){router.replace('/projects');return;}void reload();api<Set
    return;
   }
   const root=editing?editorAreaRef.current?.querySelector('.preview'):readerRef.current;const element=root?.querySelector(`[data-block="${c.blockId}"]`)||Array.from(root?.querySelectorAll('[data-block]')||[]).find(x=>!!c.quote&&x.textContent?.includes(c.quote));if(element instanceof HTMLElement){setFindBlock(element.dataset.block||'');if(editing){sync.locate(element);return}element.scrollIntoView({behavior:'smooth',block:'center'});}};
+ // Keep the selected heading through smooth scrolling, including short final sections.
+ const headingJump=useRef<number|null>(null);
+ const endHeadingJump=useCallback(()=>{
+  if(headingJump.current!==null)window.clearTimeout(headingJump.current);
+  headingJump.current=null;
+ },[]);
+ const holdHeadingJump=useCallback(()=>{
+  endHeadingJump();
+  // Fallback for browsers without scrollend and jumps that don't move the reader.
+  headingJump.current=window.setTimeout(endHeadingJump,180);
+ },[endHeadingJump]);
  const jumpHeading=(heading:Heading,index:number)=>{
   setActiveHeading(heading.id);
   if(editing&&(shownMode==='source'||shownMode==='split')){sync.move(heading.line,1,true);return;}
   if(editing&&shownMode==='visual'){visualEditorRef.current?.jumpToHeading(index);return;}
   const root=editing?editorAreaRef.current?.querySelector('.preview .markdown-body'):readerRef.current?.querySelector('.markdown-body');
   const element=Array.from(root?.querySelectorAll<HTMLElement>(headingSelector)||[]).find(node=>node.id===heading.id);
+  if(element&&!editing)holdHeadingJump();
   element?.scrollIntoView({behavior:'smooth',block:'start'});
  };
  useEffect(()=>{
@@ -245,6 +257,7 @@ if(s.mode==='manager'){router.replace('/projects');return;}void reload();api<Set
   let frame=0;
   const pick=()=>{
    frame=0;
+   if(headingJump.current!==null)return;
    // Use the last heading above the reading line, including long sections with no visible heading.
    const line=root.getBoundingClientRect().top+Math.max(22,root.clientHeight*0.1);
    let low=0,high=heads.length;
@@ -259,10 +272,25 @@ if(s.mode==='manager'){router.replace('/projects');return;}void reload();api<Set
   const resize=new ResizeObserver(schedule);
   resize.observe(body);
   resize.observe(root);
-  root.addEventListener('scroll',schedule,{passive:true});
+  const onScroll=()=>{
+   if(headingJump.current!==null)holdHeadingJump();
+   else schedule();
+  };
+  root.addEventListener('scroll',onScroll,{passive:true});
+  root.addEventListener('scrollend',endHeadingJump);
+  root.addEventListener('wheel',endHeadingJump,{passive:true});
+  root.addEventListener('pointerdown',endHeadingJump);
   schedule();
-  return()=>{cancelAnimationFrame(frame);resize.disconnect();root.removeEventListener('scroll',schedule);};
- },[doc?.id,doc?.content,editing,dark]);
+  return()=>{
+   cancelAnimationFrame(frame);
+   resize.disconnect();
+   root.removeEventListener('scroll',onScroll);
+   root.removeEventListener('scrollend',endHeadingJump);
+   root.removeEventListener('wheel',endHeadingJump);
+   root.removeEventListener('pointerdown',endHeadingJump);
+   endHeadingJump();
+  };
+ },[doc?.id,doc?.content,editing,dark,endHeadingJump,holdHeadingJump]);
  useEffect(()=>{if(treeOpen)treeRef.current?.focus();},[treeOpen]);
  useEffect(()=>{if(!jumpQ){setFindOpen(false);setFindQuery('');}},[docId,jumpQ]);
  useEffect(()=>{if(!jumpQ){if(jumped.current.startsWith('q:'))jumped.current='';return;}if(!doc||doc.id!==docId||editing)return;const key='q:'+docId+'|'+jumpQ;if(jumped.current===key)return;jumped.current=key;setFindOpen(true);setFindQuery(jumpQ);setFindIndex(0);},[jumpQ,doc,docId,editing]);

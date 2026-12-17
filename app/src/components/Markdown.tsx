@@ -28,10 +28,10 @@ import {looksLikeOpenApi} from '@/lib/spec';
 import {Tooltip} from './Tooltip';
 import ExpandablePreview,{PreviewCard} from './ExpandablePreview';
 import ZoomLayer,{type ZoomMode} from './ZoomLayer';
-import {PreviewZoomStage,usePreviewZoom,type PreviewZoomHandle} from './PreviewZoom';
+import {PreviewZoomStage,usePreviewZoom} from './PreviewZoom';
 import SourceEditor,{embedHeight,monacoLanguage,type EditorRef} from './SourceEditor';
-import OpenApiView from './OpenApiView';
-import SqlView from './SqlView';
+import StructuredPreview from './StructuredPreview';
+
 import {useLocale} from './LocaleProvider';
 import {useUiAppearance} from '@/lib/ui-theme';
 import {peekAtlasSession} from '@/lib/atlas-client';
@@ -116,7 +116,7 @@ function Diagram({code,dark}:{code:string;dark:boolean}){
   const zoom=usePreviewZoom();
   const open=(mode:ZoomMode)=>{const svg=ref.current?.innerHTML||'';if(svg.includes('<svg'))setOverlay({svg,mode});};
   return <>
-    <PreviewCard title="Mermaid" actions={<>{jump.action}<UiButton className="preview-action-btn" aria-pressed={fit} onClick={()=>setFit(v=>!v)}>{t('view.fit')}</UiButton></>} zoom={zoom.handle} inlineResizable={!error} expandLabel={t('reader.zoomDiagramFullscreen')} onExpand={error?undefined:()=>open('fullscreen')}>
+    <PreviewCard title="Mermaid" sourceAction={jump.action} actions={<UiButton className="preview-action-btn" aria-pressed={fit} onClick={()=>setFit(v=>!v)}>{t('view.fit')}</UiButton>} zoom={zoom.handle} inlineResizable={!error} expandLabel={t('reader.zoomDiagramFullscreen')} onExpand={error?undefined:()=>open('fullscreen')}>
       <div className="diagram">{error?<pre>{error}</pre>:<PreviewZoomStage mode="content" scale={zoom.scale} panMode={zoom.panMode} onScaleChange={zoom.setScale} viewportClassName={fit&&zoom.scale===1?'diagram-scroll fit-diagram':'diagram-scroll'}><UiButton type="button" className="diagram-open" aria-label={t('reader.zoomDiagram')} onClick={e=>{
         const node=(e.target as Element).closest('g.node');
         const line=node&&mermaidLine(code,node);
@@ -134,17 +134,6 @@ function FenceMonaco({value,language,dark,expanded,wrap}:{wrap:boolean;value:str
   const contentHeight=embedHeight(value,Infinity,120,Math.round(18*scale));
   const height=expanded?'100cqh':`min(${contentHeight}, var(--inline-preview-height, 360px))`;
   return <div className="md-monaco" style={{height}}><SourceEditor value={value} onChange={()=>{}} apiRef={apiRef} wordWrap={wrap} dark={dark} language={language} readOnly height={height}/></div>;
-}
-
-function SqlBlock({value,dark}:{value:string;dark:boolean}){
-  const [sqlZoom,setSqlZoom]=useState<PreviewZoomHandle|null>(null);
-  const [fullscreenZoom,setFullscreenZoom]=useState<PreviewZoomHandle|null>(null);
-  return <ExpandablePreview title="SQL" zoom={sqlZoom??undefined} fullscreenZoom={fullscreenZoom} inlineResizable>{expanded=><div className="md-embed md-sql"><SqlView source={value} dark={dark} diagramOnly={!expanded} compact={!expanded} onZoomChange={expanded?setFullscreenZoom:setSqlZoom}/></div>}</ExpandablePreview>;
-}
-
-function OpenApiBlock({value,dark}:{value:string;dark:boolean}){
-  const zoom=usePreviewZoom();
-  return <ExpandablePreview title="OpenAPI" zoom={zoom.handle} inlineResizable>{()=><PreviewZoomStage mode="content" fluidContent scale={zoom.scale} panMode={zoom.panMode} onScaleChange={zoom.setScale}><div className="md-embed md-openapi"><OpenApiView source={value} dark={dark}/></div></PreviewZoomStage>}</ExpandablePreview>;
 }
 
 function MarkdownImage({mediaSrc,altText,alt,zoomLabel,expandLabel}:{mediaSrc:string;altText:string;alt?:string;zoomLabel:string;expandLabel:string}){
@@ -168,8 +157,8 @@ function Code({children,language,dark}:{children:React.ReactNode;language:string
   const table=React.useMemo(()=>lang==='json'?readData('data.json',value):null,[lang,value]);
   if(lang==='d2')return <D2Diagram source={value}/>;
   if(lang==='mermaid')return <Diagram code={value} dark={dark}/>;
-  if(lang==='sql')return <SqlBlock value={value} dark={dark}/>;
-  if((lang==='yaml'||lang==='yml'||lang==='json')&&looksLikeOpenApi(value))return <OpenApiBlock value={value} dark={dark}/>;
+  if(lang==='sql')return <StructuredPreview embedded kind="sql" source={value} dark={dark}/>;
+  if((lang==='yaml'||lang==='yml'||lang==='json')&&looksLikeOpenApi(value))return <StructuredPreview embedded kind={lang==='json'?'json':'yaml'} source={value} dark={dark}/>;
   const monacoLang=monacoLanguage(lang);
   const copyTip=copied?t('common.copied'):t('common.copy');
   const copyButton=<Tooltip content={copyTip}><UiButton type="button" className="preview-icon-btn" aria-label={t('common.copy')} onClick={async()=>{await navigator.clipboard.writeText(value);setCopied(true);setTimeout(()=>setCopied(false),1100);}}>{copied?<Check size={14}/>:<Copy size={14}/>}</UiButton></Tooltip>;

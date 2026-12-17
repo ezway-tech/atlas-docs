@@ -711,3 +711,17 @@ test('interactive charts from Example, Markdown, CSV and JSON',async({page,conte
   await rendered();
  }
 });
+test('shortcut group headings appear only in All',async({page})=>{
+ await page.getByRole('button',{name:'Phím tắt',exact:true}).click();
+ const buttons=page.locator('.keymap-categories button'), headings=page.locator('.keymap-list h3');
+ const count=await buttons.count();
+ await expect(headings).toHaveCount(count-1);
+ for(let i=1;i<count;i++){
+  await buttons.nth(i).click();
+  await expect(page.locator('.keymap-results strong')).toHaveText(await buttons.nth(i).locator('span').first().innerText());
+  await expect(headings).toHaveCount(0);
+  await expect(page.locator('.keymap-row').first()).toBeVisible();
+ }
+ await buttons.first().click();
+ await expect(headings).toHaveCount(count-1);
+});

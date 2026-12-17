@@ -1,9 +1,6 @@
 'use client';
 import React, { createContext, useContext, useState } from 'react';
-import { FileCode2 } from 'lucide-react';
 import { useLocale } from './LocaleProvider';
-import { Tooltip } from './Tooltip';
-import { Button } from './ui/controls';
 
 export type SourceLocation = {
   docId: string;
@@ -38,18 +35,7 @@ export function useSourceAction(source: string) {
       setTarget({ line, column, label: name, source });
       if (nav.split && direct) nav.go(line, column);
     },
-    action: nav ? (
-      <Tooltip content={label}>
-        <Button
-          className="preview-action-btn source-action"
-          aria-label={label}
-          onClick={() => nav.go(current.line, current.column)}
-        >
-          <FileCode2 size={15} />
-          {t('editor.goSource')}
-        </Button>
-      </Tooltip>
-    ) : null,
+    action: nav ? { label, go: () => nav.go(current.line, current.column) } : null,
   };
 }
 export const lineOf = (el: HTMLElement) => Number(el.dataset.sourceLine);

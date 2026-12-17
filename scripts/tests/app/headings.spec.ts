@@ -6,13 +6,13 @@ import {extractHeadings,headingTree,headingEdit,splitMarkdown} from '../../../ap
 
 const raw='---\ntitle: Test\n---\n# Tổng quan\n\n'+('Nội dung thử.\n\n'.repeat(15))+'## Cài đặt\n\n### Chi tiết\n\n#### Cấp bốn\n\n##### Cấp năm\n\n###### Cấp sáu\n\n## Cài đặt\n\n# Kết thúc\n\n### Nhảy cấp\n';
 async function choose(page:Page,label:string,option:string){const toc=label==='Từ cấp'||label==='Đến cấp';if(toc)await page.getByRole('button',{name:'Cấu hình mục lục',exact:true}).click();await page.getByRole('combobox',{name:label,exact:true}).click();await page.getByRole('option',{name:option,exact:true}).click();if(toc)await page.keyboard.press('Escape');}
-async function setup(page:Page,source=raw){
+async function setup(page:Page,source=raw,kind='md'){
  // Keep tests independent of user data, including settings writes.
  await page.route('**/api/**',async route=>{
   const url=new URL(route.request().url()),name=url.pathname;
   if(name==='/api/libraries/session')return route.fulfill({json:{runtimeId:'heading-runtime',libraryId:'heading-library',libraryRoot:'C:/tmp/atlas-headings',mode:'library',displayName:'Heading test'}});
   const id=name.startsWith('/api/docs/')?name.slice('/api/docs/'.length):'test/heading';
-  const doc={id,kind:'md',title:'Heading test',description:'',category:'test',updatedAt:'2026-11-03',order:1,raw:source,content:splitMarkdown(source).body,text:'',headings:extractHeadings(source)};
+  const doc={id,kind,title:'Heading test',description:'',category:'test',updatedAt:'2026-11-03',order:1,raw:source,content:splitMarkdown(source).body,text:'',headings:extractHeadings(source)};
   const body=name==='/api/docs'?[doc]:name.startsWith('/api/docs/')?doc:name==='/api/settings'?{theme:'light',leftWidth:220,rightWidth:280,pinnedFolders:[],hiddenFolders:[],keymap:{}}:name==='/api/dashboard'?{docs:1,folders:0,topics:0,comments:0,assets:0}:name==='/api/links'?{incoming:[],outgoing:[],related:[]}:name==='/api/order'?{}:[];
   await route.fulfill({json:body});
  });
@@ -22,6 +22,7 @@ async function setup(page:Page,source=raw){
   await route.fulfill({path:path.resolve('node_modules/monaco-editor/min/vs',suffix),headers:{'Access-Control-Allow-Origin':'*'}});
  });
  await page.goto('/docs/test/heading');
+ if(kind!=='md')return;
  const tabs=page.getByRole('tablist',{name:'Bảng bên',exact:true}).getByRole('tab');
  await expect(tabs).toHaveText(['Mục lục','Bình luận (0)']);
  await expect(page.getByRole('tab',{name:'Mục lục',exact:true})).toHaveAttribute('aria-selected','true');
@@ -76,6 +77,34 @@ test('TOC aligns equal heading levels across leaves, branches and skipped levels
   expect(await page.locator('.toc-panel').evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
   await panel.screenshot({path:`test-results/toc-levels-${large?'dark':'light'}.png`});
  }
+});
+test('TOC keeps the selected heading during smooth jumps and follows manual scrolling',async({page})=>{
+ await page.setViewportSize({width:1280,height:720});
+ await setup(page,readFileSync('../examples/little-cafe/docs/start/welcome.md','utf8'));
+ const links=page.locator('.toc-tree a');
+ const reader=page.locator('.reader');
+ await expect(links.first()).toHaveAttribute('aria-current','location');
+ const changes=await page.locator('.toc-tree').evaluateHandle(tree=>{
+  const seen:string[]=[];
+  new MutationObserver(()=>seen.push(tree.querySelector('[aria-current]')?.textContent||''))
+   .observe(tree,{subtree:true,attributeFilter:['aria-current']});
+  return seen;
+ });
+ const waitForJump=async()=>{
+  await expect.poll(()=>reader.evaluate(el=>el.scrollTop+el.clientHeight>=el.scrollHeight-1)).toBe(true);
+  await page.evaluate(()=>new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
+ };
+ await links.last().click();
+ await waitForJump();
+ expect(await changes.jsonValue()).toEqual(['A safe place to experiment']);
+ await links.first().press('Enter');
+ await expect.poll(()=>reader.evaluate(el=>el.scrollTop+el.clientHeight<el.scrollHeight-10)).toBe(true);
+ await links.last().click();
+ await waitForJump();
+ expect(await changes.jsonValue()).toEqual(['A safe place to experiment','Try the file viewers','A safe place to experiment']);
+ await reader.hover();
+ await page.mouse.wheel(0,-5000);
+ await expect(links.first()).toHaveAttribute('aria-current','location');
 });
 test('TOC range, keyboard collapse, persistence and narrow themes',async({page})=>{
  await setup(page);
@@ -262,13 +291,76 @@ test('source targets distinguish table columns and HTTP methods',async()=>{
  expect(paths.get('POST /users')?.line).toBe(4);
 });
 
+for(const [kind,body] of [['sql','CREATE TABLE users (id INT);'],['yaml','openapi: 3.0.0\ninfo: {title: Users, version: "1"}\npaths: {}']]){
+ test('standalone '+kind+' preview header opens source in Split',async({page})=>{
+  await setup(page,body,kind);
+  const header=page.locator('.reader .preview-header');
+  const card=page.locator('.reader .structured-content');
+  const modes=header.locator('.preview-header-center button');
+  await expect(modes).toHaveText(['Source','Preview','Split']);
+  await modes.first().click();
+  await expect(card.locator('.monaco-editor').first()).toBeVisible({timeout:15000});
+  await modes.last().press('Space');
+  await expect(card.locator(kind==='sql'?'.sql-canvas':'.openapi-view')).toBeVisible();
+  await expect(card.locator('.monaco-editor').first()).toBeVisible();
+  await modes.nth(1).press('Enter');
+  await expect(card.locator('.monaco-editor')).toHaveCount(0);
+  await header.locator('.source-action').click();
+  const split=page.locator('.editor-box .preview .preview-header');
+  await expect(split.locator('.source-action + [aria-haspopup="dialog"]')).toBeVisible();
+  const pane=page.locator('.editor-box .preview');
+  await expect(pane.locator('.structured-content')).toBeVisible();
+  await expect(pane.locator('..').locator('.editor-label')).toBeHidden();
+  if(kind==='sql'){
+   await expect(pane.locator('.sql-canvas')).toHaveCSS('border-radius','0px');
+   await expect(pane.locator('.sql-canvas')).toHaveCSS('border-top-width','0px');
+  }
+  await pane.evaluate(el=>{el.style.maxHeight='270px';el.scrollTop=120});
+  await expect.poll(async()=>Math.abs((await split.boundingBox())!.y-(await pane.boundingBox())!.y)).toBeLessThan(1);
+  if((await pane.boundingBox())!.width>=420){
+   expect(Math.abs((await split.locator('.source-action').boundingBox())!.y-(await split.locator('.preview-header-center').boundingBox())!.y)).toBeLessThan(3);
+  }
+  await pane.screenshot({path:'test-results/pane-'+kind+'.png'});
+ });
+}
+
+test('preview header keeps source and expand together',async({page})=>{
+ await setup(page,['# Preview','~~~sql','CREATE TABLE users (id INT);','~~~','','~~~yaml','openapi: 3.0.0','info: {title: Users, version: "1"}','paths: {}','~~~','','~~~mermaid','graph TD','A --> B','~~~'].join('\n'));
+ const headers=page.locator('.reader .preview-header:has(.source-action)');
+ await expect(headers).toHaveCount(3);
+ await expect(page.locator('.reader g.node').first()).toBeVisible();
+ for(const width of [1440,390]){
+  await page.setViewportSize({width,height:900});
+  await page.evaluate(large=>{
+   document.documentElement.classList.toggle('dark',large);
+   document.documentElement.dataset.uiSize=large?'xlarge':'medium';
+  },width===390);
+  for(const header of await headers.all()){
+   const source=header.locator('.source-action'), expand=header.locator('[aria-haspopup="dialog"].preview-icon-btn').last();
+   await expect(expand).toBeVisible();
+   const a=(await source.boundingBox())!,b=(await expand.boundingBox())!;
+   expect(Math.abs(a.y-b.y)).toBeLessThan(1);
+   expect(b.x-a.x-a.width).toBeCloseTo(6,0);
+   expect(b.x+b.width).toBeLessThanOrEqual(width);
+   await header.screenshot({path:'test-results/header-'+width+'-'+await header.locator('.preview-header-label').innerText()+'.png'});
+  }
+ }
+ const expand=headers.first().locator('.preview-source-group [aria-haspopup="dialog"]');
+ await expand.press('Space');
+ await expect(page.locator('.expanded-preview .source-action')).toBeVisible();
+ await page.keyboard.press('Escape');
+ await expect(expand).toBeFocused();
+});
+
 test('reader source action opens Split at the selected OpenAPI method',async({page})=>{
  const fixture=['# Users','','~~~yaml','openapi: 3.0.0','info: {title: Users, version: "1"}','paths:','  /users:','    get:','      responses: {}','    post:','      responses: {}','~~~'].join('\n');
  await setup(page,fixture);
  const op=page.locator('.reader .opblock-post');
  await op.locator('.opblock-summary').click();
  await expect(op).toHaveClass(/is-open/);
- await page.locator('.reader .openapi-view .source-action').click();
+ const source=page.locator('.reader .preview-header .source-action');
+ await expect(source).toHaveAccessibleName(/POST.*users/i);
+ await source.press('Enter');
  await expect.poll(()=>page.evaluate(()=>(window as any).monaco?.editor.getEditors()[0]?.getPosition().lineNumber),{timeout:15000}).toBe(10);
 });
 

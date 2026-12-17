@@ -300,10 +300,7 @@
 .preview-zoom-viewport.artifact-iframe-viewport{height:var(--inline-preview-height,52vh);max-height:none;background:var(--bg)}
 .expanded-preview-content>.markdown-table-scroll,.expanded-preview-content>.code-block,.expanded-preview-content>.md-embed,.expanded-preview-content>.resource-preview,.expanded-preview-content>.ui-media{margin:0;border:0;border-radius:0}
 .expanded-preview-content .md-embed.md-openapi{max-height:none}
-.expanded-preview-content>.md-sql,.expanded-preview-content>.sql-view,.expanded-preview-content>.md-sql>.sql-view{display:flex;flex-direction:column;height:100%;min-height:0}
-.expanded-preview-content .sql-view>:is(.sql-canvas,section){flex:1;min-height:0}
-.expanded-preview-content .sql-tabs{flex:none;margin:12px 12px 0}
-.expanded-preview-content .sql-canvas{border-radius:0;border-left:0;border-right:0}
+
 .preview-card.image-preview{display:block;width:100%;padding:0}
 .preview-card.image-preview .zoom-hit{display:block;width:100%;max-width:100%;padding:12px}
 .preview-card.image-preview .md-image{margin:0 auto}
@@ -570,6 +567,20 @@ html.dark .dictionary-error{background:#4c1d24;color:#fda4af}
 .source-actions .icon[aria-pressed=true] { color:var(--accent); background:var(--accentsoft); }
 .sync-hit { outline:2px solid var(--accent); outline-offset:2px; border-radius:4px; }
 .monaco-editor .sync-line { background:color-mix(in srgb,var(--accent) 18%,transparent); }
-.source-tools:not(:empty) { display:flex; justify-content:flex-end; padding:4px 8px; }
-.source-tools:empty { display:none; }
-.source-action { display:inline-flex; align-items:center; gap:5px; }
+.preview-source-group { display:inline-flex; align-items:center; gap:6px; flex:none; }
+
+.editor-box:has(> .preview > .expandable-preview > .structured-content) > .editor-label { display:none }
+.editor-box > .preview:has(> .expandable-preview > .structured-content) { padding:0 }
+.preview > .expandable-preview:has(> .structured-content) { margin:0; border:0; border-radius:0; overflow:visible }
+.preview > .expandable-preview:has(> .structured-content) > .preview-header { position:sticky; top:0; z-index:12 }
+.structured-content { --pane-height:var(--inline-preview-height,68vh); background:var(--surface) }
+.structured-content.embedded { --pane-height:var(--inline-preview-height,320px) }
+.structured-content .sql-canvas { height:var(--pane-height); min-height:0; border:0; border-radius:0 }
+.structured-content > .preview-zoom-viewport { max-height:var(--inline-preview-height,70vh); background:var(--surface) }
+.structured-content > .openapi-view { min-width:0; background:var(--surface) }
+.structured-content.is-split > .openapi-view { overflow:auto; max-height:var(--pane-height) }
+.expanded-preview-content > .structured-content { --pane-height:100%; grid-auto-rows:minmax(0,1fr) }
+.expanded-preview-content .structured-content > .openapi-view { overflow:auto }
+.expandable-preview:has(> .structured-content) > .preview-header > :is(.preview-header-label,.preview-header-actions) {
+  flex-basis:auto;
+}

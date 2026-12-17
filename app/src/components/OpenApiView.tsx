@@ -1,6 +1,6 @@
 'use client';
 import React, {useMemo} from 'react';
-import {useSourceAction} from './SourceNavigation';
+import type {useSourceAction} from './SourceNavigation';
 import {endpointLocations} from '@/lib/source-targets';
 import dynamic from 'next/dynamic';
 import {parse} from 'yaml';
@@ -16,9 +16,9 @@ function SwaggerLoading(){const {t}=useLocale();return <p>{t('docKind.openapi.lo
 const SwaggerUI = dynamic(() => import('swagger-ui-react'), {ssr: false, loading: () => <SwaggerLoading/>});
 const plugins=[modelCollapsePlugin];
 
-export default function OpenApiView({source,dark}:{source:string;dark?:boolean}){
+export default function OpenApiView({jump,source,dark}:{jump:ReturnType<typeof useSourceAction>;source:string;dark?:boolean}){
  const {t}=useLocale();
- const jump=useSourceAction(source);
+
  const targets=useMemo(()=>endpointLocations(source),[source]);
  const root=React.useRef<HTMLDivElement>(null);
  React.useEffect(()=>{
@@ -49,5 +49,5 @@ export default function OpenApiView({source,dark}:{source:string;dark?:boolean})
   const name=endpointKey(op);
   const pos=targets.get(name);
   if(pos)jump.select(pos.line,name,!el.closest('button,a,input,textarea,select,[role=button],.opblock-summary'),pos.col);
- }} className={dark?'openapi-view dark':'openapi-view'}><div className="source-tools">{jump.action}</div><SwaggerUI spec={parsed.spec} docExpansion="list" defaultModelsExpandDepth={1} deepLinking={false} tryItOutEnabled plugins={plugins}/></div>;
+ }} className={dark?'openapi-view dark':'openapi-view'}><SwaggerUI spec={parsed.spec} docExpansion="list" defaultModelsExpandDepth={1} deepLinking={false} tryItOutEnabled plugins={plugins}/></div>;
 }
