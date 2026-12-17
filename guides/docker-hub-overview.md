@@ -16,6 +16,7 @@ Atlas Docs is a local documentation library for browsing, editing, and searching
 - Keep key columns visible and expand a row for details. Try **Smart Table** and **Expandable Table** in the Example project under **Start here**.
 - Edit CSV, TSV and supported XLSX cells in the file preview. Saving changes the shared attachment wherever it appears. Choose **Copy · Markdown** for a separate table.
 - In **Split**, click a preview block to find its source or a source line to find its preview. Turn off **Sync scrolling** to read each side independently.
+- Open source directly from a preview header. The contents panel keeps your selected heading highlighted during a jump, and shortcut groups appear only in the All tab.
 - Unlock a project vault for a CLI session. Search entries and use `atlas-docs secret run` to pass a value to a command through an environment variable. Lock the session when finished.
 
 Back up your project before updating. Managed startup checks registered projects for table upgrades. Keep the upgrade backups and include `.atlas-sheet-history` in filesystem backups.
