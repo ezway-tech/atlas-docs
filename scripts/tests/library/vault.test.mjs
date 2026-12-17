@@ -179,3 +179,24 @@ test('File secrets validate binary data, keep metadata private and survive resto
   assert.deepEqual(result.file, file);
   assert.ok(Buffer.from(result.value, 'base64').equals(bytes));
 });
+
+test('Recovery rotates codes, preserves entries and revokes old sessions', async t => {
+  const root = await fixture(t);
+  const session = await v.initialize(root, password);
+  await v.save(root, session, entry);
+  await assert.rejects(v.createRecoveryCode(root, session, 'wrong'), /auth/);
+  const first = await v.createRecoveryCode(root, session, password);
+  await assert.rejects(v.list(root, session), /locked/);
+  const renewed = await v.unlock(root, password);
+  const { code } = await v.createRecoveryCode(root, renewed, password);
+  const active = await v.unlock(root, password);
+  assert.ok(!JSON.stringify(await v.backup(root, active)).includes(code));
+  const next = password + '-new';
+  await assert.rejects(v.recoverPassword(root, first.code, next), /auth/);
+  await assert.rejects(v.recoverPassword(root, code, 'short'), /invalid/);
+  await v.recoverPassword(root, code, next);
+  await assert.rejects(v.list(root, active), /locked/);
+  await assert.rejects(v.recoverPassword(root, code, password), /auth/);
+  await assert.rejects(v.unlock(root, password), /auth/);
+  assert.equal((await v.get(root, await v.unlock(root, next), entry.id)).value, entry.value);
+});

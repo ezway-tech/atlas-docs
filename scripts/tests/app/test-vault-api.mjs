@@ -70,4 +70,14 @@ test('Vault API scopes sessions by project, guards writes and expires idle sessi
   const key = (await call('unlock', '', { password })).data.token;
   await call('lock', key);
   assert.equal((await call('backup', key)).status, 401);
+  assert.equal((await call('generate', '', { password })).status, 401);
+  const active = (await call('unlock', '', { password })).data.token;
+  assert.equal((await call('generate', active, { password }, true)).status, 403);
+  const { code } = (await call('generate', active, { password })).data;
+  assert.ok(code);
+  assert.equal((await call('list', active)).status, 401);
+  const reset = { oldPassword: code, password: password + '2' };
+  assert.equal((await call('recover', '', reset, true)).status, 403);
+  assert.equal((await call('recover', '', reset)).status, 200);
+  assert.equal((await call('recover', '', reset)).status, 400);
 });

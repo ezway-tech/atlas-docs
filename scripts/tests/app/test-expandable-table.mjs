@@ -193,8 +193,36 @@ try {
   await save();
   await first.getByText('Mobile').waitFor();
   await page.setViewportSize({ width: 1280, height: 860 });
+  const more = page.locator('.st-end-actions').first().getByRole('button', { name: 'More', exact: true });
+  await more.press('Enter');
+  await first.locator('.st-panel').waitFor();
+  assert.equal(await more.getAttribute('aria-expanded'), 'true');
+  await more.press('Space');
+  await first.locator('.st-panel').waitFor({ state: 'hidden' });
+  assert.equal(await more.getAttribute('aria-expanded'), 'false');
   await page.getByRole('button', { name: 'Configure table', exact: true }).first().click();
   await capture('config', modal);
+  const column = modal.locator('.xt-column').first();
+  assert.ok(await column.evaluate((el) => {
+    const top = (selector) => el.querySelector(selector).getBoundingClientRect().top;
+    return Math.abs(top('input') - top('.ui-select-trigger')) < 2;
+  }));
+  await page.setViewportSize({ width: 390, height: 820 });
+  await page.evaluate(() => {
+    document.documentElement.dataset.uiPalette = 'atlas-navy';
+    document.documentElement.dataset.uiSize = 'xlarge';
+  });
+  await capture('config-mobile', modal);
+  assert.ok(await modal.evaluate((el) => {
+    const body = el.querySelector('.xt-body');
+    return body.scrollWidth <= body.clientWidth + 1 &&
+      el.querySelector('.utility-footer').getBoundingClientRect().bottom <= innerHeight;
+  }));
+  await page.evaluate(() => {
+    document.documentElement.dataset.uiPalette = 'atlas-light';
+    document.documentElement.dataset.uiSize = 'standard';
+  });
+  await page.setViewportSize({ width: 1280, height: 860 });
   await modal.getByLabel('Name', { exact: true }).first().fill('Application');
   await save();
   await click(first, 'Application');
@@ -244,6 +272,74 @@ try {
     document.documentElement.dataset.uiPalette = 'atlas-light';
   });
   await capture('wide', cards.first());
+  const sales = cards.nth(1);
+  const checkPanels = async (size) => {
+    for (const [key, name] of Object.entries({
+      columns: /^Columns /, filter: 'Search & filter', sort: 'Sort', more: 'More',
+    })) {
+      const trigger = sales.getByRole('button', { name, exact: true });
+      await trigger.click();
+      const panel = sales.locator('.st-panel');
+      await panel.waitFor();
+      await capture(size + '-' + key, sales);
+      assert.ok(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth + 1), size + key);
+      if (key === 'filter' && size === 'wide') {
+        const boxes = await panel.locator('.st-rule > *').evaluateAll((nodes) =>
+          nodes.map((n) => [n.offsetTop, n.offsetHeight]));
+        assert.equal(new Set(boxes.slice(0, 3).map(String)).size, 1, JSON.stringify(boxes));
+      }
+      await trigger.click();
+      await panel.waitFor({ state: 'hidden' });
+    }
+  };
+  await checkPanels('wide');
+  const lanes = cards.locator('.st-lanes').first();
+  assert.equal(await lanes.evaluate((el) => getComputedStyle(el).display), 'grid');
+  for (const branch of await cards.locator('.st-branch button[aria-expanded]').all()) {
+    await branch.click();
+    assert.equal(await branch.getAttribute('aria-expanded'), 'false');
+    await branch.click();
+  }
+  const calendar = cards.locator('.st-calendar-tools').first();
+  for (const period of ['Day', 'Week', 'Month']) {
+    await calendar.getByRole('combobox', { name: 'Calendar' }).click();
+    await page.getByRole('option', { name: period, exact: true }).click();
+    await cards.locator('.st-calendar.' + period.toLowerCase()).first().waitFor();
+  }
+  const mode = sales.getByRole('combobox', { name: 'Table view' });
+  await mode.click();
+  const choices = await page.getByRole('option').allTextContents();
+  await page.keyboard.press('Escape');
+  assert.equal(choices.length, 13);
+  for (const choice of [...choices.slice(1), choices[0]]) {
+    await mode.click();
+    await page.getByRole('option', { name: choice, exact: true }).click();
+    assert.equal(await mode.innerText(), choice);
+    if (choice === 'Chart') {
+      const kind = sales.getByRole('combobox', { name: 'Chart type' });
+      await kind.click();
+      const kinds = await page.getByRole('option').allTextContents();
+      await page.keyboard.press('Escape');
+      for (const name of kinds) {
+        await kind.click();
+        await page.getByRole('option', { name, exact: true }).click();
+        assert.ok(await sales.locator('.reading-table-tools').evaluate(
+          (el) => el.scrollWidth <= el.clientWidth + 1), name);
+      }
+    }
+    if (choice === 'Grouped') {
+      for (const toggle of await sales.locator('.st-group > button').all()) {
+        await toggle.click();
+        assert.equal(await toggle.getAttribute('aria-expanded'), 'false');
+        await toggle.click();
+      }
+    }
+    await capture('mode-' + choices.indexOf(choice), sales);
+  }
+  await click(cards.nth(1), 'Configure table');
+  await capture('config-sales', modal);
+  await page.keyboard.press('Escape');
+  await modal.waitFor({ state: 'hidden' });
   if (process.env.ATLAS_TABLE_SHOTS) console.log(await layout());
   for (const row of await layout()) {
     assert.ok(row.overflow <= 1, JSON.stringify(row));
@@ -277,6 +373,7 @@ try {
     document.documentElement.dataset.uiSize = 'xlarge';
   });
   await capture('phone', cards.first());
+  await checkPanels('phone');
   for (const row of await layout()) assert.ok(row.overflow <= 1, JSON.stringify(row));
   await page.evaluate(() => {
     document.documentElement.dataset.uiPalette = 'atlas-light';

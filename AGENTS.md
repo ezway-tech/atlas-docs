@@ -31,6 +31,13 @@ Apply these rules to every new or changed Atlas screen and component, including 
 - Use Lucide icons for app actions. Keep the same icon, localized label and action order wherever an action repeats. Use the existing translation catalogs for all user-facing text.
 - Match the layout of comparable screens. Keep headings and context on the left and related actions on the right. Reuse existing search, filter, sort, pagination and selection patterns. Keep row actions in a consistent position.
 
+### Proportions and alignment
+
+- Judge each control against the text, icons and spacing around it. Use compact variants for repeated row actions and secondary tools. A single oversized button should never set the height of a dense row. Keep touch targets easy to tap and scale labels, icons and padding together.
+- Align related fields, selectors and actions along the same row when space allows. Use consistent column widths across repeated rows. Keep labels distinct from values. For example, line up the filter column, operator, value and remove button.
+- Adapt to the width of the panel or dialog. On narrow screens, wrap related controls together in a predictable order. Keep primary actions reachable and avoid unnecessary vertical scrolling, clipped labels and isolated buttons.
+- Group toolbar actions by purpose. Place settings and optional tools at the trailing edge. Use a chevron that reflects the open state for expandable content and an ellipsis for a menu of commands.
+
 ### Controls and behavior
 
 - Use `Tabs` to switch between views or tasks, `ToggleGroup` for a short set of visible choices, `Select` for a longer list of values, `DropdownMenu` for commands and `Collapsible` for optional details.
@@ -48,7 +55,11 @@ Apply these rules to every new or changed Atlas screen and component, including 
 
 ### UI verification
 
-Check the affected UI on desktop and narrow screens, in light and dark themes and at larger UI scales. Verify long translated text, keyboard navigation, visible focus and relevant interaction states. Keep actions reachable and horizontal scrolling inside content that needs it. Run the relevant UI tests with temporary libraries. Report which checks ran and any remaining gaps.
+- Trace shared components and styles to the screens that use them. When a layout looks unstyled, check that the app and UI test fixture load the required CSS in the right order. Verify the production build when CSS loading is in question.
+- Open every affected menu, submenu, popover, dialog, collapsed section and advanced option. Switch through the available tabs and view modes. Check nested flows such as opening an editor from a menu and a file picker from the editor.
+- Inspect rendered screens or screenshots on desktop and at 390 px wide, including 130% UI scale, light and dark themes and long translated labels. Check proportions, alignment, spacing and wrapping. Keep popups inside the viewport and horizontal scrolling inside content that needs it.
+- Test pointer and keyboard interaction. Check visible focus, Enter, Space, Escape and focus return. When one popup opens another, focus must move into the new popup. Check that tooltips do not obscure fields or actions.
+- Run relevant UI tests with temporary libraries. Add regression checks for reproducible issues such as clipped menus, overflowing forms or an expand button that changes state without changing the layout. Report what you opened, which tests ran and what remains unverified.
 
 ### Utility dialogs
 

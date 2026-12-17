@@ -68,7 +68,7 @@ function open(key, bytes, context) {
     fail('auth');
   }
 }
-async function wrap(password, key) {
+async function wrap(password, key, context = 'key') {
   check(typeof password === 'string' && password.length >= 12 && password.length <= 1024);
   const salt = randomBytes(16);
   const kek = await kdf(password, salt);
@@ -76,7 +76,7 @@ async function wrap(password, key) {
     return JSON.stringify({
       version: 1,
       salt: salt.toString('base64'),
-      wrapped: seal(kek, key.toString('base64'), 'key'),
+      wrapped: seal(kek, key.toString('base64'), context),
     });
   } finally {
     kek.fill(0);
@@ -86,12 +86,12 @@ async function kdf(password, salt) {
   check(salt.length === 16 && typeof password === 'string' && password.length <= 1024);
   return derive(password, salt, 32, { N: 131072, r: 8, p: 1, maxmem: 192 * 1024 * 1024 });
 }
-async function unwrap(raw, password) {
+async function unwrap(raw, password, context = 'key') {
   const h = JSON.parse(raw);
   check(h.version === 1);
   const kek = await kdf(password, Buffer.from(h.salt, 'base64'));
   try {
-    const key = Buffer.from(open(kek, h.wrapped, 'key'), 'base64');
+    const key = Buffer.from(open(kek, h.wrapped, context), 'base64');
     check(key.length === 32);
     return { key, version: digest(raw), backupFailed: false };
   } finally {
@@ -183,18 +183,50 @@ export async function initialize(root, password) {
   await publish(root, raw, [], session);
   return session;
 }
+async function replaceHeader(root, verified, raw) {
+  await exclusive(root, async () => {
+    await current(root, verified);
+    await atomic(path.join(base(root), header), raw);
+    verified.version = digest(raw);
+    await snapshot(root, verified);
+  });
+}
+
 export async function changePassword(root, session, oldPassword, password) {
   const verified = await unlock(root, oldPassword);
   try {
     if (!session.key.equals(verified.key) || verified.version !== session.version) fail('locked');
-    const raw = await wrap(password, session.key);
-    await exclusive(root, async () => {
-      await current(root, session);
-      await atomic(path.join(base(root), header), raw);
-      verified.version = digest(raw);
-      await snapshot(root, verified);
-      session.backupFailed = verified.backupFailed;
-    });
+    await replaceHeader(root, verified, await wrap(password, verified.key));
+    session.backupFailed = verified.backupFailed;
+  } finally {
+    verified.key.fill(0);
+  }
+}
+
+export async function createRecoveryCode(root, session, password) {
+  const raw = await current(root, session);
+  const verified = await unwrap(raw, password);
+  try {
+    if (!session.key.equals(verified.key)) fail('locked');
+    const code = randomBytes(32).toString('base64url');
+    const recovery = await wrap(code, verified.key, 'recovery');
+    await replaceHeader(root, verified, JSON.stringify({ ...JSON.parse(raw), recovery }));
+    return { code, backupFailed: verified.backupFailed };
+  } finally {
+    verified.key.fill(0);
+  }
+}
+
+export async function recoverPassword(root, code, password) {
+  const raw = await current(root);
+  const { recovery } = JSON.parse(raw);
+  if (typeof recovery !== 'string' || typeof code !== 'string' || !/^[\w-]{43}$/.test(code)) fail('auth');
+  const verified = await unwrap(recovery, code, 'recovery');
+  try {
+    // Check the full header under the writer lock so only one reset can consume this code.
+    verified.version = digest(raw);
+    await replaceHeader(root, verified, await wrap(password, verified.key));
+    return { backupFailed: verified.backupFailed };
   } finally {
     verified.key.fill(0);
   }

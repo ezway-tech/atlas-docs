@@ -133,7 +133,11 @@ Atlas checks for an encrypted backup when you unlock a writable vault and saves 
 
 ![Secret Manager showing sample credentials by category](assets/originals/secret-manager.png)
 
-Open **Utilities → Secret Manager** in a local workspace. Choose a master password of at least 12 characters. Keep it safe. Atlas cannot recover a forgotten password. Use **Lock** when you leave. The vault locks after 15 minutes without vault activity. Switching projects or reloading the page also requires another unlock.
+Open **Utilities → Secret Manager** in a local workspace. Choose a master password of at least 12 characters. Use the eye button to show or hide a password. Use **Lock** when you leave. The vault locks after 15 minutes without vault activity. Switching projects or reloading the page also requires another unlock.
+
+While unlocked, choose **Vault options → Create recovery code** and confirm your master password. This locks the vault and replaces any previous code. Save the code outside the vault. You can view it once for five minutes. Anyone with the code can reset the password.
+
+Choose **Forgot password?** to enter your code and set a new password. Unlock again and create a new code. Changing or resetting the password invalidates the code for the current vault. If you have no code, you can restore an encrypted backup in another project without a vault if you remember its original password. This only restores entries saved in that backup.
 
 On the Secret Manager page, search by key or open **Filters**. Search for one category and select any number of tags. Entries must match every selected tag. Use **Clear filters** to keep your search and remove the selections. Select a card to view an entry. Use the pencil to edit it or the trash icon to delete it.
 

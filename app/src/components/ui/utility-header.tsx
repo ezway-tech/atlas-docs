@@ -4,7 +4,6 @@ import { X, type LucideIcon } from 'lucide-react';
 import { useT } from '../LocaleProvider';
 import { Tooltip } from '../Tooltip';
 import { IconButton } from './controls';
-import './utility-modal.css';
 
 export function UtilityHeader({ icon: Icon, title, headingRef, onClose, busy, children }: {
   icon: LucideIcon;

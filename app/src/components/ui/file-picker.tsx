@@ -5,7 +5,6 @@ import { formatBytes } from '@/lib/backup-policy';
 import { useLocale } from '../LocaleProvider';
 import { Tooltip } from '../Tooltip';
 import { Button, IconButton } from './controls';
-import './file-picker.css';
 
 export function FilePicker({ file, stored, accept, hint, chooseLabel, inputRef, disabled, onChange }: {
   file: File | null;

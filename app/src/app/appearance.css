@@ -671,8 +671,16 @@ body {
   padding: calc(8px * var(--ui-scale)) calc(34px * var(--ui-scale)) calc(8px * var(--ui-scale)) calc(12px * var(--ui-scale));
 }
 .ui-menu {
-  min-width: calc(210px * var(--ui-scale));
+  min-width: min(calc(210px * var(--ui-scale)), calc(100vw - 24px));
   padding: calc(6px * var(--ui-scale));
+  overflow-wrap: anywhere;
+}
+/* Submenus can overlap the parent when neither side has room. */
+.ui-menu[data-side="left"] {
+  translate: max(0px, 100% - var(--radix-popper-available-width)) 0;
+}
+.ui-menu[data-side="right"] {
+  translate: min(0px, var(--radix-popper-available-width) - 100%) 0;
 }
 .ui-menu-item {
   padding: calc(10px * var(--ui-scale));
@@ -1061,6 +1069,22 @@ h2 {
 }
 .resource-card-info strong { font-size: calc(13px * var(--ui-scale)); }
 .resource-card-info > span { font-size: calc(11px * var(--ui-scale)); }
+.resource-toolbar .ui-select-trigger,
+.resource-header-actions .btn,
+.resource-detail-actions .btn {
+  font-size: calc(12px * var(--ui-scale));
+}
+.resource-detail-heading h2 { font-size: calc(17px * var(--ui-scale)); }
+.resource-detail .resource-field { font-size: calc(13px * var(--ui-scale)); }
+.resource-file-meta, .resource-hint {
+  font-size: calc(11px * var(--ui-scale));
+  overflow-wrap: anywhere;
+}
+.resource-file-meta { flex-wrap: wrap; gap: 6px 16px; }
+.resource-detail-actions .btn {
+  min-height: max(36px, calc(34px * var(--ui-scale)));
+  padding: 6px 10px;
+}
 
 /* Dialogs: readable labels & clickable buttons at xlarge (130%) and 200% zoom */
 .modal {
@@ -1069,6 +1093,55 @@ h2 {
 }
 .modal.wide {
   width: min(calc(830px * var(--ui-scale)), calc(100vw - 24px));
+}
+.modal:has(.icon-field) {
+  container: folder-form / inline-size;
+}
+.modal .cover-field {
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-block: 12px;
+}
+.modal .cover-field > span:first-child {
+  flex: 1 1 6em;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.modal .cover-field img {
+  width: calc(48px * var(--ui-scale));
+  height: calc(32px * var(--ui-scale));
+  border-radius: var(--ui-radius);
+}
+.modal .cover-field .btn {
+  min-height: max(36px, calc(32px * var(--ui-scale)));
+  padding: 5px 9px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.modal .icon-field .media-filter {
+  padding: 0 10px;
+  min-height: calc(38px * var(--ui-scale));
+}
+.modal .icon-field .media-filter input.ui-input {
+  padding: 0;
+  min-height: 0;
+  font-size: calc(13px * var(--ui-scale));
+  font-weight: 400;
+}
+.icon-grid {
+  --icon-cell: max(36px, calc(32px * var(--ui-scale)));
+  grid-template-columns: repeat(auto-fill, minmax(var(--icon-cell), 1fr));
+}
+.icon-grid button { height: var(--icon-cell); }
+@container folder-form (max-width: 24em) {
+  .modal > .cover-field {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .modal > .cover-field img { justify-self: end; }
+  .modal > .cover-field .btn:first-of-type { grid-column: 1; }
+  .modal > .cover-field .btn:only-of-type { grid-column: 1 / -1; }
+  .modal > .cover-field .btn { max-width: 100%; min-width: 0; }
 }
 .search-dialog {
   width: min(calc(650px * var(--ui-scale)), calc(100vw - 24px));
@@ -1105,6 +1178,12 @@ h2 {
 }
 .keymap-toolbar {
   grid-template-columns: minmax(0, 1fr) minmax(0, calc(210px * var(--ui-scale)));
+  align-items: end;
+}
+.keymap-toolbar :is(input.ui-input, .ui-select-trigger) {
+  height: calc(42px * var(--ui-scale));
+  padding-block: 0;
+  font-size: calc(14px * var(--ui-scale));
 }
 .keymap-workspace {
   grid-template-columns: minmax(0, calc(200px * var(--ui-scale))) minmax(0, 1fr);
@@ -1119,6 +1198,18 @@ h2 {
 .keymap-row-actions {
   flex-wrap: wrap;
   justify-content: flex-end;
+}
+.keymap-dialog .keymap-toolbar label,
+.keymap-row em, .keymap-hint, .keymap-dialog .keymap-list h3 {
+  font-size: calc(12px * var(--ui-scale));
+}
+.keymap-row kbd { font-size: calc(11px * var(--ui-scale)); }
+.keymap-row-actions .ui-button.btn {
+  min-height: max(32px, calc(30px * var(--ui-scale)));
+  padding: 4px 10px;
+}
+@media (pointer: coarse) {
+  .keymap-row-actions .ui-button.btn, .resource-detail-actions .btn { min-height: 44px; }
 }
 .keymap-dialog .modal-heading > button {
   width: max(24px, calc(32px * var(--ui-scale)));
@@ -1156,6 +1247,18 @@ h2 {
   }
   .keymap-dialog .keymap-row {
     grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .keymap-row:not(.keymap-fixed) > span:nth-child(2) {
+    grid-column: 1;
+    text-align: start;
+  }
+  .keymap-row-actions {
+    grid-area: 1 / 2 / 3 / 3;
+    max-width: 9em;
+  }
+  .keymap-row-actions .btn {
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 }
 

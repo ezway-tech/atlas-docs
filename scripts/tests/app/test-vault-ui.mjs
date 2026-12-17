@@ -13,7 +13,8 @@ const { chromium } = appRequire('@playwright/test');
 const root = await fs.mkdtemp(path.join(tmpdir(), 'atlas-secret-ui-'));
 const backups = await fs.mkdtemp(path.join(tmpdir(), 'atlas-secret-copies-'));
 process.env.ATLAS_DOCS_VAULT_BACKUP_DIR = backups;
-const origin = 'http://127.0.0.1:3159';
+const port = process.env.VAULT_TEST_PORT || '3159';
+const origin = 'http://127.0.0.1:' + port;
 let browser,
   server,
   logs = '',
@@ -24,11 +25,11 @@ try {
   await fs.mkdir(path.join(root, 'docs', 'tests'));
   await fs.writeFile(
     path.join(root, 'docs', 'tests', 'secrets.md'),
-    '# Vault test\n\n| Ref |\n| --- |\n| [[secret:demo]] |\n\n```html\n<p>[[secret:demo]]</p>\n```\n',
+    '# Vault test\n\n| Open | Description |\n| --- | --- |\n| [[secret:demo]] | Demo login |\n| [[secret:demo]] | Shared reference |\n\n```html\n<p>[[secret:demo]]</p>\n```\n',
   );
   server = spawn(
     process.execPath,
-    ['node_modules/next/dist/bin/next', 'start', '--hostname', '127.0.0.1', '--port', '3159'],
+    ['node_modules/next/dist/bin/next', 'start', '--hostname', '127.0.0.1', '--port', port],
     {
       env: {
         ...process.env,
@@ -58,7 +59,7 @@ try {
   await page.getByRole('menuitem', { name: 'Secret Manager' }).click();
   const pass = 'example password';
   await page.getByLabel('Master password', { exact: true }).fill(pass);
-  await page.getByLabel('Repeat password').fill(pass);
+  await page.getByLabel('Repeat password', { exact: true }).fill(pass);
   await button('Create vault').click();
   await page.waitForURL('**/secrets');
   const manager = page.locator('.vault-page');
@@ -84,7 +85,7 @@ try {
   await capture('editor');
   await button('Save').click();
   await page.getByText('First login', { exact: true }).waitFor();
-  const session = await vault.unlock(root, pass);
+  let session = await vault.unlock(root, pass);
   const [item] = await vault.list(root, session);
   assert.equal(item.key, 'First login');
   assert.ok(!('value' in item));
@@ -250,10 +251,30 @@ try {
   const replaced = await vault.get(root, session, fileId);
   assert.equal(replaced.file.name, '.env');
   assert.equal(Buffer.from(replaced.value, 'base64').toString(), 'replacement');
-  await fs.appendFile(path.join(root, 'docs', 'tests', 'secrets.md'), '\n[[secret:' + fileId + ']]\n');
+  await fs.appendFile(path.join(root, 'docs', 'tests', 'secrets.md'),
+    '\nOpen [[secret:' + fileId + ']] and choose **Reveal**. Hide the value again, then close the dialog.\n');
+  await button('Vault options').click();
+  await menuItem('Create recovery code').click();
+  await page.getByLabel('Master password', { exact: true }).fill(pass);
+  await button('Create recovery code').click();
+  const recovery = page.getByLabel('Recovery code', { exact: true });
+  const code = await recovery.inputValue();
+  assert.equal(code.length, 43);
+  await manager.getByRole('button', { name: 'Close', exact: true }).click();
+  await button('Forgot password?').click();
+  await button('Cancel').click();
+  await button('Forgot password?').press('Enter');
+  await capture('recover');
+  await recovery.fill(code);
+  await page.getByLabel('New password', { exact: true }).fill(pass + '2');
+  await page.getByLabel('Repeat password', { exact: true }).fill(pass + '2');
+  await button('Reset password').click();
+  await button('Unlock').waitFor();
+  session = await vault.unlock(root, pass + '2');
+  await manager.getByLabel('Master password', { exact: true }).fill(pass + '2');
+  await button('Unlock').click();
   await button('Lock').click();
   await button('Unlock').waitFor();
-  await manager.getByLabel('Master password', { exact: true }).waitFor();
   await page.goto(origin + '/docs/tests/secrets', { waitUntil: 'domcontentloaded' });
   await page.evaluate(() => {
     window.vaultScreens = [];
@@ -269,16 +290,78 @@ try {
     });
     observer.observe(document.body, { subtree: true, childList: true, attributes: true });
   });
-  await page.locator('table .vault-link').first().click();
+  const reference = page.locator('table .vault-link').first();
+  await reference.waitFor();
+  for (const width of [390, 1280]) {
+    await page.setViewportSize({ width, height: 720 });
+    await page.evaluate((mobile) => {
+      document.documentElement.dataset.uiSize = mobile ? 'xlarge' : 'standard';
+      document.documentElement.dataset.uiPalette = mobile ? 'atlas-navy' : 'atlas-light';
+    }, width === 390);
+    assert.equal(await reference.getAttribute('aria-label'), 'Secret Manager');
+    assert.ok(await reference.evaluate((el) =>
+      el.offsetWidth === el.offsetHeight && el.offsetWidth <= 38 &&
+      !el.querySelector('span').offsetWidth && el.closest('td').offsetWidth < 140));
+    const table = page.locator('table').filter({ has: page.locator('.vault-link') }).first();
+    const header = table.getByRole('button', { name: 'Open', exact: true });
+    assert.ok(await header.evaluate((el) => {
+      const range = document.createRange();
+      range.selectNodeContents(el.firstChild);
+      return range.getClientRects().length === 1;
+    }));
+    const inline = page.locator('p .vault-link').first();
+    await inline.waitFor();
+    assert.ok(await inline.evaluate((el) => {
+      const link = getComputedStyle(el);
+      const paragraph = getComputedStyle(el.closest('p'));
+      return link.fontSize === paragraph.fontSize && link.lineHeight === paragraph.lineHeight &&
+        link.borderTopWidth === '0px' && el.offsetHeight <= Math.ceil(parseFloat(paragraph.lineHeight));
+    }));
+    if (process.env.VAULT_SCREENSHOTS) {
+      await inline.locator('..').screenshot({ path: 'test-results/vault-inline-' + width + '.png' });
+      await table.screenshot({ animations: 'disabled', path: 'test-results/vault-reference-' + width + '.png' });
+    }
+  }
+  await page.locator('p .vault-link span').first().waitFor();
+  await reference.locator('..').press('Tab');
+  assert.ok(await reference.evaluate(el => document.activeElement === el));
+  await page.getByRole('tooltip', { name: 'Secret Manager' }).waitFor();
+  await reference.press('Enter');
   await button('Unlock').waitFor();
   const unlockWidth = await editor.evaluate((el) => el.offsetWidth);
   assert.equal(unlockWidth, 580);
   assert.ok(await editor.locator('input[type=password]').evaluate((el) => el === document.activeElement));
-  await capture('unlock');
-  await page.getByLabel('Master password', { exact: true }).fill(pass);
+  const master = editor.getByLabel('Master password', { exact: true });
+  await button('Forgot password?').click();
+  await page.setViewportSize({ width: 390, height: 720 });
+  await page.evaluate(() => {
+    document.documentElement.dataset.uiSize = 'xlarge';
+    document.documentElement.dataset.uiPalette = 'atlas-navy';
+  });
+  await editor.getByLabel('Recovery code', { exact: true }).waitFor();
+  await capture('recover-dialog');
+  assert.ok(await editor.evaluate(el => el.scrollWidth <= el.clientWidth));
+  await button('Cancel').click();
+  await master.fill(pass + '2');
+  await button('Reveal · Master password').press('Space');
+  assert.equal(await master.getAttribute('type'), 'text');
+  await button('Hide · Master password').click();
+  assert.equal(await master.getAttribute('type'), 'password');
+  await master.focus();
+  await page.mouse.move(0, 0);
+  for (const width of [390, 1280]) {
+    await page.setViewportSize({ width, height: 720 });
+    await page.evaluate(mobile => {
+      document.documentElement.dataset.uiSize = mobile ? 'xlarge' : 'standard';
+      document.documentElement.dataset.uiPalette = mobile ? 'atlas-navy' : 'atlas-light';
+    }, width === 390);
+    await capture(width === 390 ? 'unlock-mobile' : 'unlock');
+    assert.ok(await editor.evaluate(el => el.scrollWidth <= el.clientWidth));
+    assert.equal((await master.boundingBox()).height, (await button('Unlock').boundingBox()).height);
+  }
   await button('Unlock').click();
   await button('Reveal').waitFor();
-  assert.deepEqual(await page.evaluate(() => window.vaultScreens), ['unlock', 'detail']);
+  assert.deepEqual(await page.evaluate(() => window.vaultScreens), ['unlock', 'other', 'unlock', 'detail']);
   assert.equal(await editor.evaluate((el) => el.offsetWidth), unlockWidth);
   assert.deepEqual(
     await editor.evaluate((el) => [el, el.parentElement].map((node) => getComputedStyle(node).animationName)),
@@ -301,7 +384,10 @@ try {
   await page.locator('.atlas-vault header').getByText('Second login', { exact: true }).waitFor();
   assert.deepEqual(await page.evaluate(() => window.vaultScreens), ['detail']);
   await page.keyboard.press('Escape');
-  await page.locator('p .vault-link').first().click();
+  const inlineReference = page.locator('p .vault-link').first();
+  await inlineReference.hover();
+  assert.equal(await inlineReference.locator('span').evaluate(el => getComputedStyle(el).textDecorationLine), 'underline');
+  await inlineReference.click();
   await editor.getByText(/\.env/).waitFor();
   await button('Download').waitFor();
   await button('Entry actions').click();
@@ -309,8 +395,10 @@ try {
   await page.locator('.ui-confirm .danger').click();
   await page.locator('.ui-confirm').waitFor({ state: 'detached' });
   assert.ok(!(await vault.list(root, session)).some(r => r.id === fileId));
-  if (await editor.isVisible()) await page.keyboard.press('Escape');
-  await button('Edit').first().click();
+  await editor.getByRole('button', { name: 'Add entry' }).waitFor();
+  await editor.getByRole('button', { name: 'Close', exact: true }).click();
+  await editor.waitFor({ state: 'hidden' });
+  await page.locator('.breadcrumbs').getByRole('button', { name: 'Edit', exact: true }).click();
   await page.locator('.mode-tabs').getByText('Source', { exact: true }).click();
   await button('Insert reference').click();
   await page.locator('.atlas-vault').getByText('First login', { exact: true }).click();

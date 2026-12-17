@@ -3,6 +3,7 @@ import React, { useState } from 'react';
 import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react';
 import { Button, Input, IconButton } from './ui/controls';
 import { Select } from './ui/select';
+import { Collapsible } from './ui/patterns';
 import { useLocale } from './LocaleProvider';
 import type { Column, Row } from '../lib/expandable-table';
 type Props = {
@@ -100,7 +101,7 @@ export default function TableLayouts({
       {columns.map((c) => (
         <div key={c.id}>
           <small>{c.name}</small>
-          {cell(r, c)}
+          <div>{cell(r, c)}</div>
         </div>
       ))}
       {edit && (
@@ -357,12 +358,14 @@ export default function TableLayouts({
       <>
         {tools}
         {Array.from(groups, ([k, list]) => (
-          <details key={k} open>
-            <summary>
-              {k || '—'} · {aggregate} {compute(list)}
-            </summary>
+          <Collapsible
+            key={k}
+            className="st-group"
+            defaultOpen
+            summary={<><span>{k || '—'}</span><small>{aggregate} {compute(list)}</small></>}
+          >
             {grid(list)}
-          </details>
+          </Collapsible>
         ))}
       </>
     );

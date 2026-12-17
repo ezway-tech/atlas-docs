@@ -419,6 +419,36 @@ test('wide tables and code scroll locally without page overflow',async({page})=>
  expect(canScrollOrFits).toBeTruthy();
 });
 
+test('large mobile menus stay inside the viewport',async({page})=>{
+ await page.setViewportSize({width:390,height:844});
+ await page.goto('/docs/start/welcome');
+ await expect(page.getByRole('heading',{level:1,name:/Responsive demo/})).toBeVisible();
+ await closeRightIfOpen(page);
+ await page.evaluate(()=>document.documentElement.dataset.uiSize='xlarge');
+ const checkMenu=async(menu:Locator)=>{
+  await expect(menu).toBeVisible();
+  await expect.poll(async()=>{
+   const rect=await box(menu);
+   return rect.x>=0 && rect.x+rect.width<=391 && rect.y>=0 && rect.y+rect.height<=845;
+  }).toBe(true);
+ };
+ await page.getByRole('button',{name:'Tiện ích'}).click();
+ const language=page.getByRole('menuitem',{name:'Ngôn ngữ'});
+ await language.press('ArrowRight');
+ await checkMenu(page.getByRole('menu').filter({has:page.locator('.lang-option')}));
+ await page.keyboard.press('Escape');
+ await page.keyboard.press('Escape');
+ await page.getByRole('button',{name:'Đóng hoặc mở thư viện'}).click();
+ await page.locator('.folder-node .dots').first().press('Enter');
+ await checkMenu(page.getByRole('menu'));
+ await page.getByRole('menuitem',{name:'Đổi tên / ảnh'}).click();
+ const form=page.getByRole('dialog');
+ await expect(form.locator('input').first()).toBeFocused();
+ expect(await form.evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1);
+ await form.getByRole('button',{name:'Chọn ảnh'}).click();
+ await expect(page.locator('.resource-picker-shell')).toBeFocused();
+});
+
 test('compact header keeps utilities reachable',async({page})=>{
  await page.setViewportSize({width:834,height:844});
  await page.goto('/docs/start/welcome');

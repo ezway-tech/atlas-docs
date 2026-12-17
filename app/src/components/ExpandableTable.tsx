@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import { ArrowUp, ArrowDown, Plus, Settings2, Trash2, Table2, KeyRound, Check, X } from 'lucide-react';
+import { ArrowUp, ArrowDown, Plus, Copy, Trash2, Table2, KeyRound, Check, X } from 'lucide-react';
 import { useLocale } from './LocaleProvider';
 import { Button, Checkbox, Input, Textarea, IconButton, Field } from './ui/controls';
 import { UtilityHeader } from './ui/utility-header';
@@ -18,7 +18,6 @@ import {
   type Row,
   type Column,
 } from '../lib/expandable-table';
-import './expandable-table.css';
 
 type Save = (data: TableData) => Promise<void>;
 
@@ -260,7 +259,7 @@ export function Editor({
         <UtilityHeader
           headingRef={heading}
           icon={Table2}
-          title={`${title} · ${initial.title}`}
+          title={mode === 'config' ? title : `${title} · ${initial.title}`}
           busy={busy}
           onClose={cancel}
         />
@@ -270,25 +269,32 @@ export function Editor({
               x('remove')
             ) : mode === 'config' ? (
               <>
-                <Field label="Smart Table">
-                  <Input value={data.title} onChange={(e) => set({ ...data, title: e.target.value })} />
-                </Field>
-                <Field label={t('view.mode')}>
-                  <Select
-                    label={t('view.mode')}
-                    value={data.mode || 'grid'}
-                    options={tableModes.map((value) => ({
-                      value,
-                      label:
-                        value === 'chart'
-                          ? t('chart.title')
-                          : ['grid', 'record', 'transpose'].includes(value)
-                            ? t('view.' + value)
-                            : x(value),
-                    }))}
-                    onValueChange={(v) => set({ ...data, mode: v })}
-                  />
-                </Field>
+                <div className="xt-general">
+                  <Field label="Smart Table">
+                    <Input value={data.title} onChange={(e) => set({ ...data, title: e.target.value })} />
+                  </Field>
+                  <Field label={t('view.mode')}>
+                    <Select
+                      label={t('view.mode')}
+                      value={data.mode || 'grid'}
+                      options={tableModes.map((value) => ({
+                        value,
+                        label:
+                          value === 'chart'
+                            ? t('chart.title')
+                            : ['grid', 'record', 'transpose'].includes(value)
+                              ? t('view.' + value)
+                              : x(value),
+                      }))}
+                      onValueChange={(v) => set({ ...data, mode: v })}
+                    />
+                  </Field>
+                </div>
+                <div className="xt-column-heading" aria-hidden="true">
+                  <span>{x('name')}</span>
+                  <span>{x('type')}</span>
+                  <span>{x('main')} / {x('detail')}</span>
+                </div>
                 {columns.map((c, i) => (
                   <div className="xt-column" key={c.id}>
                     <Input
@@ -311,43 +317,51 @@ export function Editor({
                       onValueChange={(v) => patch(c, { detail: v === 'detail' })}
                     />
                     <div className="xt-tools">
-                      <IconButton
-                        label={x('duplicate')}
-                        onClick={() => {
-                          const id = uid();
-                          set({
-                            ...data,
-                            columns: [...columns, { ...c, id, name: c.name + ' (2)' }],
-                            rows: rows.map((r) => ({
-                              ...r,
-                              cells: { ...r.cells, [id]: r.cells[c.id] || '' },
-                            })),
-                          });
-                        }}
-                      >
-                        <Table2 size={15} />
-                      </IconButton>
-                      <IconButton label={x('up')} disabled={!i} onClick={() => move(i, -1)}>
-                        <ArrowUp size={16} />
-                      </IconButton>
-                      <IconButton
-                        label={x('down')}
-                        disabled={i === columns.length - 1}
-                        onClick={() => move(i, 1)}
-                      >
-                        <ArrowDown size={16} />
-                      </IconButton>
-                      <IconButton
-                        label={t('common.delete')}
-                        disabled={columns.length === 1}
-                        onClick={() => ask({ run: () => drop(c) })}
-                      >
-                        <Trash2 size={16} />
-                      </IconButton>
+                      <Tooltip content={x('duplicate')}>
+                        <IconButton
+                          label={x('duplicate')}
+                          onClick={() => {
+                            const id = uid();
+                            set({
+                              ...data,
+                              columns: [...columns, { ...c, id, name: c.name + ' (2)' }],
+                              rows: rows.map((r) => ({
+                                ...r,
+                                cells: { ...r.cells, [id]: r.cells[c.id] || '' },
+                              })),
+                            });
+                          }}
+                        >
+                          <Copy size={15} />
+                        </IconButton>
+                      </Tooltip>
+                      <Tooltip content={x('up')}>
+                        <IconButton label={x('up')} disabled={!i} onClick={() => move(i, -1)}>
+                          <ArrowUp size={16} />
+                        </IconButton>
+                      </Tooltip>
+                      <Tooltip content={x('down')}>
+                        <IconButton
+                          label={x('down')}
+                          disabled={i === columns.length - 1}
+                          onClick={() => move(i, 1)}
+                        >
+                          <ArrowDown size={16} />
+                        </IconButton>
+                      </Tooltip>
+                      <Tooltip content={t('common.delete')}>
+                        <IconButton
+                          label={t('common.delete')}
+                          disabled={columns.length === 1}
+                          onClick={() => ask({ run: () => drop(c) })}
+                        >
+                          <Trash2 size={16} />
+                        </IconButton>
+                      </Tooltip>
                     </div>
                     {['status', 'select', 'tag', 'multi', 'relation', 'currency'].includes(c.type) && (
                       <Input
-                        style={{ gridColumn: '1 / -1' }}
+                        className="xt-column-options"
                         aria-label={x('options')}
                         placeholder={
                           c.type === 'relation'

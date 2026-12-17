@@ -73,7 +73,7 @@
 .xt-scroll {
   overflow: auto;
   margin-top: 12px;
-  max-height: 60vh;
+  max-height: var(--inline-preview-height, 60vh);
 }
 .expanded-preview .xt-scroll {
   max-height: none;
@@ -178,13 +178,47 @@
   padding-top: 16px;
   border-top: 1px solid var(--line);
 }
+.xt-general {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.xt-general .ui-field {
+  margin: 0;
+  min-width: 0;
+}
+.xt-column-heading,
 .xt-column {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 22%) minmax(0, 21%) auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) minmax(0, .9fr) var(--xt-actions);
+  --xt-actions: calc(4 * max(36px, 2.5em));
   align-items: center;
   gap: 8px;
-  padding-block: 10px;
+}
+.xt-column-heading {
+  color: var(--body);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+  padding-bottom: 6px;
+}
+.xt-column {
+  padding-block: 6px;
   border-bottom: 1px solid var(--line);
-  margin-bottom: 10px;
+}
+.xt-column .xt-tools {
+  gap: 0;
+  justify-content: flex-end;
+}
+.xt-column .xt-tools .ui-icon-button {
+  width: max(36px, 2.5em);
+  font-size: inherit;
+}
+.xt-column-options {
+  grid-column: 1 / -2;
+}
+.xt-column + .ui-button {
+  margin-top: 12px;
 }
 .xt-row-heading,
 .xt-cell[data-type='notes'] {
@@ -277,17 +311,26 @@
   max-height: 20dvh;
   overflow-wrap: anywhere;
 }
-@container (max-width: 580px) {
+@container (max-width: 40em) {
+  .xt-column-heading { display: none; }
   .xt-column {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding-block: 10px;
   }
-  .xt-column input,
-  .xt-column .xt-tools {
+  .xt-column input {
     grid-column: 1 / -1;
   }
-  .xt-column .xt-tools {
-    justify-content: flex-end;
+  .xt-column input:first-child {
+    grid-row: 1;
+    max-width: calc(100% - var(--xt-actions) - 6px);
   }
+  .xt-column .xt-tools {
+    grid-area: 1 / 1 / 2 / -1;
+    justify-self: end;
+  }
+}
+@container (max-width: 26em) {
+  .xt-general { grid-template-columns: minmax(0, 1fr); }
 }
 @container (max-width: 480px) {
   .xt-record {

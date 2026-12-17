@@ -15,7 +15,6 @@ import ThemeToggle from './ThemeToggle';
 import AppearanceDialog from './AppearanceDialog';
 import {Input} from './ui/controls';
 import {Collapsible} from './ui/patterns';
-import './help.css';
 
 function sections(body: string) {
   const slugger = new GithubSlugger();

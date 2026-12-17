@@ -33,13 +33,30 @@ import { FilterOptions } from './ui/filter-options';
 import { Select } from './ui/select';
 import { DropdownMenu, MenuItem, MenuSeparator, ToggleGroup } from './ui/patterns';
 import { Tooltip } from './Tooltip';
-import './secrets.css';
 
 function Action({ label, ...props }: React.ComponentProps<typeof IconButton>) {
   return (
     <Tooltip content={label}>
       <IconButton label={label} {...props} />
     </Tooltip>
+  );
+}
+
+function PasswordField({ label, ...props }: React.ComponentPropsWithRef<'input'> & { label: string }) {
+  const { t } = useLocale();
+  const id = React.useId();
+  const [shown, setShown] = useState(false);
+  return (
+    <div className="vault-password-field">
+      <label htmlFor={id}>{label}</label>
+      <div>
+        <Input {...props} id={id} required type={shown ? 'text' : 'password'} spellCheck={false} autoCapitalize="none" />
+        <Action label={t(shown ? 'vault.hide' : 'vault.show') + ' · ' + label}
+          aria-controls={id} onMouseDown={e => e.preventDefault()} onClick={() => setShown(!shown)}>
+          {shown ? <EyeOff size={17} /> : <Eye size={17} />}
+        </Action>
+      </div>
+    </div>
   );
 }
 
@@ -88,11 +105,25 @@ export function openSecrets(detail: RequestView = {}) {
 }
 export function SecretButton({ reference, insert }: RequestView) {
   const { t } = useLocale();
+  if (insert) {
+    const label = t('vault.insert');
+    return (
+      <Tooltip content={label}>
+        <Button className="icon" aria-label={label} onClick={() => openSecrets({ insert })}>
+          <KeyRound size={16} />
+        </Button>
+      </Tooltip>
+    );
+  }
+  const label = t('vault.title');
   return (
-    <Button size="sm" className="vault-link" onClick={() => openSecrets({ reference, insert })}>
-      <KeyRound size={14} />
-      {t(insert ? 'vault.insert' : 'vault.title')}
-    </Button>
+    <Tooltip content={label}>
+      <Button size="sm" className="vault-link" aria-label={label} aria-haspopup="dialog"
+        onClick={() => openSecrets({ reference })}>
+        <KeyRound size={15} aria-hidden="true" />
+        <span>{label}</span>
+      </Button>
+    </Tooltip>
   );
 }
 
@@ -188,6 +219,12 @@ function VaultDialog({
   const activity = useRef(false);
   const [newFile, setNewFile] = useState(false);
   const fileMode = draft?.revision ? !!draft.file : newFile;
+  const [code, setCode] = useState('');
+  useEffect(() => {
+    if (!code) return;
+    const timer = setTimeout(reset, 5 * 60_000);
+    return () => clearTimeout(timer);
+  }, [code]);
   const passwordInput = useRef<HTMLInputElement>(null);
   const dialogHeading = useRef<HTMLHeadingElement>(null);
   const active = useRef(true);
@@ -215,6 +252,7 @@ function VaultDialog({
     setMode('unlock');
   }
   function clearPasswords() {
+    setCode('');
     setPassword('');
     setRepeat('');
     setOld('');
@@ -324,15 +362,19 @@ function VaultDialog({
     return () => clearInterval(timer);
   }, [mode, busy, draft?.id, draft?.revision]);
   async function submit() {
-    if (mode !== 'unlock' && mode !== 'restore' && (password !== repeat || password.length < 12))
+    if (['init', 'password', 'recover'].includes(mode) && (password !== repeat || password.length < 12))
       throw Error('invalid');
     const data = await api(mode, {
       password,
-      oldPassword: old,
+      oldPassword: mode === 'recover' ? old.trim() : old,
       ...(mode === 'restore' ? { archive: JSON.parse(await selectedFile!.text()) } : {}),
     });
-    if (mode === 'password') {
+    if (mode === 'password' || mode === 'recover' || mode === 'generate') {
       reset();
+      if (mode === 'generate') {
+        setCode(data.code);
+        setMode('issued');
+      } else if (mode === 'recover') setNotice(v('recovered'));
       return;
     }
     setSelectedFile(null);
@@ -426,10 +468,10 @@ function VaultDialog({
       return !needle || lowerText([r.key, r.category, r.tags].join(' ')).includes(needle);
     })
     .sort((a, b) => (sort === 'desc' ? compareText(b.key, a.key) : compareText(a.key, b.key)));
-  const passwords = ['init', 'restore', 'unlock', 'password'].includes(mode);
+  const passwords = ['init', 'restore', 'unlock', 'password', 'generate', 'recover', 'issued'].includes(mode);
   const unlockingReference = view.reference && mode === 'unlock';
 
-  const inline = page && mode !== 'edit' && mode !== 'view' && mode !== 'password';
+  const inline = page && mode !== 'edit' && mode !== 'view' && mode !== 'password' && mode !== 'generate';
   const title =
     mode === 'edit'
       ? draft?.revision
@@ -507,6 +549,12 @@ function VaultDialog({
                 <Download size={16} />
                 {v('backup')}
               </MenuItem>
+              {!readonly && (
+                <MenuItem onSelect={() => setMode('generate')}>
+                  <ShieldCheck size={16} />
+                  {v('generate')}
+                </MenuItem>
+              )}
               {!readonly && (
                 <MenuItem onSelect={() => setMode('password')}>
                   <KeyRound size={16} />
@@ -588,57 +636,48 @@ function VaultDialog({
             <p>{v('readonly')}</p>
           ) : (
             <form
+              key={mode}
               className="vault-passwords"
               onSubmit={(e) => {
                 e.preventDefault();
-                void run(submit);
+                if (mode === 'issued') reset();
+                else void run(submit);
               }}
             >
               {!unlockingReference && <h3>{v(mode)}</h3>}
               {mode === 'restore' && (
                 <FilePicker accept=".json" hint=".json" file={selectedFile} onChange={setSelectedFile} />
               )}
-              {mode === 'password' && (
-                <label>
-                  {v('old')}
-                  <Input
-                    required
-                    type="password"
-                    autoComplete="current-password"
-                    value={old}
-                    onChange={(e) => setOld(e.target.value)}
-                  />
-                </label>
-              )}
-              <label>
-                {v('master')}
-                <Input
-                  required
-                  type="password"
-                  ref={passwordInput}
-                  autoComplete={mode === 'unlock' ? 'current-password' : 'new-password'}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                />
-              </label>
-              {(mode === 'init' || mode === 'password') && (
+              {mode === 'issued' ? (
                 <>
-                  <label>
-                    {v('repeat')}
-                    <Input
-                      type="password"
-                      required
-                      autoComplete="new-password"
-                      value={repeat}
-                      onChange={(e) => setRepeat(e.target.value)}
-                    />
-                  </label>
-                  <small>{v('warning')}</small>
+                  <small>{v('saveCode')}</small>
+                  <PasswordField label={v('code')} value={code} readOnly autoComplete="off"
+                    onFocus={e => e.target.select()} />
+                </>
+              ) : (
+                <>
+                  {mode === 'generate' && <small>{v('replaceCode')}</small>}
+                  {mode === 'recover' && <small>{v('recoveryHelp')}</small>}
+                  {(mode === 'password' || mode === 'recover') && (
+                    <PasswordField label={v(mode === 'recover' ? 'code' : 'old')}
+                      autoComplete={mode === 'recover' ? 'off' : 'current-password'}
+                      value={old} onChange={e => setOld(e.target.value)} />
+                  )}
+                  <PasswordField label={v(mode === 'recover' ? 'newPassword' : 'master')} ref={passwordInput}
+                    autoComplete={['init', 'password', 'recover'].includes(mode) ? 'new-password' : 'current-password'}
+                    value={password} onChange={e => setPassword(e.target.value)} />
+                  {['init', 'password', 'recover'].includes(mode) && (
+                    <>
+                      <PasswordField label={v('repeat')} autoComplete="new-password"
+                        value={repeat} onChange={e => setRepeat(e.target.value)} />
+                      <small>{v('warning')}</small>
+                    </>
+                  )}
                 </>
               )}
               <footer>
                 <Button type="submit" variant="primary" disabled={mode === 'restore' && !selectedFile}>
-                  {v(mode)}
+                  {mode === 'issued' ? t('common.close') : v(mode)}
                 </Button>
                 {['init', 'restore'].includes(mode) && (
                   <Button
@@ -651,8 +690,18 @@ function VaultDialog({
                     {v(mode === 'init' ? 'restore' : 'init')}
                   </Button>
                 )}
-                {mode === 'password' && <Button onClick={back}>{t('common.cancel')}</Button>}
+                {(mode === 'password' || mode === 'generate') && <Button onClick={back}>{t('common.cancel')}</Button>}
+                {mode === 'recover' && <Button onClick={reset}>{t('common.cancel')}</Button>}
               </footer>
+              {mode === 'unlock' && notice && <small role="status">{notice}</small>}
+              {mode === 'unlock' && !readonly && (
+                <Button className="vault-forgot" onClick={() => {
+                  clearPasswords();
+                  setError('');
+                  setNotice('');
+                  setMode('recover');
+                }}>{v('forgot')}</Button>
+              )}
             </form>
           ))}
 

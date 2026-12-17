@@ -7,7 +7,7 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
-  MoreHorizontal,
+  ChevronUp,
   Pencil,
   ArrowUpDown,
   ArrowUp,
@@ -36,7 +36,6 @@ import TableLayouts from './TableLayouts';
 import TableChart from './TableChart';
 import { Editor, type Mode } from './ExpandableTable';
 import { PreviewZoomStage, usePreviewZoom } from './PreviewZoom';
-import './smart-table.css';
 
 type Rule = { id: string; op: string; text: string };
 type Settings = {
@@ -96,6 +95,19 @@ export default function SmartTable({ sourceLine, data, save, tables, rendered, e
   const [name, rename] = useState('');
   const clip = useRef<HTMLInputElement>(null);
   const { columns, rows } = data;
+  const secretColumns = useMemo(() => new Set(columns.filter((c) => {
+    if (c.type === 'secret') return true;
+    if (c.type !== 'text' || !rendered) return false;
+    // Markdown references can also appear in otherwise ordinary text columns.
+    let found = false;
+    for (const row of rows) {
+      const value = row.cells[c.id]?.trim();
+      if (!value) continue;
+      if (!/^\[\[secret:[\w-]{1,80}\]\]$/.test(value)) return false;
+      found = true;
+    }
+    return found;
+  })), [columns, rows, rendered]);
   const all = tables || [data];
   const [oldMode] = useViewState('mode', data.mode || 'grid');
   const [storedSettings, set] = useViewState<Settings>('smart', {
@@ -409,6 +421,9 @@ export default function SmartTable({ sourceLine, data, save, tables, rendered, e
         : c.type === 'checkbox'
           ? 'center'
           : undefined;
+    if (secretColumns.has(c)) {
+      return { minWidth: widths[c.id] ?? '6.5em', width: '1%', textAlign: textAlign ?? 'center' };
+    }
     return { minWidth: widths[c.id], textAlign };
   }
   function grid(list: Row[]) {
@@ -599,19 +614,25 @@ export default function SmartTable({ sourceLine, data, save, tables, rendered, e
         <>
           <TableAction action="add" label={x('add')} onClick={() => setEdit({ mode: 'add' })} />
           <TableAction action="batch" label={x('batch')} onClick={() => setEdit({ mode: 'batch' })} />
-          <Tooltip content={x('config')}>
-            <IconButton label={x('config')} onClick={() => setEdit({ mode: 'config' })}>
-              <Settings2 size={16} />
-            </IconButton>
-          </Tooltip>
         </>
+      )}
+    </>
+  );
+  const endActions = (
+    <span className="st-end-actions">
+      {selectable && (
+        <Tooltip content={x('config')}>
+          <IconButton label={x('config')} aria-haspopup="dialog" onClick={() => setEdit({ mode: 'config' })}>
+            <Settings2 size={16} />
+          </IconButton>
+        </Tooltip>
       )}
       <Tooltip content={x('more')}>
         <IconButton label={x('more')} aria-expanded={panel === 'more'} onClick={() => toggle('more')}>
-          <MoreHorizontal size={16} />
+          {panel === 'more' ? <ChevronUp size={17} /> : <ChevronDown size={17} />}
         </IconButton>
       </Tooltip>
-    </>
+    </span>
   );
   const view = (
     <div
@@ -719,7 +740,7 @@ export default function SmartTable({ sourceLine, data, save, tables, rendered, e
               update({ sorting: sortRows.map((q) => (q === s ? { id, desc } : q)) });
             };
             return (
-              <div className="st-tools" key={i}>
+              <div className="st-tools st-sort-rule" key={i}>
                 <Select
                   label={t('view.sortColumn')}
                   options={options.filter((o) => o.value === s.id || !sorting.some((v) => v.id === o.value))}
@@ -972,6 +993,7 @@ export default function SmartTable({ sourceLine, data, save, tables, rendered, e
       <ExpandablePreview
         title={data.title === 'Table' ? t('editor.format.table') : data.title}
         actions={actions}
+        endActions={endActions}
         inlineResizable
         pauseInline
         zoom={zoom.handle}

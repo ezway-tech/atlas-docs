@@ -241,7 +241,9 @@ test('embedded table rows, search, SQL and Mermaid jump to original source lines
  await expect(preview.locator('tbody tr').first()).toContainText('Alpha');
  await preview.getByText('Alpha',{exact:true}).first().click();
  await expect.poll(line).toBe(6);
- await page.locator('.sync-actions button').first().click();
+ const actions=page.locator('.source-actions');
+ await expect(actions.getByRole('button',{name:'Chèn liên kết'})).toBeVisible();
+ await actions.getByRole('button',{name:'Tìm trong bài'}).click();
  await page.locator('.find-bar input').fill('Needle');
  await expect.poll(line).toBe(8);
  await expect(page.locator('.find-bar input')).toBeFocused();
@@ -313,8 +315,15 @@ test('comment jump in Split keeps the matching paragraph visible at large scale'
  await expect.poll(()=>page.evaluate(()=>(window as any).monaco.editor.getEditors()[0].getPosition().lineNumber)).toBe(extractHeadings(raw).find(h=>h.level===6)!.line);
  await expect(page.locator('.preview h6')).toBeInViewport();
  await page.setViewportSize({width:430,height:850});
- await expect(page.locator('.sync-actions button').last()).toBeVisible();
+ const actions=page.locator('.source-actions');
+ const insert=actions.getByRole('button',{name:'Chèn liên kết'});
+ await actions.getByRole('button',{name:'Tìm trong bài'}).focus();
+ await page.keyboard.press('Shift+Tab');
+ await expect(insert).toBeFocused();
+ await expect(page.getByRole('tooltip')).toHaveText('Chèn liên kết');
+ await page.keyboard.press('Escape');
+ await expect(actions.getByRole('button',{name:'Đồng bộ cuộn'})).toBeVisible();
  expect(await page.locator('.editor-scroll').evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
- await page.locator('.sync-actions').scrollIntoViewIfNeeded();
+ await page.locator('.source-actions').scrollIntoViewIfNeeded();
  await page.locator('.editor-label').first().screenshot({path:'test-results/sync-narrow.png',animations:'disabled'});
 });

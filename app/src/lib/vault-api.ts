@@ -31,15 +31,24 @@ export async function vaultRequest(req: Request, root: string, readOnly: boolean
     }
     if (readOnly && !['unlock', 'list', 'get', 'backup', 'touch'].includes(op))
       return reply({ error: 'readonly' }, 403);
-    if (['unlock', 'init', 'restore', 'password'].includes(op)) {
+    if (['unlock', 'init', 'restore', 'password', 'generate', 'recover'].includes(op)) {
       if (unlocking) return reply({ error: 'conflict' }, 409);
       unlocking = true;
       try {
-        if (op === 'password') {
-          if (!session || !valid) return reply({ error: 'locked' }, 401);
-          await vault.changePassword(root, session, oldPassword, password);
+        if (op === 'password' || op === 'generate' || op === 'recover') {
+          let result;
+          if (op === 'recover') {
+            result = await vault.recoverPassword(root, oldPassword, password);
+          } else {
+            if (!session) return reply({ error: 'locked' }, 401);
+            if (op === 'generate') result = await vault.createRecoveryCode(root, session, password);
+            else {
+              await vault.changePassword(root, session, oldPassword, password);
+              result = { backupFailed: session.backupFailed };
+            }
+          }
           for (const [key, s] of sessions) if (s.root === root) revoke(key);
-          return reply({ backupFailed: session.backupFailed });
+          return reply(result);
         }
         const next =
           op === 'init'
