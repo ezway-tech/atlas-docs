@@ -6,6 +6,8 @@ Use this guide when maintaining a project's documentation in Atlas Docs. For cha
 
 Keep secret values and master passwords out of documents, screenshots and logs. Preserve existing `[[secret:ID]]` references. Use only IDs provided for this project. Leave `.atlas-vault` and encrypted backup files to Secret Manager.
 
+Run `atlas-docs secret status --project PATH --json` first. If locked, ask the user to run `atlas-docs secret unlock --project PATH` in a separate terminal. Never request the password in chat. Use `secret search QUERY --json` and `secret ref ID` with the same project path to insert references. Prefer approved `secret run` commands over reading values. Use `--non-interactive` to fail immediately when approval is needed. See [agent sessions](operations.md#secret-agent-sessions).
+
 ## Connect the source repository
 
 Source-checkout example with a confirmed project folder (not a universal default):

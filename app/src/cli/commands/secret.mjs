@@ -7,9 +7,23 @@ import { createInterface } from 'node:readline/promises';
 import { Writable } from 'node:stream';
 import { inspectLibrary } from '../../library/inspect.mjs';
 import * as vault from '../../library/vault.mjs';
+import { parseArgs } from 'node:util';
+import { check, failure, success } from './secret-agent.mjs';
+import { requestSession, startSession } from './secret-session.mjs';
 
-const usage =
-  'atlas-docs secret init|list|add|edit|show|delete|backup|restore [ID, key or backup path] [--project PATH] [--editor]';
+const usage = `atlas-docs secret COMMAND [--project PATH]
+  unlock [--allow-read] [--allow-write]    Keep this terminal open (15 min idle timeout)
+  status | lock
+  list | search QUERY                    [--category NAME] [--tag TAG ...]
+  ref ID | get ID                        Use an ID or unique key. get requires --allow-read
+  add --stdin                            JSON: key, value, optional category and tags
+  edit ID --stdin                        JSON: revision from list and changed fields
+  delete ID                              Approve in the unlock terminal
+  run --env NAME=ID [--env NAME=ID ...] -- PROGRAM [ARGS...]
+Agent options: --json (except run), --non-interactive (fail if approval needed)
+Writes require --allow-write and support --dry-run. run requires approval.
+Interactive: init | list | add [KEY] | edit ID | show ID | delete ID | backup PATH | restore PATH
+Use --editor with interactive add or edit.`;
 const prefix = 'atlas-secret-' + (process.getuid?.() ?? 'user') + '-';
 const fail = (message) => {
   throw Error(message);
@@ -119,7 +133,26 @@ export async function promptRecord(record, ask) {
   }
   return { ...next, value: lines.join('\n') };
 }
-export async function runSecret(args) {
+async function ask(prompt, hidden = false, stream = process.stdout) {
+  const output = hidden
+    ? new Writable({
+        write(_chunk, _enc, cb) {
+          cb();
+        },
+      })
+    : stream;
+  const rl = createInterface({ input: process.stdin, output, terminal: true, historySize: 0 });
+  const ctrl = new AbortController();
+  rl.on('SIGINT', () => ctrl.abort());
+  if (hidden) stream.write(prompt);
+  try {
+    return await rl.question(hidden ? '' : prompt, { signal: ctrl.signal });
+  } finally {
+    rl.close();
+    if (hidden) stream.write('\n');
+  }
+}
+async function interactive(args) {
   if (!args.length || args.includes('--help')) return console.log(usage);
   const index = args.indexOf('--project');
   const project = index < 0 ? process.cwd() : args.splice(index, 2)[1];
@@ -142,25 +175,6 @@ export async function runSecret(args) {
   )
     fail('Select an initialized Atlas project with appropriate permissions.');
   await cleanup();
-  async function ask(prompt, hidden = false) {
-    const output = hidden
-      ? new Writable({
-          write(_chunk, _enc, cb) {
-            cb();
-          },
-        })
-      : process.stdout;
-    const rl = createInterface({ input: process.stdin, output, terminal: true, historySize: 0 });
-    const ctrl = new AbortController();
-    rl.on('SIGINT', () => ctrl.abort());
-    if (hidden) process.stdout.write(prompt);
-    try {
-      return await rl.question(hidden ? '' : prompt, { signal: ctrl.signal });
-    } finally {
-      rl.close();
-      if (hidden) console.log();
-    }
-  }
   const password = await ask('Master password (hidden): ', true);
   if (
     op === 'init' &&
@@ -220,6 +234,172 @@ export async function runSecret(args) {
     if (next) console.log('Saved', await vault.save(root, session, next));
   } finally {
     session.key.fill(0);
-    if (session.backupFailed) console.error('Automatic vault backup failed. Export an encrypted backup manually.');
+    if (session.backupFailed)
+      console.error('Automatic vault backup failed. Export an encrypted backup manually.');
+  }
+}
+
+function display(op, result, json) {
+  const { exit, ...body } = result;
+  if (exit !== undefined) process.exitCode = exit;
+  if (json) return console.log(JSON.stringify(body));
+  if (!body.ok) return console.error(body.error.message);
+  for (const message of body.warnings || []) console.error(message);
+  if (op === 'get') process.stdout.write(body.data.value);
+  else if (op === 'ref') console.log(body.data.ref);
+  else if (Array.isArray(body.data))
+    console.table(
+      body.data.map((r) => ({ ...r, key: clean(r.key), category: clean(r.category), tags: clean(r.tags) })),
+    );
+  else if (op !== 'run') console.log(JSON.stringify(body.data, null, 2));
+}
+
+async function unlockTerminal(root, permissions, json) {
+  check(process.stdin.isTTY && process.stdout.isTTY, 'denied');
+  const { state } = await inspectLibrary(root);
+  check(state === 'ready' || state === 'folder-readonly', 'missing');
+  check(!permissions.write || state === 'ready', 'readonly');
+  const session = await vault.unlock(
+    root,
+    await ask('Master password (hidden): ', true, process.stderr),
+    state === 'ready',
+  );
+  let rl, active, server;
+  async function approve(label, signal) {
+    if (active || signal.aborted || !rl || rl.line) return false;
+    active = true;
+    try {
+      return (await rl.question(label + '\nType YES to approve: ', { signal })) === 'YES';
+    } catch {
+      return false;
+    } finally {
+      active = false;
+    }
+  }
+  const stop = () => void server?.close();
+  try {
+    server = await startSession(root, session, permissions, approve);
+    rl = createInterface({ input: process.stdin, output: process.stderr, terminal: true, historySize: 0 });
+    rl.on('SIGINT', stop);
+    rl.on('close', stop);
+    for (const event of ['SIGTERM', 'SIGHUP', 'SIGINT']) process.on(event, stop);
+    display('unlock', success(server.status(), session), json);
+    console.error('Vault unlocked. Approve only trusted commands. Press Ctrl+C to lock.');
+    await server.done;
+  } finally {
+    for (const event of ['SIGTERM', 'SIGHUP', 'SIGINT']) process.off(event, stop);
+    rl?.close();
+    await server?.close();
+    session.key.fill(0);
+  }
+}
+
+async function readInput() {
+  check(!process.stdin.isTTY);
+  let raw = '';
+  process.stdin.setEncoding('utf8');
+  for await (const chunk of process.stdin) {
+    raw += chunk;
+    check(Buffer.byteLength(raw) <= 1024 * 1024);
+  }
+  try {
+    return JSON.parse(raw.replace(/^\uFEFF/, ''));
+  } catch {
+    throw Error('invalid');
+  }
+}
+
+const flag = { type: 'boolean' },
+  string = { type: 'string' },
+  multi = { type: 'string', multiple: true };
+const options = {
+  project: string,
+  json: flag,
+  'non-interactive': flag,
+  'allow-read': flag,
+  'allow-write': flag,
+  stdin: flag,
+  'dry-run': flag,
+  category: string,
+  tag: multi,
+  env: multi,
+  editor: flag,
+};
+export async function runSecret(args) {
+  const split = args.indexOf('--');
+  const prefixArgs = split < 0 ? args : args.slice(0, split);
+  if (!args.length || prefixArgs.includes('--help')) return console.log(usage);
+  let json = prefixArgs.includes('--json');
+  try {
+    let parsed;
+    try {
+      parsed = parseArgs({ args: prefixArgs, options, allowPositionals: true, tokens: true });
+    } catch {
+      throw Error('invalid');
+    }
+    const { values: v, positionals, tokens } = parsed;
+    json = !!v.json;
+    const [op, target] = positionals;
+    const legacy =
+      ['init', 'show', 'backup', 'restore', 'add', 'edit', 'delete', 'list'].includes(op) &&
+      Object.keys(v).every((k) => ['project', 'editor'].includes(k)) &&
+      split < 0;
+    if (legacy && (!['list', 'delete'].includes(op) || v.editor)) {
+      check(process.stdin.isTTY && process.stdout.isTTY, 'denied');
+      return interactive([
+        ...positionals,
+        ...(v.editor ? ['--editor'] : []),
+        ...(v.project !== undefined ? ['--project', v.project] : []),
+      ]);
+    }
+    const allowed = {
+      unlock: ['allow-read', 'allow-write'],
+      status: [],
+      lock: [],
+      list: ['category', 'tag'],
+      search: ['category', 'tag'],
+      ref: [],
+      get: [],
+      add: ['stdin', 'dry-run'],
+      edit: ['stdin', 'dry-run'],
+      delete: ['dry-run'],
+      run: ['env'],
+    };
+    check(Object.hasOwn(allowed, op));
+    const seen = new Set();
+    for (const t of tokens.filter((t) => t.kind === 'option')) {
+      check(!seen.has(t.name) || options[t.name].multiple);
+      seen.add(t.name);
+      check(['project', 'json', 'non-interactive', ...allowed[op]].includes(t.name));
+    }
+    check(positionals.length === (['search', 'ref', 'get', 'edit', 'delete'].includes(op) ? 2 : 1));
+    check((target === undefined || target.trim()) && (op === 'run') === split >= 0);
+    check(op !== 'run' || (!json && v.env?.length && args.length > split + 1));
+    check(!['add', 'edit'].includes(op) || v.stdin);
+    check(v.project !== '');
+    const root = await fs.realpath(v.project ?? process.cwd()).catch(() => fail('missing'));
+    if (op === 'unlock') {
+      check(!v['non-interactive'], 'denied');
+      return await unlockTerminal(root, { read: !!v['allow-read'], write: !!v['allow-write'] }, json);
+    }
+    const req = {
+      op,
+      target,
+      category: v.category,
+      tag: v.tag,
+      dryRun: v['dry-run'],
+      nonInteractive: v['non-interactive'],
+    };
+    if (op === 'run') Object.assign(req, { env: v.env, command: args.slice(split + 1), cwd: process.cwd() });
+    if (v.stdin) req.input = await readInput();
+    let result = await requestSession(root, req);
+    if (!result && legacy && process.stdin.isTTY && process.stdout.isTTY)
+      return interactive([...positionals, '--project', root]);
+    if ((!result || result.error?.code === 'VAULT_LOCKED') && ['lock', 'status'].includes(op))
+      result = success({ unlocked: false, project: root });
+    check(result, 'locked');
+    display(op, result, json);
+  } catch (e) {
+    display('', failure(e), json);
   }
 }

@@ -76,6 +76,30 @@ The manager refreshes every five seconds while open. Keep all `.secret.json` fil
 
 For Docker, run `docker exec -it CONTAINER atlas-docs secret list --project /libraries/PROJECT`. For a host editor, bind mount the project and run the npm CLI on the host. An editor running inside the container must be installed there.
 
+### Secret agent sessions
+
+Run the first command in a separate terminal in the project. Keep it open and run the remaining commands in another terminal for the same project. You can also pass `--project PATH` before the command separator `--`.
+
+```sh
+atlas-docs secret unlock
+atlas-docs secret status --json
+atlas-docs secret list --json
+atlas-docs secret search github --category Development --tag api --json
+atlas-docs secret ref ID
+atlas-docs secret run --env GH_TOKEN=ID -- gh repo list
+atlas-docs secret lock
+```
+
+The default session allows metadata access. Search matches key, category or tags, ignoring case. Repeat `--tag` to require all selected tags. Use IDs when keys are ambiguous. Add `--allow-read` to unlock for `get ID` only if plaintext in terminal output or agent logs is acceptable. Plain get writes the exact text without an extra newline. File contents stay in the UI.
+
+Use `unlock --allow-write` for changes. Combine both permission flags if needed. Pipe a single JSON object to `add --stdin` with string fields `key`, `value` and optional `category`, `tags` (comma-separated). For `edit ID --stdin`, include the current `revision` from list and only the fields to change. Use a trusted input source to keep values out of shell history. Use `--dry-run` with add, edit or delete to validate without saving. Delete requires approval in the unlock terminal.
+
+Review the exact program, arguments, directory and bindings before typing YES for run. Repeat `--env NAME=ID` for multiple entries. Atlas starts a native executable directly with a limited environment and closed standard input. Only approve trusted programs and working directories. The program and its descendants can disclose values, including through stdout and stderr. Run forwards both streams and the program exit code. It does not accept `--json`.
+
+Use `--json` on agent commands for `ok`, `data`, `warnings` or an `error` with a code and message. Exit codes are 0 for success, 1 for failure, 2 for invalid input, 3 for locked, 4 for denied, 5 for missing and 6 for conflict. With `--non-interactive`, requests requiring approval fail immediately.
+
+The session ends after 15 minutes without a successful operation, on Ctrl+C, terminal closure, password change or lock. Status does not extend it. Browser sessions are independent. Use a trusted local OS account. Other processes with access to that account's session token can use the granted permissions. The token lives under `secret-sessions` in the registry directory. Keep this directory private and outside the project. Both terminals must use the same registry. The vault key stays in memory.
+
 ## Docker
 
 ### Docker Hub image (end users)

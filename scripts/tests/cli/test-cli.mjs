@@ -1,6 +1,12 @@
+import {spawn} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
+import {initializeFolder} from '../../../app/src/library/folder-project.mjs';
+import * as vault from '../../../app/src/library/vault.mjs';
+import {startSession, requestSession} from '../../../app/src/cli/commands/secret-session.mjs';
+
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtemp, mkdir, readFile, writeFile, readdir, rm, symlink} from 'node:fs/promises';
+import {mkdtemp, mkdir, readFile, writeFile, readdir, rm, symlink, realpath} from 'node:fs/promises';
 import path from 'node:path';
 import {tmpdir} from 'node:os';
 import {createHash} from 'node:crypto';
@@ -98,8 +104,159 @@ test('managed directory links cannot redirect writes', async () => {
     await mkdir(path.join(temp, 'outside'));
     await mkdir(path.join(temp, 'kit'));
     await writeFile(path.join(temp, 'kit/manifest.json'), '{"files":{}}');
-    await symlink(path.join(temp, 'outside'), path.join(temp, 'library/.atlas'), process.platform === 'win32' ? 'junction' : 'dir');
-    await assert.rejects(() => installAgentKit(path.join(temp, 'library'), path.join(temp, 'kit')), /symbolic link/);
+    await symlink(
+      path.join(temp, 'outside'),
+      path.join(temp, 'library/.atlas'),
+      process.platform === 'win32' ? 'junction' : 'dir',
+    );
+    await assert.rejects(
+      () => installAgentKit(path.join(temp, 'library'), path.join(temp, 'kit')),
+      /symbolic link/,
+    );
     assert.deepEqual(await readdir(path.join(temp, 'outside')), []);
-  } finally { await rm(temp, {recursive: true, force: true}); }
+  } finally {
+    await rm(temp, {recursive: true, force: true});
+  }
 });
+
+const secretCli = fileURLToPath(new URL('../../../app/src/cli/atlas-docs.mjs', import.meta.url));
+test(
+  'agent sessions isolate projects, enforce approvals and preserve vault revisions',
+  {timeout: 45000},
+  async (t) => {
+    const dir = await realpath(await mkdtemp(path.join(tmpdir(), 'atlas-agent-')));
+    const servers = [];
+    const old = {...process.env};
+    t.after(async () => {
+      for (const s of servers) await s.close();
+      for (const k of ['ATLAS_DOCS_REGISTRY_DIR', 'ATLAS_DOCS_VAULT_BACKUP_DIR']) {
+        if (old[k] === undefined) delete process.env[k];
+        else process.env[k] = old[k];
+      }
+      await rm(dir, {recursive: true, force: true, maxRetries: 3});
+    });
+    process.env.ATLAS_DOCS_REGISTRY_DIR = path.join(dir, 'registry');
+    process.env.ATLAS_DOCS_VAULT_BACKUP_DIR = path.join(dir, 'copies');
+    const password = 'test phrase only';
+    const root = path.join(dir, 'dự án');
+    const second = path.join(dir, 'other');
+    const approvals = [];
+    let accept = false;
+    async function start(project, write, read, ttl) {
+      const key = await vault.unlock(project, password);
+      const s = await startSession(
+        project,
+        key,
+        {write, read},
+        async (msg) => {
+          approvals.push(msg);
+          return accept;
+        },
+        ttl,
+      );
+      servers.push(s);
+      return s;
+    }
+    for (const p of [root, second]) {
+      await mkdir(p);
+      await initializeFolder(p);
+      (await vault.initialize(p, password)).key.fill(0);
+    }
+    async function call(args, exit = 0, input = '', cwd = root) {
+      const child = spawn(process.execPath, [secretCli, 'secret', ...args], {cwd, windowsHide: true});
+      let out = '',
+        err = '';
+      child.stdout.setEncoding('utf8').on('data', (c) => (out += c));
+      child.stderr.setEncoding('utf8').on('data', (c) => (err += c));
+      child.stdin.on('error', () => {});
+      child.stdin.end(input);
+      const code = await new Promise((resolve, reject) => {
+        child.on('close', resolve);
+        child.on('error', reject);
+      });
+      assert.equal(code, exit, JSON.stringify({args, out, err}));
+      if (args[0] === 'run') return {out, err};
+      assert.equal(err, '');
+      const result = JSON.parse(out);
+      assert.equal(result.ok, exit === 0);
+      return result.data ?? result.error;
+    }
+    assert.equal((await call(['status', '--json'])).unlocked, false);
+    assert.equal((await call(['list', '--json'], 3)).code, 'VAULT_LOCKED');
+    const first = await start(root, true, true);
+    const other = await start(second, false, false);
+    await assert.rejects(start(root, true, true), /conflict/);
+    assert.equal((await call(['status', '--json'])).permissions.write, true);
+    const value = 'private-sample\n第二行';
+    const input = JSON.stringify({key: 'payment', tags: 'api, ops', category: 'Development', value});
+    await call(['add', '--stdin', '--json'], 2, '{');
+    await call(['add', '--stdin', '--json', '--dry-run'], 0, input);
+    assert.deepEqual(await call(['list', '--json']), []);
+    const {id} = await call(['add', '--stdin', '--json'], 0, input);
+    const [row] = await call([
+      'search',
+      'pay',
+      '--tag',
+      'ops',
+      '--tag',
+      'API',
+      '--category',
+      'development',
+      '--json',
+    ]);
+    assert.equal(row.id, id);
+    assert.equal('value' in row, false);
+    assert.equal((await call(['ref', 'payment', '--json'])).ref, '[[secret:' + id + ']]');
+    assert.equal((await call(['get', id, '--json'])).value, value);
+    assert.deepEqual(await call(['list', '--project', second, '--json']), []);
+    await call(['get', id, '--project', second, '--json'], 4);
+    await call(['add', '--stdin', '--project', second, '--json'], 4, input);
+    await call(['edit', id, '--stdin', '--json'], 2, '{"tags":"x"}');
+    const ui = await vault.unlock(root, password);
+    await vault.save(root, ui, {...(await vault.get(root, ui, id)), tags: 'changed'});
+    await call(['edit', id, '--stdin', '--json'], 6, JSON.stringify({revision: row.revision, tags: 'old'}));
+    const [updated] = await call(['list', '--json']);
+    await call(
+      ['edit', id, '--stdin', '--json'],
+      0,
+      JSON.stringify({revision: updated.revision, tags: 'new'}),
+    );
+    const run = [
+      'run',
+      '--env',
+      'EXAMPLE=' + id,
+      '--',
+      process.execPath,
+      '-e',
+      'process.stdout.write(process.env.EXAMPLE.includes("\\n")?"ok":"bad");process.stderr.write("err");process.exitCode=7',
+    ];
+    await call(['run', '--non-interactive', ...run.slice(1)], 4);
+    assert.equal(approvals.length, 0);
+    await call(run, 4);
+    await call(['delete', id, '--json'], 4);
+    assert.equal(approvals.length, 2);
+    assert.ok(approvals.every((msg) => !msg.includes('private-sample')));
+    accept = true;
+    assert.deepEqual(await call(run, 7), {out: 'ok', err: 'err'});
+    await call(['add', '--stdin', '--json'], 0, input);
+    await call(['get', 'payment', '--json'], 6);
+    await call(['delete', id, '--dry-run', '--non-interactive', '--json']);
+    await call(['delete', id, '--json']);
+    await call(['get', id, '--json'], 5);
+    await vault.changePassword(root, ui, password, 'different test password');
+    await call(['list', '--json'], 3);
+    await first.done;
+    assert.equal((await call(['lock', '--project', second, '--json'])).unlocked, false);
+    await other.done;
+    const registry = process.env.ATLAS_DOCS_REGISTRY_DIR;
+    process.env.ATLAS_DOCS_REGISTRY_DIR = path.join(second, 'registry');
+    await assert.rejects(start(second, false, false), /denied/);
+    process.env.ATLAS_DOCS_REGISTRY_DIR = registry;
+    const short = await start(second, false, false, 500);
+    const expiresAt = short.status().expiresAt;
+    const status = await requestSession(second, {op: 'status'});
+    assert.equal(status.data.expiresAt, expiresAt);
+    await short.done;
+    assert.equal(await requestSession(second, {op: 'status'}), null);
+  },
+);
