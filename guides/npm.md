@@ -14,7 +14,19 @@ Atlas Docs turns local Markdown, API definitions, and structured files into a br
 
 *The Example project (Little Café content). Managed installs open Example or a recent project; new user projects start empty.*
 
-## What's new in 6.5.0
+## What's new in 6.6.0
+
+- Build a **Smart Table** in Markdown. Calculate totals with formulas, filter rows and save a view in your browser. Switch from a grid to a calendar, Kanban board or chart without copying the data.
+- Keep key columns visible and expand a row for details. Try **Smart Table** and **Expandable Table** in the Example project under **Start here**.
+- Edit CSV, TSV and supported XLSX cells in the file preview. Saving changes the shared attachment wherever it appears. Choose **Copy · Markdown** for a separate table.
+- In **Split**, click a preview block to find its source or a source line to find its preview. Turn off **Sync scrolling** to read each side independently.
+- Unlock a project vault for a CLI session. Search entries and use `atlas-docs secret run` to pass a value to a command through an environment variable. Lock the session when finished.
+
+Back up your project before updating. Managed startup checks registered projects for table upgrades. Keep the upgrade backups and include `.atlas-sheet-history` in filesystem backups.
+
+[Table upgrade and recovery guide](https://github.com/ezway-tech/atlas-docs/blob/main/guides/operations.md#smart-table-upgrades)
+
+## Secret Manager in 6.5.0
 
 - Open **Utilities → Secret Manager** to store credentials in a separate encrypted vault for each local project. Search by key or filter by category and tags.
 - Choose **Insert reference** in Source to link an entry from Markdown. A reference such as `[[secret:demo]]` stores the ID in the document. Open it in Atlas to view the value after unlocking.
@@ -183,7 +195,7 @@ npx atlas-docs@latest --data-dir "/absolute/path/to/library"
 Pin a version when you need to stay on a known release:
 
 ```sh
-npx atlas-docs@6.5.0 --data-dir "/absolute/path/to/library"
+npx atlas-docs@6.6.0 --data-dir "/absolute/path/to/library"
 ```
 
 ### Global install

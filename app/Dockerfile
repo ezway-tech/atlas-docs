@@ -38,7 +38,7 @@ COPY --from=build /scripts/setup/bootstrap.mjs ./scripts/bootstrap.mjs
 COPY --from=build /scripts/setup/seed-demo.mjs ./scripts/seed-demo.mjs
 COPY --from=build /scripts/setup/docker-entrypoint.mjs ./scripts/docker-entrypoint.mjs
 COPY --from=build /core ./core
-COPY --from=build /app/src/cli/commands/secret.mjs ./cli/commands/secret.mjs
+COPY --from=build /app/src/cli/commands/secret*.mjs ./cli/commands/
 RUN ln -s /app/core /app/library && printf '%s\n' '#!/usr/bin/env node' 'if(process.argv[2]!=="secret")throw Error("Use atlas-docs secret --help");' 'import("/app/cli/commands/secret.mjs").then(m=>m.runSecret(process.argv.slice(3))).catch(e=>{console.error(e.message);process.exitCode=1})' > /usr/local/bin/atlas-docs && chmod +x /usr/local/bin/atlas-docs
 COPY --from=build /agent-kit ./agent-kit
 COPY examples/little-cafe /examples/little-cafe
