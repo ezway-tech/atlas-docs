@@ -34,6 +34,14 @@ Example includes Markdown, OpenAPI, SQL, YAML, JSON, media, comments, and histor
 
 Open Example from Projects; it is separate from your own library. Do not seed or import over existing content. To test a newer sample, use a separate temporary registry and libraries directory. The maintenance command `npm run seed:demo` accepts a temporary absolute `DATA_DIR` and refuses a nonempty library. Unset that variable before launching the app, then open the prepared folder through Projects.
 
+## Smart Table upgrades
+
+On managed startup Atlas checks registered projects under the allowed roots. Busy projects wait until they can be locked. Read-only and missing projects are skipped. The registry's `table-upgrades/report.json` records each status. Each project has a separate state file there. Traditional projects use a verified full backup. In-place folders back up the affected documents and db.json. Backup locations respect ATLAS_DOCS_UPGRADE_BACKUP_DIR. Keep backups outside project folders.
+
+Run `node scripts/setup/smart-tables.mjs upgrade` from the source checkout to repeat the scan. Close the project before running `node scripts/setup/smart-tables.mjs restore "<project path>"` to restore the last conversion. Later edits prevent automatic replacement. Resolve conflicts from the backup, then use `retry` with the project path to allow another upgrade. An interrupted write is rolled back on the next pass. A restored project stays excluded until retry.
+
+Spreadsheet edits keep a byte copy in `.atlas-sheet-history` under the project before publishing. Keep that directory in filesystem backups. Spreadsheet snapshots are separate from document revision history.
+
 ## Secret storage and CLI
 
 Atlas keeps the ten most recent encrypted vault snapshots per project path. A writable unlock checks the latest copy. Creating, restoring or changing a vault also saves a copy. Deleting a secret or a project leaves earlier copies in place. Older copies need the password in use when they were saved.

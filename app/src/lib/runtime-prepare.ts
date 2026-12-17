@@ -57,6 +57,15 @@ export function ensureLibraryPrepared(): Promise<PrepareResult> {
         process.once('SIGINT', unlock);
         process.once('SIGTERM', unlock);
 
+        // Only a managed app startup may sweep the registry. Fixed DATA_DIR
+        // processes (including isolated test builds) never touch other projects.
+        if(process.env.ATLAS_CLI_MANAGED==='1'&&!result.importInterrupted){
+          try{
+            const {upgradeRegistered}=await import('./table-upgrade.mjs');
+            const results=await upgradeRegistered(core,result.readOnly?{skipRoot:root}:{heldRoot:root});
+            for(const item of results)if(item.status!=='current')console.log('[Smart Table]',item);
+          }catch(error){console.error('[Smart Table] Could not finish registry scan',error)}
+        }
         return {root: result.root, lock: result.lock, folderMode: result.readOnly || result.inspection?.db?.layout === core.folderLayout, readOnly: !!result.readOnly};
       } catch (error) {
         globalThis.__atlasPrepare = undefined;

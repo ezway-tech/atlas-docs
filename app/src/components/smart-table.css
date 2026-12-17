@@ -1,0 +1,356 @@
+.st .st-tools,
+.st-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 6px 0;
+}
+.st-tools label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.st .st-tools :is(input.ui-input, .ui-select-trigger),
+.st .ui-select-trigger {
+  max-width: 100%;
+  width: auto;
+}
+.st .xt-toolbar .ui-select-trigger {
+  width: 100%;
+}
+.st-panel {
+  padding: 10px;
+  background: var(--bg);
+  border-radius: 10px;
+  margin: 8px 0;
+  max-height: 310px;
+  overflow: auto;
+}
+.st button[aria-pressed='true'] {
+  color: var(--accent);
+  background: var(--surface);
+}
+.st .xt-scroll {
+  margin-top: 0;
+}
+.st .xt-toolbar + .xt-scroll,
+.st .xt-toolbar {
+  margin-bottom: 10px;
+}
+.markdown-body .st :is(th, td):is(.st-control, .st-select) {
+  width: calc(38px * var(--ui-scale));
+  min-width: calc(38px * var(--ui-scale));
+  padding: 4px 2px;
+  text-align: center;
+  vertical-align: middle;
+}
+.st :is(.st-select, .st-control) > :is(.ui-checkbox, .ui-icon-button) {
+  display: grid;
+  place-items: center;
+  margin: 0 auto;
+}
+.st .xt-scroll table {
+  font-size: calc(14px * var(--ui-scale));
+}
+.st .xt-scroll th .xt-sort {
+  vertical-align: middle;
+}
+.st .xt-scroll tr:has(> .st-select input:checked) > td {
+  background: var(--accentsoft);
+}
+.st .xt-scroll td > :is(progress, .ui-checkbox) {
+  vertical-align: middle;
+}
+.st .xt-scroll .st-badge {
+  display: inline-block;
+  line-height: 1.4;
+}
+.st-tools > .ui-button:not(.ui-icon-button),
+.st-panel > .ui-button:not(.ui-icon-button),
+.st > .ui-button:not(.ui-icon-button),
+.st-card > .ui-button {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  min-height: calc(32px * var(--ui-scale));
+  padding: 4px 10px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  color: var(--body);
+  background: var(--surface);
+  font-size: calc(13px * var(--ui-scale));
+}
+.st-panel .st-tools > .ui-button[aria-pressed='true'],
+.st-tools > .ui-button:hover,
+.st-panel > .ui-button:hover,
+.st-card > .ui-button:hover {
+  color: var(--accent);
+  background: var(--accentsoft);
+}
+.st-tools > :is(label, .ui-select-trigger, input.ui-input),
+.st-tools label .ui-select-trigger {
+  font-size: calc(13px * var(--ui-scale));
+  min-width: 0;
+}
+.st-tools :is(input.ui-input, .ui-select-trigger) {
+  min-height: calc(36px * var(--ui-scale));
+  padding-block: 6px;
+}
+.st-tools .ui-button.xt-delete {
+  color: var(--danger);
+}
+.st .st-selection {
+  padding: 8px 10px;
+  background: var(--accentsoft);
+  border-radius: 8px;
+  margin-bottom: 10px;
+}
+.st .st-selection strong {
+  font-variant-numeric: tabular-nums;
+}
+.st .st-selection .ui-button:last-child {
+  margin-inline-start: auto;
+}
+.st .st-date-nav input[type='date'] {
+  min-height: 0;
+  height: calc(36px * var(--ui-scale));
+}
+.st-track > button {
+  justify-self: start;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+.st-tools .ui-checkbox {
+  margin: 0;
+  flex: none;
+}
+.st .st-column-option {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(70px, 25%);
+  border-bottom: 1px solid var(--line);
+}
+.st-column-option label {
+  flex-wrap: nowrap;
+  overflow-wrap: anywhere;
+}
+.st-column-option input[type='range'] {
+  width: 100%;
+  min-width: 0;
+}
+.st .st-column-option [aria-pressed='true'] {
+  background: var(--accentsoft);
+  color: var(--accent);
+}
+.st .reading-table td[data-type='checkbox'] > .ui-checkbox {
+  display: grid;
+  margin-inline: auto;
+}
+.st td[data-type='checkbox'][data-align='left'] > input.ui-checkbox {
+  margin-inline-start: 0;
+}
+.st td[data-type='checkbox'][data-align='right'] > input.ui-checkbox {
+  margin-inline-end: 0;
+}
+.st-panel .st-rule {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.8fr) minmax(0, 1.3fr) auto;
+}
+.st .st-rule :is(input.ui-input, .ui-select-trigger) {
+  width: 100%;
+}
+.st-panel > .ui-button + .ui-button {
+  margin-inline-start: 6px;
+}
+.st .st-pin {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  box-shadow: 1px 0 var(--line);
+}
+.st td.st-pin {
+  background: var(--surface);
+}
+.st .reading-table thead th.st-pin {
+  z-index: 3;
+}
+.st td:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.st td .st-tools {
+  min-width: 205px;
+}
+.st td .st-tools input.ui-input {
+  width: 125px;
+}
+.st progress {
+  max-width: 100px;
+  accent-color: var(--accent);
+}
+.st-badge {
+  padding: 3px 9px;
+  background: hsl(var(--h) 75% 58% / 0.16);
+  border: 1px solid hsl(var(--h) 60% 55% / 0.3);
+  border-radius: 9px;
+}
+.st small,
+.st-card small {
+  color: var(--muted);
+  display: block;
+}
+.st :is(td, .st-card) img {
+  max-width: 160px;
+  max-height: 120px;
+  object-fit: contain;
+}
+.st-gallery,
+.st-record,
+.st-calendar,
+.st-lanes {
+  display: grid;
+  gap: 12px;
+}
+.st-gallery,
+.st-record .st-card dl {
+  grid-template-columns: repeat(auto-fit, minmax(min(215px, 100%), 1fr));
+}
+.st .st-record {
+  max-height: none;
+  overflow: visible;
+}
+.st-record .st-card dl {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  gap: 14px;
+}
+.st-record dt {
+  font-size: calc(13px * var(--ui-scale));
+  color: var(--muted);
+}
+.st-record dd {
+  margin-top: 4px;
+}
+.st-record .st-card > button {
+  justify-self: end;
+}
+.st-card,
+.st-calendar > div {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  padding: 14px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  overflow-wrap: anywhere;
+}
+.st-card > div:first-child {
+  font-weight: 650;
+}
+.st-lanes {
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(245px, 1fr);
+  padding-top: 10px;
+}
+.st-lanes > div {
+  background: var(--bg);
+  padding: 10px;
+  border-radius: 12px;
+}
+.st-lanes .st-card {
+  margin-top: 10px;
+  cursor: grab;
+}
+.st-track {
+  display: grid;
+  grid-template-columns: 30% 1fr;
+  gap: 12px;
+  align-items: center;
+  padding: 8px;
+  border-bottom: 1px solid var(--line);
+  font-size: 0.88em;
+}
+.st-track > div > div {
+  height: 12px;
+  background: var(--accent);
+  border-radius: 5px;
+  min-width: 4px;
+}
+.st-calendar:not(.day) {
+  grid-template-columns: repeat(7, minmax(105px, 1fr));
+  gap: 4px;
+}
+.st-calendar > div {
+  min-height: 90px;
+  padding: 8px;
+}
+.st-date-nav,
+.st-pager {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-inline-start: auto;
+  font-variant-numeric: tabular-nums;
+}
+.st-pager {
+  justify-content: flex-end;
+}
+.st-branch {
+  border-bottom: 1px solid var(--line);
+}
+.st-branch .st-spacer,
+.st-branch .ui-icon-button {
+  width: 32px;
+  flex: none;
+}
+.st-branch > .ui-button:not(.ui-icon-button) {
+  margin-inline-start: auto;
+}
+.st .st-calendar button {
+  background: var(--accentsoft);
+  color: var(--accent);
+  border-radius: 6px;
+  padding: 4px 6px;
+  text-align: start;
+
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.st summary {
+  cursor: pointer;
+  font-weight: 600;
+  padding: 12px;
+  background: var(--bg);
+}
+.st [role='alert'] {
+  padding: 8px;
+  color: var(--danger, #c24848);
+}
+.st details {
+  margin: 8px 0;
+}
+.st .xt-scroll td {
+  max-width: 580px;
+}
+@container (max-width:520px) {
+  .st-panel .st-rule {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  }
+  .st-panel .st-rule input {
+    grid-column: 1 / 3;
+  }
+  .st-panel .st-rule .ui-icon-button {
+    grid-column: 3;
+    grid-row: 1 / 3;
+  }
+  .st .st-tools {
+    gap: 4px;
+  }
+  .st .xt-scroll td {
+    max-width: 260px;
+  }
+}

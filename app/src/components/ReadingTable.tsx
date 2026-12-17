@@ -1,4 +1,5 @@
 'use client';
+import {TableAction} from './TableAction';
 import TableChart from './TableChart';
 import {useViewState} from './ViewMemory';
 import React,{useState} from 'react';
@@ -66,15 +67,9 @@ export default function ReadingTable({children}:{children:React.ReactNode}){
  const options=labels.map((label,i)=>({value:String(i),label}));
  const actions=<>{simple&&<>
   <Select label={t('view.mode')} value={mode} onValueChange={setMode} options={['grid','record','transpose',...(columns.length>1?['chart']:[])].map(v=>({value:v,label:t(v==='chart'?'chart.title':'view.'+v)}))}/>
-  {mode!=='chart'&&<Button className="preview-action-btn" aria-expanded={panel==='columns'} onClick={()=>toggle('columns')}>
-   {t('view.columns')} {visible.length}/{columns.length}
-  </Button>}
-  <Button className="preview-action-btn" aria-expanded={panel==='filter'} onClick={()=>toggle('filter')}>
-   {t('view.searchFilter')}{(query||needle)&&' '+rowsShown.length+'/'+body.length}
-  </Button>
-  <Button className="preview-action-btn" aria-expanded={panel==='sort'} onClick={()=>toggle('sort')}>
-   {t('view.sort')}{order==='asc'?' ↑':order==='desc'?' ↓':''}
-  </Button>
+  {mode!=='chart'&&<TableAction action="columns" label={t('view.columns')+' '+visible.length+'/'+columns.length} expanded={panel==='columns'} onClick={()=>toggle('columns')}/>}
+  <TableAction action="filter" label={t('view.searchFilter')+((query||needle)?' '+rowsShown.length+'/'+body.length:'')} expanded={panel==='filter'} onClick={()=>toggle('filter')}/>
+  <TableAction action="sort" label={t('view.sort')+(order==='asc'?' ↑':order==='desc'?' ↓':'')} expanded={panel==='sort'} onClick={()=>toggle('sort')}/>
  </>}
 </>;
  const tools=simple&&panel&&!(mode==='chart'&&panel==='columns')&&<div className="reading-table-tools">

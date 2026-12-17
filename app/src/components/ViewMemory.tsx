@@ -81,6 +81,7 @@ function Settings({document,block,offset,children}:{document:DocumentViews;block
  };
  useEffect(()=>{
   if(saved?.auto&&dirty.current)save(true);
+  else if(!saved&&dirty.current&&Array.isArray(values.savedTables)&&values.savedTables.length)save(true);
  },[values]);
  const defaultId=JSON.stringify([scope,'',block.kind]);
  useEffect(()=>{

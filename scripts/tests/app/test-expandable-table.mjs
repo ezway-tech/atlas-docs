@@ -1,4 +1,6 @@
 import '../helpers/environment.mjs';
+import { upgradeProject } from '../../../app/src/lib/table-upgrade.mjs';
+import * as core from '../../../app/src/library/index.mjs';
 import { seedDemo } from '../../setup/seed-demo.mjs';
 import { browserOptions } from '../helpers/browser.mjs';
 import { appRequire } from '../../dependencies.mjs';
@@ -21,6 +23,9 @@ let browser,
   page;
 try {
   await seedDemo(root);
+  const env = { ATLAS_DOCS_REGISTRY_DIR: path.join(backups, 'registry') };
+  const migration = await upgradeProject(core, root, { env });
+  assert.equal(migration.count, 7);
   const pass = 'example password';
   const session = await vault.initialize(root, pass);
   await vault.save(root, session, {
@@ -200,8 +205,8 @@ try {
   await modal.waitFor({ state: 'hidden' });
   assert.ok(!(await fs.readFile(file, 'utf8')).includes('Cancel me'));
   await click(page, 'Edit');
-  await click(page, 'Expandable table');
-  await modal.getByLabel('Expandable table', { exact: true }).fill('Created table');
+  await click(page, 'Smart Table');
+  await modal.getByLabel('Smart Table', { exact: true }).fill('Created table');
   await click(modal, 'Save');
   await page.locator('#save-button').click();
   await appRequire('@playwright/test')
@@ -210,7 +215,118 @@ try {
   assert.ok((await fs.readFile(file, 'utf8')).startsWith('---'));
   await page.reload();
   await page.locator('.xt').nth(3).waitFor();
-  console.log('Expandable table UI passed');
+  await page.goto(origin + '/docs/start/smart-table');
+  await page.locator('.xt').nth(12).waitFor();
+  const smart = page.locator('.xt');
+  assert.equal(await smart.count(), 13);
+  const cards = page.locator('.expandable-preview').filter({ has: page.locator('.st') });
+  const layout = () =>
+    cards.evaluateAll((nodes) =>
+      nodes.map((card) => {
+        const header = card.querySelector('.preview-header');
+        const actions = header.querySelector('.preview-header-actions');
+        const rect = header.getBoundingClientRect();
+        const centers = [header.querySelector('.preview-header-label'), ...actions.children].map((child) => {
+          const box = child.getBoundingClientRect();
+          return box.top + box.height / 2;
+        });
+        return {
+          name: header.querySelector('.preview-header-label').textContent,
+          width: rect.width,
+          overflow: Math.max(header.scrollWidth - header.clientWidth, card.scrollWidth - card.clientWidth),
+          lines: Math.round(Math.max(...centers) - Math.min(...centers)),
+        };
+      }),
+    );
+  await page.setViewportSize({ width: 1810, height: 920 });
+  await page.evaluate(() => {
+    document.documentElement.classList.remove('dark');
+    document.documentElement.dataset.uiPalette = 'atlas-light';
+  });
+  await capture('wide', cards.first());
+  if (process.env.ATLAS_TABLE_SHOTS) console.log(await layout());
+  for (const row of await layout()) {
+    assert.ok(row.overflow <= 1, JSON.stringify(row));
+    if (row.width >= 850) assert.ok(row.lines <= 1, JSON.stringify(row));
+  }
+  const checkboxes = smart.locator('table .st-select input, table td > input[type=checkbox]');
+  assert.ok((await checkboxes.count()) > 0);
+  const offsets = await checkboxes.evaluateAll((boxes) =>
+    boxes.map((box) => {
+      const cell = box.closest('th,td').getBoundingClientRect();
+      const b = box.getBoundingClientRect();
+      return [box.getAttribute('aria-label'), cell.top + cell.height / 2 - b.top - b.height / 2];
+    }),
+  );
+  assert.deepEqual(
+    offsets.filter(([, delta]) => Math.abs(delta) > 1),
+    [],
+  );
+  await smart.first().getByRole('checkbox', { name: '#1' }).check();
+  const allRows = smart.first().getByRole('checkbox', { name: 'Select all rows on this page' });
+  assert.ok(await allRows.evaluate((el) => el.indeterminate));
+  await capture('selection', cards.first());
+  await allRows.check();
+  await allRows.uncheck();
+  if (process.env.ATLAS_TABLE_SHOTS) {
+    for (let i = 1; i < 13; i++) await capture('view-' + i, cards.nth(i));
+  }
+  await page.setViewportSize({ width: 390, height: 820 });
+  await page.evaluate(() => {
+    document.documentElement.dataset.uiPalette = 'atlas-navy';
+    document.documentElement.dataset.uiSize = 'xlarge';
+  });
+  await capture('phone', cards.first());
+  for (const row of await layout()) assert.ok(row.overflow <= 1, JSON.stringify(row));
+  await page.evaluate(() => {
+    document.documentElement.dataset.uiPalette = 'atlas-light';
+    document.documentElement.dataset.uiSize = 'standard';
+  });
+  await page.setViewportSize({ width: 1280, height: 860 });
+  await capture('compact', cards.first());
+  const compact = await layout();
+  if (process.env.ATLAS_TABLE_SHOTS) console.log('Compact', compact);
+  for (const row of compact) assert.ok(row.overflow <= 1, JSON.stringify(row));
+  assert.ok(!(await page.locator('body').innerText()).includes('<!--atlas-table'));
+  await smart
+    .nth(2)
+    .getByText(/Revenue\s*102/)
+    .waitFor();
+  await smart.nth(1).getByText('12', { exact: true }).dblclick();
+  await smart.nth(1).getByLabel('Units', { exact: true }).fill('13');
+  await smart.nth(1).getByLabel('Units', { exact: true }).press('Enter');
+  await smart
+    .nth(2)
+    .getByText(/Revenue\s*106/)
+    .waitFor();
+  await click(smart.nth(1), 'Undo');
+  await smart
+    .nth(2)
+    .getByText(/Revenue\s*102/)
+    .waitFor();
+  await page.goto(origin + '/docs/start/explore');
+  const example = page.locator('.xt').first();
+  await example.getByText('Headings and table of contents', { exact: true }).dblclick();
+  await example.getByLabel('Feature', { exact: true }).fill('New topic');
+  await example.getByLabel('Feature', { exact: true }).press('Enter');
+  await example.getByText('New topic', { exact: true }).waitFor();
+  const updated = await fs.readFile(path.join(root, 'docs/start/explore.md'), 'utf8');
+  assert.ok(updated.includes('[Latte recipe](../menu/latte.md)'));
+  await example.getByRole('link', { name: 'Latte recipe' }).waitFor();
+  await page.goto(origin + '/docs/viewers/data');
+  await page.getByText('sales.csv', { exact: true }).first().click();
+  await page.getByRole('button', { name: 'Smart Table', exact: true }).first().click();
+  const csv = page.locator('.xt').first();
+  await csv.getByText('Latte', { exact: true }).first().dblclick();
+  const input = csv.getByLabel('drink', { exact: true });
+  await input.fill('Flat white');
+  await input.press('Enter');
+  await csv.getByText('Flat white', { exact: true }).waitFor();
+  assert.match(
+    await fs.readFile(path.join(root, 'uploads/cafe0001-0000-4000-8000-000000000006.csv'), 'utf8'),
+    /Friday,Flat white,6,24/,
+  );
+  console.log('Smart Table UI passed');
 } catch (e) {
   console.error(
     logs.slice(-800),

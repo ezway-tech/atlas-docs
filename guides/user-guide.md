@@ -192,11 +192,21 @@ Hover for details or use the preview zoom controls. **Copy Markdown** copies the
 
 Write a fenced `d2` block in a Markdown page and choose **Edit → Split**. Atlas renders it locally as you type. Open **Example → File viewers → AWS architecture with D2** for a working example with bundled AWS icons. Use **Fit** or expand the preview to inspect a large diagram.
 
+### Smart Table
+
+Open **Example → Start here → Smart Table** for thirteen working views. In a Markdown document, use **Edit → Smart Table**, then save and close the editor. Double-click a cell in Grid, or focus it and press Enter. Save with Enter or cancel with Escape. Use the pencil for a whole row. Check rows to duplicate or delete them. Drag a column heading or an unsorted row to move it. Use Columns to hide, pin or resize fields. Shift-click headings to sort by several fields.
+
+Use Search & filter to add conditions and combine them with AND or OR. More lets you save a named view, copy rows, import CSV or TSV, paste tabular data and export CSV. Saved views stay in the current browser and project. Switch between Grid, Expandable, Read by row, Swap rows and columns, Tree, Grouped, Kanban, Gallery, Calendar, Timeline, Chart, Pivot and Matrix. In Tree, match the parent field to a name in the first column. In Matrix, use checkbox fields for permission examples. A permission example does not control actual access.
+
+Choose Formula as a column type. Enter `=[Units]*[Price]`, `=SUM(A1:A10)` or `=SUM(Sales!D1:D3)`. Row 1 is the first data row in storage order. Linked tables must be in the same document. Enter the target table name in the linked record column options. Separate status and choice options with commas. Secret values are excluded from calculations and exports.
+
+For a CSV, TSV or XLSX attachment, open **Smart Table** on the file preview. Saving updates the original file for every document that uses it. Excel editing is limited to supported existing cells in simple workbooks. Workbooks with formulas, unsupported formats or dependencies are protected. Use **Copy · Markdown** to download a separate Atlas table. Check imported data before saving.
+
 ### Expandable tables
 
 Open **Example → Start here → Expandable Table** to try the three sample tables. Select a row to show its details. Search across fields or select one column to filter. Select a heading to sort, reverse the order, then restore the original order. Secrets are excluded from search and sorting.
 
-In a Markdown document, choose **Edit → Expandable table** in the toolbar. Name the table, add columns, and choose **Main** or **Details** for each field. Keep at least one main column. Use full HTTP or HTTPS links. Save the configuration to append the table to the document, then save and close the document editor.
+In a Markdown document, choose **Edit → Smart Table** in the toolbar. Name the table, add columns, and choose **Main** or **Details** for each field. Keep at least one main column. Use full HTTP or HTTPS links. Save the configuration to append the table to the document, then save and close the document editor.
 
 In reading mode, choose **Add row**, expand a row and choose **Edit** or **Delete**, or use **Edit rows** to work on all rows together. Save to update the document and its history. Use **Configure table** to rename or reorder columns. Clear a column before changing its type. Use a **Secret Manager** field for passwords. Choosing an entry saves only its reference. Ordinary text fields are public document content.
 

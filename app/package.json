@@ -49,6 +49,7 @@
     "@monaco-editor/react": "^4.7.0",
     "@plantuml/core": "^1.2026.10",
     "@radix-ui/react-select": "^2.4.1",
+    "@tanstack/react-table": "^8.21.3",
     "@tiptap/extension-image": "3.30.3",
     "@tiptap/markdown": "3.30.3",
     "@tiptap/pm": "3.30.3",

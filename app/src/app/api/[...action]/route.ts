@@ -79,6 +79,7 @@ async function handler(req:NextRequest,c:Params){const seg=await parts(c),name=s
      const {vaultRequest}=await import('@/lib/vault-api');
      return vaultRequest(req,project.root!,!!project.readOnly);
    }
+   if(query.has('smart')&&method==='PUT'&&(!assertLocalAppRequest(req,'x-atlas-library-api','1')||project.readOnly))return json({error:'Invalid request'},403);
    if(project.folderMode){
      if(name!=='folder-files'){
        const handled=await folderWorkspaceRequest(project.root!,!!project.readOnly,seg,req);
@@ -170,6 +171,15 @@ async function handler(req:NextRequest,c:Params){const seg=await parts(c),name=s
    if(method==='GET'&&seg.length===1)return json((await readDB()).assets);
    if(method==='GET'&&seg.length===2&&seg[1]==='referenced')return json(await referencedMedia());
    if(method==='GET'&&seg.length===3&&seg[2]==='usage')return json(await mediaUsage(mediaId(seg[1])));
+   if(query.has('smart')&&seg.length===2&&(method==='GET'||method==='PUT')){
+    const {sheetRequest}=await import('@/lib/smart-files.mjs');
+    const input=method==='PUT'?await req.json():undefined;
+    return withLibraryLock(async()=>{
+     const asset=(await readDB()).assets.find(a=>a.id===mediaId(seg[1]));
+     if(!asset||path.basename(asset.storedName)!==asset.storedName)return json({error:'Unknown asset'},404);
+     return sheetRequest(path.join(mediaRoot,asset.storedName),prepared.root!,input,(size:number)=>writeDB(db=>{db.assets.find(a=>a.id===asset.id)!.size=size}));
+    });
+   }
    if(method==='GET'&&seg.length===2){
      const asset=(await readDB()).assets.find(a=>a.id===mediaId(seg[1]));if(!asset)return new Response('Not found',{status:404});
      const filename=path.join(mediaRoot,asset.storedName),size=(await stat(filename)).size;

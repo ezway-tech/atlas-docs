@@ -116,6 +116,11 @@ export async function folderWorkspaceRequest(root:string,readOnly:boolean,seg:st
   }
   if(name==='docs'&&tail.length){
     const id=tail.join('/');
+    if(query.has('smart')&&(method==='GET'||method==='PUT')){
+     const {sheetRequest}=await import('./smart-files.mjs');
+     const input=method==='PUT'?await req.json():undefined;
+     return withLibraryLock(async()=>sheetRequest(await artifactPath(filePath(id)),root,input,undefined));
+    }
     if(method==='GET'&&query.has('bytes')){
       const file=filePath(id),format=viewerFor(file);
       const sidecar=/\.(?:bin|png|jpe?g|webp|js|css)$/i.test(file);

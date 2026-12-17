@@ -123,7 +123,7 @@ test('edition two upgrades to the current edition with bundled terms once and ke
     const {path:root}=await ensureDemoLibrary(options);
     const marker=path.join(tmp,'registry/demo-state/source.json');
     const state=JSON.parse(await readFile(marker,'utf8'));
-    assert.equal(state.viewerEdition,5);
+    assert.equal(state.viewerEdition,6);
 
     // Existing terms may collide by name or by ID, even after a rename.
     const dbFile=path.join(root,'db.json');
@@ -142,7 +142,7 @@ test('edition two upgrades to the current edition with bundled terms once and ke
 
     await ensureDemoLibrary(options);
     const upgradedState=JSON.parse(await readFile(marker,'utf8'));
-    assert.equal(upgradedState.viewerEdition,5);
+    assert.equal(upgradedState.viewerEdition,6);
     const upgradedDb=JSON.parse(await readFile(dbFile,'utf8'));
     assertDatabaseShape(upgradedDb);
     // Custom terms kept, colliding 'Espresso' not duplicated, remaining bundled terms merged.

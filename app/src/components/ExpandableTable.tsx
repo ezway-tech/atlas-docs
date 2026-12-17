@@ -1,34 +1,27 @@
 'use client';
-import { Fragment, useEffect, useRef, useState } from 'react';
-import {
-  ChevronDown,
-  ChevronRight,
-  ArrowUp,
-  ArrowDown,
-  Pencil,
-  Plus,
-  Settings2,
-  Trash2,
-  Table2,
-  KeyRound,
-  Check,
-  Search,
-  ArrowUpDown,
-  X,
-} from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { ArrowUp, ArrowDown, Plus, Settings2, Trash2, Table2, KeyRound, Check, X } from 'lucide-react';
 import { useLocale } from './LocaleProvider';
-import { Button, Input, Textarea, IconButton, Field } from './ui/controls';
+import { Button, Checkbox, Input, Textarea, IconButton, Field } from './ui/controls';
 import { UtilityHeader } from './ui/utility-header';
 import { Dialog, ConfirmDialog } from './ui/dialog';
 import { Tooltip } from './Tooltip';
 import { Select } from './ui/select';
-import { SecretButton, openSecrets } from './SecretManager';
-import ExpandablePreview from './ExpandablePreview';
-import { types, validTable, type TableData, type Row, type Column } from '../lib/expandable-table';
+import { openSecrets } from './SecretManager';
+
+import { newId as uid } from '../lib/smart-codec.mjs';
+import {
+  tableModes,
+  types,
+  validTable,
+  type TableData,
+  type Row,
+  type Column,
+} from '../lib/expandable-table';
 import './expandable-table.css';
 
 type Save = (data: TableData) => Promise<void>;
-const uid = () => crypto.randomUUID();
+
 const newRow = (): Row => ({ id: uid(), cells: {} });
 function useLabels() {
   const { t } = useLocale();
@@ -40,12 +33,13 @@ export function InsertTable({ insert }: { insert: Save }) {
   const [data, set] = useState<TableData>();
   return (
     <>
-      <Tooltip content={x('title')}>
+      <Tooltip content="Smart Table">
         <IconButton
-          label={x('title')}
+          label="Smart Table"
           onClick={() =>
             set({
-              title: x('title'),
+              title: 'Smart Table',
+              mode: 'grid',
               columns: [
                 { id: uid(), name: x('name'), type: 'text', detail: false },
                 { id: uid(), name: x('notes'), type: 'notes', detail: true },
@@ -62,14 +56,16 @@ export function InsertTable({ insert }: { insert: Save }) {
   );
 }
 
-type Mode = 'config' | 'batch' | 'add' | 'edit' | 'delete';
-function Editor({
+export type Mode = 'config' | 'batch' | 'add' | 'edit' | 'delete';
+export function Editor({
+  tables = [],
   initial,
   mode,
   id,
   save,
   close,
 }: {
+  tables?: TableData[];
   initial: TableData;
   mode: Mode;
   id?: string;
@@ -167,12 +163,88 @@ function Editor({
           )}
         </div>
       );
+    if (c.type === 'checkbox')
+      return (
+        <Checkbox
+          aria-label={c.name}
+          checked={value === 'true'}
+          onChange={(e) => change(String(e.target.checked))}
+        />
+      );
+    if (c.type === 'relation') {
+      const target = tables.find((t) => t.id === c.options || t.title === c.options);
+      if (target)
+        return (
+          <Select
+            label={c.name}
+            value={value || '*'}
+            options={[
+              { value: '*', label: '—' },
+              ...target.rows.map((r) => ({
+                value: r.id,
+                label: target.columns[0].type === 'secret' ? r.id : r.cells[target.columns[0].id] || r.id,
+              })),
+            ]}
+            onValueChange={(v) => change(v === '*' ? '' : v)}
+          />
+        );
+    }
+    const options = Array.from(
+      new Set(
+        c.options
+          ?.split(',')
+          .map((s) => s.trim())
+          .filter(Boolean),
+      ),
+    );
+    if (options.length && ['select', 'status', 'tag'].includes(c.type))
+      return (
+        <Select
+          label={c.name}
+          value={value || '*'}
+          options={[
+            { value: '*', label: '—' },
+            ...options.filter((v) => v !== '*').map((v) => ({ value: v, label: v })),
+          ]}
+          onValueChange={(v) => change(v === '*' ? '' : v)}
+        />
+      );
+    if (options.length && c.type === 'multi')
+      return (
+        <div className="xt-options">
+          {options.map((v) => (
+            <label key={v}>
+              <Checkbox
+                checked={value.split(',').includes(v)}
+                onChange={(e) =>
+                  change(
+                    e.target.checked
+                      ? [value, v].filter(Boolean).join(',')
+                      : value
+                          .split(',')
+                          .filter((s) => s !== v)
+                          .join(','),
+                  )
+                }
+              />
+              {v}
+            </label>
+          ))}
+        </div>
+      );
     return c.type === 'notes' ? (
       <Textarea rows={2} {...props} />
     ) : (
       <Input
         {...props}
-        type={c.type === 'url' ? 'url' : 'text'}
+        type={
+          c.type === 'datetime'
+            ? 'datetime-local'
+            : ['date', 'url', 'email'].includes(c.type)
+              ? c.type
+              : 'text'
+        }
+        placeholder={c.type === 'formula' ? '=SUM(A1:A3)' : undefined}
         inputMode={c.type === 'number' ? 'decimal' : undefined}
       />
     );
@@ -198,8 +270,24 @@ function Editor({
               x('remove')
             ) : mode === 'config' ? (
               <>
-                <Field label={x('title')}>
+                <Field label="Smart Table">
                   <Input value={data.title} onChange={(e) => set({ ...data, title: e.target.value })} />
+                </Field>
+                <Field label={t('view.mode')}>
+                  <Select
+                    label={t('view.mode')}
+                    value={data.mode || 'grid'}
+                    options={tableModes.map((value) => ({
+                      value,
+                      label:
+                        value === 'chart'
+                          ? t('chart.title')
+                          : ['grid', 'record', 'transpose'].includes(value)
+                            ? t('view.' + value)
+                            : x(value),
+                    }))}
+                    onValueChange={(v) => set({ ...data, mode: v })}
+                  />
                 </Field>
                 {columns.map((c, i) => (
                   <div className="xt-column" key={c.id}>
@@ -212,7 +300,7 @@ function Editor({
                       label={x('type')}
                       value={c.type}
                       options={types.map((value) => ({ value, label: x(value) }))}
-                      disabled={busy || rows.some((r) => !!r.cells[c.id])}
+                      disabled={busy || (c.type === 'secret' && rows.some((r) => !!r.cells[c.id]))}
                       onValueChange={(type) => patch(c, { type: type as Column['type'] })}
                     />
                     <Select
@@ -223,6 +311,22 @@ function Editor({
                       onValueChange={(v) => patch(c, { detail: v === 'detail' })}
                     />
                     <div className="xt-tools">
+                      <IconButton
+                        label={x('duplicate')}
+                        onClick={() => {
+                          const id = uid();
+                          set({
+                            ...data,
+                            columns: [...columns, { ...c, id, name: c.name + ' (2)' }],
+                            rows: rows.map((r) => ({
+                              ...r,
+                              cells: { ...r.cells, [id]: r.cells[c.id] || '' },
+                            })),
+                          });
+                        }}
+                      >
+                        <Table2 size={15} />
+                      </IconButton>
                       <IconButton label={x('up')} disabled={!i} onClick={() => move(i, -1)}>
                         <ArrowUp size={16} />
                       </IconButton>
@@ -241,6 +345,21 @@ function Editor({
                         <Trash2 size={16} />
                       </IconButton>
                     </div>
+                    {['status', 'select', 'tag', 'multi', 'relation', 'currency'].includes(c.type) && (
+                      <Input
+                        style={{ gridColumn: '1 / -1' }}
+                        aria-label={x('options')}
+                        placeholder={
+                          c.type === 'relation'
+                            ? 'Table ID / name'
+                            : c.type === 'currency'
+                              ? 'USD, VND, EUR …'
+                              : 'A, B, C'
+                        }
+                        value={c.options || ''}
+                        onChange={(e) => patch(c, { options: e.target.value })}
+                      />
+                    )}
                   </div>
                 ))}
                 <Button
@@ -320,203 +439,5 @@ function Editor({
         )}
       </div>
     </Dialog>
-  );
-}
-
-function display(row: Row, c: Column) {
-  const value = row.cells[c.id];
-  if (!value) return '—';
-  if (c.type === 'secret') return <SecretButton reference={value.slice(9, -2)} />;
-  if (c.type === 'url')
-    return (
-      <a target="_blank" rel="noreferrer" href={value}>
-        {value}
-      </a>
-    );
-  return value;
-}
-
-export default function ExpandableTable({ data, save }: { data: TableData; save?: Save }) {
-  const x = useLabels(),
-    { t, lowerText, compareText } = useLocale();
-  const [edit, setEdit] = useState<{ mode: Mode; id?: string }>();
-  const [opened, setOpened] = useState<string[]>([]);
-  const [query, search] = useState(''),
-    [filter, setFilter] = useState('*');
-  const [sort, order] = useState({ key: '', dir: 1 });
-  const main = data.columns.filter((c) => !c.detail),
-    details = data.columns.filter((c) => c.detail);
-  const fields = data.columns.filter((c) => c.type !== 'secret');
-  const needle = lowerText(query.trim());
-  const rows = data.rows.filter(
-    (r) =>
-      !needle ||
-      fields.some(
-        (c) => (filter === '*' || filter === c.id) && lowerText(r.cells[c.id] || '').includes(needle),
-      ),
-  );
-  const sorted = fields.find((c) => c.id === sort.key);
-  if (sorted)
-    rows.sort((a, b) => {
-      const l = a.cells[sorted.id] || '',
-        r = b.cells[sorted.id] || '';
-      return sort.dir * (sorted.type === 'number' ? Number(l) - Number(r) : compareText(l, r));
-    });
-  const toggle = (id: string) =>
-    setOpened((prev) => (prev.includes(id) ? prev.filter((k) => k !== id) : [...prev, id]));
-  const actions = save && (
-    <>
-      <Button className="preview-action-btn" onClick={() => setEdit({ mode: 'add' })}>
-        <Plus size={15} />
-        {x('add')}
-      </Button>
-      <Button className="preview-action-btn" onClick={() => setEdit({ mode: 'batch' })}>
-        <Pencil size={15} />
-        {x('batch')}
-      </Button>
-      <Tooltip content={x('config')}>
-        <IconButton label={x('config')} onClick={() => setEdit({ mode: 'config' })}>
-          <Settings2 size={16} />
-        </IconButton>
-      </Tooltip>
-    </>
-  );
-  return (
-    <>
-      <ExpandablePreview title={data.title} actions={actions} inlineResizable pauseInline>
-        {() => (
-          <div className="xt">
-            <div className="xt-toolbar">
-              <div className="xt-search">
-                <Search size={16} aria-hidden="true" />
-                <Input
-                  type="search"
-                  aria-label={t('common.search')}
-                  placeholder={t('common.search')}
-                  value={query}
-                  onChange={(e) => search(e.target.value)}
-                />
-              </div>
-              <Select
-                label={x('all')}
-                value={filter}
-                options={[
-                  { value: '*', label: x('all') },
-                  ...fields.map((c) => ({ value: c.id, label: c.name })),
-                ]}
-                onValueChange={setFilter}
-              />
-              <small>
-                {rows.length} / {data.rows.length}
-              </small>
-            </div>
-            <div className="xt-scroll">
-              <table>
-                <thead>
-                  <tr>
-                    <th aria-label={x('toggle')} />
-                    {main.map((c) => (
-                      <th
-                        key={c.id}
-                        aria-sort={sort.key === c.id ? (sort.dir === 1 ? 'ascending' : 'descending') : 'none'}
-                      >
-                        {c.type === 'secret' ? (
-                          c.name
-                        ) : (
-                          <Button
-                            className="xt-sort"
-                            onClick={() =>
-                              order(
-                                sort.key !== c.id
-                                  ? { key: c.id, dir: 1 }
-                                  : sort.dir === 1
-                                    ? { key: c.id, dir: -1 }
-                                    : { key: '', dir: 1 },
-                              )
-                            }
-                          >
-                            {c.name}
-                            {sort.key !== c.id ? (
-                              <ArrowUpDown size={14} />
-                            ) : sort.dir === 1 ? (
-                              <ArrowUp size={14} />
-                            ) : (
-                              <ArrowDown size={14} />
-                            )}
-                          </Button>
-                        )}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows.map((r) => {
-                    const open = opened.includes(r.id);
-                    return (
-                      <Fragment key={r.id}>
-                        <tr
-                          className="xt-summary"
-                          data-open={open}
-                          onClick={(e) => {
-                            if (!(e.target as Element).closest('a,button')) toggle(r.id);
-                          }}
-                        >
-                          <td>
-                            <IconButton label={x('toggle')} aria-expanded={open} onClick={() => toggle(r.id)}>
-                              {open ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
-                            </IconButton>
-                          </td>
-                          {main.map((c) => (
-                            <td key={c.id}>{display(r, c)}</td>
-                          ))}
-                        </tr>
-                        {open && (
-                          <tr>
-                            <td className="xt-detail" colSpan={main.length + 1}>
-                              <dl>
-                                {details.map((c) => (
-                                  <Fragment key={c.id}>
-                                    <dt>{c.name}</dt>
-                                    <dd>{display(r, c)}</dd>
-                                  </Fragment>
-                                ))}
-                              </dl>
-                              {save && (
-                                <div className="xt-actions">
-                                  <Button
-                                    size="sm"
-                                    variant="ghost"
-                                    className="xt-edit"
-                                    onClick={() => setEdit({ mode: 'edit', id: r.id })}
-                                  >
-                                    <Pencil size={14} />
-                                    {t('common.edit')}
-                                  </Button>
-                                  <Button
-                                    size="sm"
-                                    variant="ghost"
-                                    className="xt-delete"
-                                    onClick={() => setEdit({ mode: 'delete', id: r.id })}
-                                  >
-                                    <Trash2 size={14} />
-                                    {t('common.delete')}
-                                  </Button>
-                                </div>
-                              )}
-                            </td>
-                          </tr>
-                        )}
-                      </Fragment>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-            {!rows.length && <p>{x('empty')}</p>}
-          </div>
-        )}
-      </ExpandablePreview>
-      {edit && save && <Editor initial={data} {...edit} save={save} close={() => setEdit(undefined)} />}
-    </>
   );
 }

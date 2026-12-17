@@ -1,7 +1,52 @@
-export const types = ['text', 'number', 'url', 'notes', 'secret'] as const;
-export type Column = { id: string; name: string; type: (typeof types)[number]; detail: boolean };
+export const tableModes = [
+  'grid',
+  'expandable',
+  'record',
+  'transpose',
+  'chart',
+  'tree',
+  'grouped',
+  'kanban',
+  'gallery',
+  'calendar',
+  'timeline',
+  'pivot',
+  'matrix',
+];
+export const types = [
+  'text',
+  'number',
+  'url',
+  'notes',
+  'secret',
+  'currency',
+  'percent',
+  'date',
+  'datetime',
+  'checkbox',
+  'status',
+  'tag',
+  'select',
+  'multi',
+  'email',
+  'image',
+  'file',
+  'document',
+  'relation',
+  'formula',
+  'progress',
+  'rating',
+] as const;
+export type Column = {
+  id: string;
+  name: string;
+  type: (typeof types)[number];
+  align?: string | null;
+  options?: string;
+  detail: boolean;
+};
 export type Row = { id: string; cells: Record<string, string> };
-export type TableData = { title: string; columns: Column[]; rows: Row[] };
+export type TableData = { id?: string; mode?: string; title: string; columns: Column[]; rows: Row[] };
 
 const validId = (id: unknown) =>
   typeof id === 'string' && /^[\w-]{1,80}$/.test(id) && !(id in Object.prototype);
@@ -26,7 +71,9 @@ export function validTable(data: TableData) {
         typeof c.name === 'string' &&
         c.name.trim() &&
         types.includes(c.type) &&
-        typeof c.detail === 'boolean',
+        typeof c.detail === 'boolean' &&
+        (c.options === undefined || typeof c.options === 'string') &&
+        (c.type !== 'currency' || !c.options || /^[A-Z]{3}$/.test(c.options)),
     )
   )
     return false;
@@ -41,7 +88,13 @@ export function validTable(data: TableData) {
         if (!type || typeof value !== 'string') return false;
         if (!value) return true;
         if (type === 'secret') return /^\[\[secret:[\w-]{1,80}\]\]$/.test(value);
-        if (type === 'number') return !!value.trim() && Number.isFinite(Number(value));
+        if (type === 'checkbox') return ['true', 'false'].includes(value);
+        if (type === 'date' || type === 'datetime') return Number.isFinite(Date.parse(value));
+        if (type === 'rating' || type === 'progress')
+          return Number(value) >= 0 && Number(value) <= (type === 'rating' ? 5 : 100);
+        if (type === 'email') return /^[^@\s]+@[^@\s]+$/.test(value);
+        if (['number', 'currency', 'percent'].includes(type))
+          return !!value.trim() && Number.isFinite(Number(value));
         if (type === 'url') return /^https?:\/\//i.test(value) && URL.canParse(value);
         return true;
       }),

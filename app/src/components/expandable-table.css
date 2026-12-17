@@ -52,17 +52,22 @@
   gap: 8px;
   padding: 0;
   min-height: 28px;
+  max-width: 100%;
+  white-space: normal;
   font: inherit;
+  background: transparent;
+  border: 0;
   color: inherit;
   text-align: start;
   overflow-wrap: anywhere;
 }
 .xt-sort svg {
   color: var(--muted);
+  opacity: .72;
   flex: none;
 }
 .xt .xt-sort:hover,
-.xt th:not([aria-sort='none']) .xt-sort svg {
+.xt th[aria-sort]:not([aria-sort='none']) .xt-sort svg {
   color: var(--accent);
 }
 .xt-scroll {
@@ -85,13 +90,7 @@
   padding: 7px 12px;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  min-width: 7rem;
-}
-.markdown-body .xt th:first-child,
-.markdown-body .xt-summary td:first-child {
-  width: 36px;
-  min-width: 36px;
-  padding: 4px;
+  min-width: min(10em, 40cqi);
 }
 .xt-summary {
   cursor: pointer;
@@ -238,6 +237,16 @@
   resize: vertical;
   min-height: var(--xt-control);
 }
+.xt-editor .xt-options, .xt-editor .xt-options label {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  margin: 0;
+  gap: 8px;
+  min-height: var(--xt-control);
+}
+.xt-editor .xt-options { flex-wrap: wrap; column-gap: 16px; }
+.xt-editor .xt-cell > input.ui-checkbox { align-self: center; }
 .xt-secret {
   background: var(--soft);
   border: 1px solid var(--line);

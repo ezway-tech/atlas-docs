@@ -1,4 +1,5 @@
 'use client';
+import SheetTable from './SheetTable';
 import {openSecrets} from '../SecretManager';
 import TableChart from '../TableChart';
 import {readData} from '@/lib/table-chart';
@@ -71,6 +72,7 @@ export default function ArtifactViewer({
   const tracked=useHasView();
   const [frameScale,saveFrameScale]=useViewState<number|null>('frameScale',null);
   const [sheetView,saveSheet]=useViewState<{sheet:string;filter:string;sort?:string;dir?:string}|null>('sheetView',null);
+  const [sheetRevision,refreshSheet]=useState(0);
   const stageZoom = usePreviewZoom();
   const { setScale: setStageScale, setPanMode: setStagePan } = stageZoom;
   useEffect(() => {
@@ -104,7 +106,7 @@ export default function ArtifactViewer({
       abort.abort();
       if (object) URL.revokeObjectURL(object);
     };
-  }, [name, src, source]);
+  }, [name, src, source,sheetRevision]);
   useEffect(() => {
     if (frame.current?.dataset.sent) {
       frame.current.contentWindow?.postMessage(
@@ -195,11 +197,13 @@ export default function ArtifactViewer({
       ))}
     </span>
   ) : null;
+  const [smart,toggleSmart]=useState(false);
   const [chart,setChart]=useViewState('showChart',false);
   const table=useMemo(()=>data&&['sheets','tree'].includes(data.engine)?readData(name,data.text):null,[data,name]);
   const showChart=chart&&table&&mode!=='source';
   const actions = (
     <>
+      {data?.engine==='sheets'&&src&&<Button className="preview-action-btn" onClick={()=>toggleSmart(true)}>Smart Table</Button>}
       {table&&mode!=='source'&&<Button className="preview-action-btn" aria-pressed={chart} onClick={()=>setChart(!chart)}>{t('chart.title')}</Button>}
       {data &&
         mode !== 'source' &&
@@ -277,7 +281,7 @@ export default function ArtifactViewer({
     />
   );
   return (
-    <ExpandablePreview title={name} center={modeControls} actions={actions} zoom={zoomHandle} inlineResizable={inlineResizable} pauseInline>
+    smart&&src&&data?.engine==='sheets'?<SheetTable key={src} name={name} src={src} close={()=>{toggleSmart(false);refreshSheet(n=>n+1)}}/>:<ExpandablePreview title={name} center={modeControls} actions={actions} zoom={zoomHandle} inlineResizable={inlineResizable} pauseInline>
       {(expanded) => (
         <div className="artifact-body">
           {showSubbar && (
