@@ -505,6 +505,8 @@ const messages:Messages={
  "toc.config.label":"Configuración de contenidos",
  "toc.collapseAll":"Contraer todo",
  "toc.expandAll":"Expandir todo",
+ "editor.syncScroll":"Sincronizar desplazamiento",
+ "editor.goSource":"Ir al código fuente",
  "toc.fromLevel":"Desde el nivel",
  "toc.toLevel":"para nivelar",
  "toc.navAria":"Contenido del documento",

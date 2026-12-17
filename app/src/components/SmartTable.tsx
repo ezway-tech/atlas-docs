@@ -52,6 +52,7 @@ type Settings = {
 };
 type Props = {
   revert?: () => Promise<void>;
+  sourceLine?: number;
   data: TableData;
   save?: (next: TableData) => Promise<void>;
   tables?: TableData[];
@@ -66,7 +67,7 @@ function move<T>(items: T[], from: number, to: number) {
   if (from >= 0 && to >= 0) result.splice(to, 0, ...result.splice(from, 1));
   return result;
 }
-export default function SmartTable({ data, save, tables, rendered, external, revert }: Props) {
+export default function SmartTable({ sourceLine, data, save, tables, rendered, external, revert }: Props) {
   const { t, locale, lowerText } = useLocale(),
     x = (key: string) => t('xt.' + key);
   const zoom = usePreviewZoom();
@@ -491,6 +492,7 @@ export default function SmartTable({ data, save, tables, rendered, external, rev
               <Fragment key={r.id}>
                 <tr
                   className={expand ? 'xt-summary' : ''}
+                  data-source-line={sourceLine ? sourceLine+2+rowIndex.get(r)! : undefined}
                   data-open={isOpen}
                   draggable={selectable && !sorting.length && !inline}
                   onDragStart={(e) => e.dataTransfer.setData('application/x-atlas-record', r.id)}
@@ -922,6 +924,7 @@ export default function SmartTable({ data, save, tables, rendered, external, rev
               grid(slice)
             ) : (
               <TableLayouts
+                sourceLine={r=>sourceLine ? sourceLine+2+rowIndex.get(r)! : undefined}
                 mode={mode}
                 rows={
                   ['calendar', 'timeline', 'tree', 'pivot', 'kanban', 'grouped'].includes(mode)

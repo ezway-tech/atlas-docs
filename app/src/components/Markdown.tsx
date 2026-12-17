@@ -2,6 +2,8 @@
 import {SecretButton} from './SecretManager';
 import {secretReferences} from '@/lib/secret-references';
 import {Button as UiButton} from './ui/controls';
+import {mermaidLine} from '@/lib/source-targets';
+import {FenceNavigation,useSourceAction} from './SourceNavigation';
 import {ViewDocument,BlockView,useViewState} from './ViewMemory';
 import {indexPreviews,type Inventory} from '@/lib/preview-views';
 import TableChart from './TableChart';
@@ -71,6 +73,7 @@ function atlasTheme(dark:boolean){
 }
 
 function Diagram({code,dark}:{code:string;dark:boolean}){
+  const jump=useSourceAction(code);
   const {t}=useLocale();
   const {paletteId}=useUiAppearance();
   const ref=useRef<HTMLDivElement>(null),[error,setError]=useState('');
@@ -93,6 +96,10 @@ function Diagram({code,dark}:{code:string;dark:boolean}){
         if(ref.current&&!cancelled){
           ref.current.innerHTML=result.svg;
           const svg=ref.current.querySelector('svg');
+          svg?.querySelectorAll('g.node').forEach(node=>{
+           const n=mermaidLine(code,node);
+           if(n)node.setAttribute('data-source-line',String(jump.base+n));
+          });
           const vb=svg?.viewBox.baseVal;
           if(svg&&vb?.width&&vb?.height){
             svg.style.width=vb.width+'px';svg.style.height=vb.height+'px';svg.style.maxWidth='none';
@@ -103,14 +110,19 @@ function Diagram({code,dark}:{code:string;dark:boolean}){
       }
     })();
     return()=>{cancelled=true;};
-  },[code,dark,paletteId]);
+  },[code,dark,paletteId,jump.base]);
   const [fit,setFit]=useViewState('fit',false);
   const [overlay,setOverlay]=useState<{svg:string;mode:ZoomMode}|null>(null);
   const zoom=usePreviewZoom();
   const open=(mode:ZoomMode)=>{const svg=ref.current?.innerHTML||'';if(svg.includes('<svg'))setOverlay({svg,mode});};
   return <>
-    <PreviewCard title="Mermaid" actions={<UiButton className="preview-action-btn" aria-pressed={fit} onClick={()=>setFit(v=>!v)}>{t('view.fit')}</UiButton>} zoom={zoom.handle} inlineResizable={!error} expandLabel={t('reader.zoomDiagramFullscreen')} onExpand={error?undefined:()=>open('fullscreen')}>
-      <div className="diagram">{error?<pre>{error}</pre>:<PreviewZoomStage mode="content" scale={zoom.scale} panMode={zoom.panMode} onScaleChange={zoom.setScale} viewportClassName={fit&&zoom.scale===1?'diagram-scroll fit-diagram':'diagram-scroll'}><UiButton type="button" className="diagram-open" aria-label={t('reader.zoomDiagram')} onClick={()=>open('medium')}><div ref={ref}/></UiButton></PreviewZoomStage>}</div>
+    <PreviewCard title="Mermaid" actions={<>{jump.action}<UiButton className="preview-action-btn" aria-pressed={fit} onClick={()=>setFit(v=>!v)}>{t('view.fit')}</UiButton></>} zoom={zoom.handle} inlineResizable={!error} expandLabel={t('reader.zoomDiagramFullscreen')} onExpand={error?undefined:()=>open('fullscreen')}>
+      <div className="diagram">{error?<pre>{error}</pre>:<PreviewZoomStage mode="content" scale={zoom.scale} panMode={zoom.panMode} onScaleChange={zoom.setScale} viewportClassName={fit&&zoom.scale===1?'diagram-scroll fit-diagram':'diagram-scroll'}><UiButton type="button" className="diagram-open" aria-label={t('reader.zoomDiagram')} onClick={e=>{
+        const node=(e.target as Element).closest('g.node');
+        const line=node&&mermaidLine(code,node);
+        if(node&&line&&jump.action&&!zoom.panMode){jump.select(line,node.textContent?.trim()||'');if(jump.split)return}
+        open('medium');
+      }}><div ref={ref}/></UiButton></PreviewZoomStage>}</div>
     </PreviewCard>
     {overlay&&<ZoomLayer initialMode={overlay.mode} svg={overlay.svg} onClose={()=>setOverlay(null)}/>}
   </>;
@@ -157,7 +169,7 @@ function Code({children,language,dark}:{children:React.ReactNode;language:string
   if(lang==='d2')return <D2Diagram source={value}/>;
   if(lang==='mermaid')return <Diagram code={value} dark={dark}/>;
   if(lang==='sql')return <SqlBlock value={value} dark={dark}/>;
-  if((lang==='yaml'||lang==='yml')&&looksLikeOpenApi(value))return <OpenApiBlock value={value} dark={dark}/>;
+  if((lang==='yaml'||lang==='yml'||lang==='json')&&looksLikeOpenApi(value))return <OpenApiBlock value={value} dark={dark}/>;
   const monacoLang=monacoLanguage(lang);
   const copyTip=copied?t('common.copied'):t('common.copy');
   const copyButton=<Tooltip content={copyTip}><UiButton type="button" className="preview-icon-btn" aria-label={t('common.copy')} onClick={async()=>{await navigator.clipboard.writeText(value);setCopied(true);setTimeout(()=>setCopied(false),1100);}}>{copied?<Check size={14}/>:<Copy size={14}/>}</UiButton></Tooltip>;
@@ -209,7 +221,7 @@ function resolveDocHref(docId:string,href:string){
 
 type Annotations={comments:Comment[];activeId?:string|null;onComment?:(id:string)=>void;findBlock?:string};
 const AnnotationContext=React.createContext<Annotations>({comments:[]});
-function annotated(tag:'p'|'h1'|'h2'|'h3'|'li'|'blockquote'){
+function annotated(tag:'p'|'h1'|'h2'|'h3'|'h4'|'h5'|'h6'|'li'|'blockquote'){
   return function Annotated({children,node,...rest}:any){
     const {comments,activeId,onComment,findBlock}=React.useContext(AnnotationContext);
     const {t}=useLocale();
@@ -217,7 +229,7 @@ function annotated(tag:'p'|'h1'|'h2'|'h3'|'li'|'blockquote'){
     const found=comments.filter(c=>c.blockId===id||(!!c.quote&&text.includes(c.quote))),active=found.some(c=>c.id===activeId);
     const result=highlight(children,found,onComment||(()=>{}),t('reader.commentGoTo'));
     const pins=onComment&&found.length>0?<span className="comment-pins">{found.map((c,i)=><Tooltip key={c.id} content={t('reader.commentPin',{n:i+1})}><UiButton type="button" onClick={()=>onComment(c.id)} aria-label={t('reader.commentPin',{n:i+1})} className={c.id===activeId?'focused':''}><MessageCircle size={13}/>{i+1}</UiButton></Tooltip>)}</span>:null;
-    const props={...rest,'data-block':id,className:`md-block ${found.length?'has-comment':''} ${active?'active-comment':''} ${id===findBlock?'find-current':''}`};
+    const props={...rest,'data-source-line':node?.position?.start.line,'data-source-end':node?.position?.end.line,'data-block':id,className:`md-block ${found.length?'has-comment':''} ${active?'active-comment':''} ${id===findBlock?'find-current':''}`};
     const Tag=tag;
     return <Tag {...props}>{result}{pins}</Tag>;
   };
@@ -231,7 +243,10 @@ export default function Markdown({saveTable,content,docId,viewScope,comments=[],
   const blocks=React.useMemo<Inventory>(()=>new Map(),[content,docId]);
   const tree=React.useMemo(()=>{
     const remember=(render:(props:any)=>React.ReactNode)=>function Embedded(props:any){
-      return <BlockView offset={props.node?.position?.start?.offset}>{render(props)}</BlockView>;
+      const pos=props.node?.position;
+      const block=<BlockView offset={pos?.start.offset}>{render(props)}</BlockView>;
+      if(props.node?.tagName==='img')return block;
+      return <div className="source-embed" data-source-line={pos?.start.line} data-source-end={pos?.end.line}><FenceNavigation line={pos?.start.line}>{block}</FenceNavigation></div>;
     };
     const parsed=scanTables(content).filter(b=>{try{return validTable(b.data as TableData)}catch{return false}});
     const tables=parsed.map(b=>b.data as TableData);
@@ -244,7 +259,7 @@ export default function Markdown({saveTable,content,docId,viewScope,comments=[],
       const revert=saveTable&&last?.id===docId&&last.after===content&&last.line===line?async()=>{
        undo.current.pop();try{await saveTable(last.before)}catch(e){undo.current.push(last);throw e}
       }:undefined;
-      return <SmartTable data={block.data as TableData} tables={tables} rendered={rendered} revert={revert} save={saveTable?async next=>{
+      return <SmartTable sourceLine={block.kind==='table'?line:undefined} data={block.data as TableData} tables={tables} rendered={rendered} revert={revert} save={saveTable?async next=>{
        const after=block.replace(next);
        if(after===content)return;
        undo.current=[...undo.current.slice(-9),{id:docId,before:content,after,line}];
@@ -255,7 +270,7 @@ export default function Markdown({saveTable,content,docId,viewScope,comments=[],
       p:annotated('p'),
       h1:annotated('h1'),
       h2:annotated('h2'),
-      h3:annotated('h3'),
+      h3:annotated('h3'),h4:annotated('h4'),h5:annotated('h5'),h6:annotated('h6'),
       li:annotated('li'),
       blockquote:annotated('blockquote'),
       table:remember(({children,node})=>smart(node?.position?.start.line,children)??<ReadingTable>{children}</ReadingTable>),
@@ -295,7 +310,7 @@ export default function Markdown({saveTable,content,docId,viewScope,comments=[],
     };
     const cleaned=parsed.filter(b=>b.managed).reduceRight((raw,b)=>{
      const pos=raw.lastIndexOf('<!--atlas-table:1 ',b.end);
-     return pos<b.start?raw:raw.slice(0,pos)+raw.slice(b.end);
+     return pos<b.start?raw:raw.slice(0,pos)+raw.slice(pos,b.end).replace(/[^\r\n]/g,'')+raw.slice(b.end);
     },content);
     const wiki=markdownWiki(cleaned);
     return <ReactMarkdown remarkPlugins={[remarkGfm]} rehypePlugins={[rehypeSlug,indexPreviews(blocks),secretReferences]} components={components}>{wiki}</ReactMarkdown>;

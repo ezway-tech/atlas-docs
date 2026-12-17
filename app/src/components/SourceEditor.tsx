@@ -84,7 +84,7 @@ export function embedHeight(source:string,max=360,min=120,line=18){
   return Math.min(max,Math.max(min,lines*line+24))+'px';
 }
 
-export default function SourceEditor({value,onChange,apiRef,dark,lang='markdown',language,readOnly=false,height='68vh',onImagePaste,onHeadingChange,wordWrap}:{wordWrap?:boolean;value:string;onChange:(v:string)=>void;apiRef:React.MutableRefObject<EditorRef|null>;dark:boolean;lang?:SourceLang;language?:string;readOnly?:boolean;height?:string;onImagePaste?:ImagePaste;onHeadingChange?:(level:number)=>void}){
+export default function SourceEditor({value,onChange,apiRef,dark,lang='markdown',language,readOnly=false,height='68vh',onImagePaste,onHeadingChange,wordWrap,onReady}:{onReady?:(ed:MonacoEditor.IStandaloneCodeEditor)=>void;wordWrap?:boolean;value:string;onChange:(v:string)=>void;apiRef:React.MutableRefObject<EditorRef|null>;dark:boolean;lang?:SourceLang;language?:string;readOnly?:boolean;height?:string;onImagePaste?:ImagePaste;onHeadingChange?:(level:number)=>void}){
   const {t}=useLocale();
   const {paletteId,isDark:uiIsDark,scale}=useUiAppearance();
   const monacoTheme=dark===uiIsDark?paletteId:(dark?'atlas-navy':'atlas-light');
@@ -136,6 +136,7 @@ export default function SourceEditor({value,onChange,apiRef,dark,lang='markdown'
 
   const onMount:OnMount=(ed)=>{
     editor.current=ed;
+    onReady?.(ed);
     const node=ed.getDomNode();
     if(node&&readOnly){
       previewScrollAdapters.set(node,(dx,dy)=>{

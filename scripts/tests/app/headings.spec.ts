@@ -56,12 +56,37 @@ test('source heading edits replace prefixes and protect metadata/code',()=>{
  expect(headingEdit('Title\n=====',1,1,3)).toEqual({first:1,last:2,text:'### Title'});
  expect(headingEdit('---\ntitle: A\n---\n```\n# Code\n```',1,6,2).text).toBe('---\ntitle: A\n---\n```\n# Code\n```');
 });
+test('TOC aligns equal heading levels across leaves, branches and skipped levels',async({page})=>{
+ await setup(page);
+ await choose(page,'Đến cấp','H6');
+ await page.reload();
+ await expect(page.locator('.toc-tree a')).toHaveCount(9);
+ for(const large of [false,true]){
+  await page.evaluate(large=>{
+   document.documentElement.dataset.uiSize=large?'xlarge':'standard';
+   document.documentElement.classList.toggle('dark',large);
+  },large);
+  const panel=page.locator('.right-panel');
+  await panel.evaluate((el,width)=>{el.style.width=el.style.flexBasis=width},large?'230px':'300px');
+  const x=await page.locator('.toc-row a').evaluateAll(links=>links.map(a=>a.getBoundingClientRect().left));
+  expect(x[0]).toBe(x[7]);
+  expect(x[1]).toBe(x[6]);
+  expect(x[2]).toBe(x[8]);
+  for(let i=1;i<6;i++)expect(x[i]-x[i-1]).toBeGreaterThanOrEqual(12);
+  expect(await page.locator('.toc-panel').evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
+  await panel.screenshot({path:`test-results/toc-levels-${large?'dark':'light'}.png`});
+ }
+});
 test('TOC range, keyboard collapse, persistence and narrow themes',async({page})=>{
  await setup(page);
  await page.locator('.toc-tree a[href="#kết-thúc"]').click();await expect(page.locator('.reader [id="kết-thúc"]')).toBeInViewport();
  const root=page.getByRole('button',{name:'Thu gọn Tổng quan',exact:true});await root.focus();await page.keyboard.press('Enter');
  await expect(page.locator('.toc-tree a')).toHaveCount(3);
- await choose(page,'Đến cấp','H6');await expect(page.locator('.toc-tree a')).toHaveCount(3);
+ await choose(page,'Đến cấp','H6');
+ await expect(page.locator('.toc-tree a')).toHaveCount(9);
+ await expect(page.locator('.toc-tree a').filter({hasText:'Cấp sáu'})).toBeVisible();
+ await root.focus();await page.keyboard.press('Enter');
+ await expect(page.locator('.toc-tree a')).toHaveCount(3);
  await page.locator('.right-panel').getByRole('button',{name:'Mở tất cả',exact:true}).click();await expect(page.locator('.toc-tree a')).toHaveCount(9);
  await choose(page,'Từ cấp','H2');await expect(page.locator('.toc-tree > ul > li')).toHaveCount(3);
  await page.locator('.right-panel').getByRole('button',{name:'Thu gọn tất cả',exact:true}).click();
@@ -171,4 +196,125 @@ test('right sidebar tabs default to Mục lục and can be reordered',async({pag
  await page.reload();
  await expect(page.getByRole('tablist',{name:'Bảng bên',exact:true}).getByRole('tab')).toHaveText(['Bình luận (0)','Mục lục']);
  await expect(page.getByRole('tab',{name:'Mục lục',exact:true})).toHaveAttribute('aria-selected','true');
+});
+
+test('split syncs clicks, TOC, scroll and mode changes without moving the caret on scroll',async({page})=>{
+ const body=Array.from({length:75},(_,i)=>'## Heading '+i+'\n\nParagraph '+i+' here.').join('\n\n');
+ await setup(page,'---\ntitle: Demo\n---\n'+body);
+ await page.getByRole('button',{name:'Sửa',exact:true}).click();
+ await page.getByRole('radio',{name:'Split',exact:true}).click();
+ const preview=page.locator('.editor-box .preview');
+ const line=()=>page.evaluate(()=>(window as any).monaco?.editor.getEditors()[0]?.getPosition().lineNumber);
+ await expect.poll(line).toBeTruthy();
+ await preview.getByText('Paragraph 30 here.',{exact:true}).click();
+ await expect.poll(line).toBe(126);
+ await page.locator('.toc-tree a[href="#heading-40"]').click();
+ await expect.poll(line).toBe(164);
+ await expect(preview.locator('#heading-40')).toBeInViewport();
+ await preview.evaluate(el=>el.scrollTop=el.scrollHeight);
+ await expect.poll(()=>page.evaluate(()=>(window as any).monaco.editor.getEditors()[0].getVisibleRanges()[0].startLineNumber)).toBeGreaterThan(240);
+ expect(await line()).toBe(164);
+ await page.evaluate(()=>(window as any).monaco.editor.getEditors()[0].setScrollTop(0));
+ await expect.poll(()=>preview.evaluate(el=>el.scrollTop)).toBe(0);
+ const toggle=page.getByRole('button',{name:'Đồng bộ cuộn'});
+ await toggle.click();
+ await preview.evaluate(el=>el.scrollTop=el.scrollHeight);
+ await page.locator('.monaco-editor .view-line').filter({hasText:'Paragraph 1 here.'}).first().click({position:{x:20,y:7}});
+ await expect(preview.getByText('Paragraph 1 here.',{exact:true})).toBeInViewport();
+ await preview.getByText('Paragraph 18 here.',{exact:true}).click();
+ await page.getByRole('radio',{name:'Preview',exact:true}).click();
+ await expect(preview.getByText('Paragraph 18 here.',{exact:true})).toBeInViewport();
+ await page.getByRole('radio',{name:'Split',exact:true}).click();
+ await expect.poll(line).toBe(78);
+ await expect(toggle).toHaveAttribute('aria-pressed','false');
+});
+
+test('embedded table rows, search, SQL and Mermaid jump to original source lines',async({page})=>{
+ const fixture=['# Example','','| Name | Owner |','| --- | --- |','| Zulu | One |','| Alpha | Two |','','Needle phrase','','~~~sql','CREATE TABLE accounts (',' id INT,',' owner TEXT',');','~~~','','~~~mermaid','flowchart LR','  A[Hello] --> B[World]','~~~'].join('\n');
+ await setup(page,fixture);
+ await page.getByRole('button',{name:'Sửa',exact:true}).click();
+ await page.getByRole('radio',{name:'Split',exact:true}).click();
+ const preview=page.locator('.editor-box .preview');
+ const line=()=>page.evaluate(()=>(window as any).monaco?.editor.getEditors()[0]?.getPosition().lineNumber);
+ await expect.poll(line).toBeTruthy();
+ await preview.locator('th .xt-sort').filter({hasText:'Name'}).first().click();
+ await expect(preview.locator('tbody tr').first()).toContainText('Alpha');
+ await preview.getByText('Alpha',{exact:true}).first().click();
+ await expect.poll(line).toBe(6);
+ await page.locator('.sync-actions button').first().click();
+ await page.locator('.find-bar input').fill('Needle');
+ await expect.poll(line).toBe(8);
+ await expect(page.locator('.find-bar input')).toBeFocused();
+ await preview.locator('[data-sql-column="owner"]').first().click();
+ await expect.poll(line).toBe(13);
+ await preview.locator('g.node').filter({hasText:'World'}).first().click();
+ await expect.poll(line).toBe(19);
+});
+test('source targets distinguish table columns and HTTP methods',async()=>{
+ const {sqlLocations,endpointLocations}=await import('../../../app/src/lib/source-targets');
+ const sql=sqlLocations('CREATE TABLE a (id INT);\nCREATE TABLE b (\n id INT, price decimal(10,2),\n name TEXT);');
+ expect(sql.get('b\0id')?.line).toBe(3);
+ expect(sql.get('b\0name')?.line).toBe(4);
+ const paths=endpointLocations('paths:\n  /users:\n    get: {}\n    post: {}');
+ expect(paths.get('GET /users')?.line).toBe(3);
+ expect(paths.get('POST /users')?.line).toBe(4);
+});
+
+test('reader source action opens Split at the selected OpenAPI method',async({page})=>{
+ const fixture=['# Users','','~~~yaml','openapi: 3.0.0','info: {title: Users, version: "1"}','paths:','  /users:','    get:','      responses: {}','    post:','      responses: {}','~~~'].join('\n');
+ await setup(page,fixture);
+ const op=page.locator('.reader .opblock-post');
+ await op.locator('.opblock-summary').click();
+ await expect(op).toHaveClass(/is-open/);
+ await page.locator('.reader .openapi-view .source-action').click();
+ await expect.poll(()=>page.evaluate(()=>(window as any).monaco?.editor.getEditors()[0]?.getPosition().lineNumber),{timeout:15000}).toBe(10);
+});
+
+test('reader position survives Visual, Split and closing the editor',async({page})=>{
+ const body=Array.from({length:45},(_,i)=>'## Item '+i+'\n\nDetails for item '+i+'.').join('\n\n');
+ await setup(page,body);
+ const text='Details for item 28.';
+ const inReader=page.locator('.reader').getByText(text,{exact:true});
+ await inReader.click();
+ await page.getByRole('button',{name:'Sửa',exact:true}).click();
+ await expect(page.locator('.tiptap-content').getByText(text,{exact:true})).toBeInViewport();
+ await page.getByRole('radio',{name:'Split',exact:true}).click();
+ await expect.poll(()=>page.evaluate(()=>(window as any).monaco?.editor.getEditors()[0]?.getPosition().lineNumber),{timeout:15000}).toBe(115);
+ await page.locator('.editor-box .preview').getByText('Details for item 6.',{exact:true}).click();
+ await page.locator('.breadcrumbs').getByRole('button',{name:'Đóng',exact:true}).click();
+ await expect(page.locator('.reader').getByText('Details for item 6.',{exact:true})).toBeInViewport();
+});
+
+test('history keeps the selected passage in split, unified and content views',async({page})=>{
+ const old=Array.from({length:80},(_,i)=>'Previous row '+i+'.').join('\n\n');
+ await setup(page,old.replaceAll('Previous','Current'));
+ await page.route('**/api/history?**',r=>r.fulfill({json:r.request().url().includes('revision=')?{raw:old}:{items:[{id:'rev',capturedAt:'2026-11-03T00:00:00Z',reason:'edit',sizeBytes:old.length}],totalCount:1,totalBytes:old.length,limits:{maxCount:20,maxBytes:200000},nextCursor:null}}));
+ await page.getByRole('button',{name:'Lịch sử',exact:true}).click();
+ const dialog=page.locator('.history-modal');
+ const passage=dialog.getByText('Previous row 42.',{exact:true});
+ await passage.evaluate(el=>el.scrollIntoView({block:'start'}));
+ await dialog.getByRole('tab',{name:'Thay đổi'}).click();
+ await expect(dialog.locator('[data-before="85"]').first()).toBeInViewport();
+ await dialog.getByRole('button',{name:'Hợp nhất'}).click();
+ await expect(dialog.locator('[data-before="85"]').first()).toBeInViewport();
+ await dialog.getByRole('tab',{name:'Nội dung'}).click();
+ await expect(passage).toBeInViewport();
+});
+test('comment jump in Split keeps the matching paragraph visible at large scale',async({page})=>{
+ await setup(page,raw);
+ await page.route('**/api/comments?**',r=>r.fulfill({json:[{id:'1',docId:'test/heading',blockId:'missing',quote:'Cấp sáu',content:'Check details',createdAt:'2026-11-03T00:00:00Z'}]}));
+ await page.reload();
+ await page.getByRole('button',{name:'Sửa',exact:true}).click();
+ await page.getByRole('radio',{name:'Split',exact:true}).click();
+ await expect(page.locator('.monaco-editor').first()).toBeVisible();
+ await page.evaluate(()=>{document.documentElement.classList.add('dark');document.documentElement.dataset.uiSize='xlarge'});
+ await page.getByRole('tab',{name:'Bình luận (1)'}).click();
+ await page.locator('.thread').first().press('Enter');
+ await expect.poll(()=>page.evaluate(()=>(window as any).monaco.editor.getEditors()[0].getPosition().lineNumber)).toBe(extractHeadings(raw).find(h=>h.level===6)!.line);
+ await expect(page.locator('.preview h6')).toBeInViewport();
+ await page.setViewportSize({width:430,height:850});
+ await expect(page.locator('.sync-actions button').last()).toBeVisible();
+ expect(await page.locator('.editor-scroll').evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+ await page.locator('.sync-actions').scrollIntoViewIfNeeded();
+ await page.locator('.editor-label').first().screenshot({path:'test-results/sync-narrow.png',animations:'disabled'});
 });

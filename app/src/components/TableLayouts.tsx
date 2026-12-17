@@ -6,6 +6,7 @@ import { Select } from './ui/select';
 import { useLocale } from './LocaleProvider';
 import type { Column, Row } from '../lib/expandable-table';
 type Props = {
+  sourceLine:(r:Row)=>number|undefined;
   mode: string;
   rows: Row[];
   columns: Column[];
@@ -19,6 +20,7 @@ type Props = {
   grid: (rows: Row[]) => React.ReactNode;
 };
 export default function TableLayouts({
+  sourceLine,
   mode,
   rows,
   columns,
@@ -91,7 +93,7 @@ export default function TableLayouts({
   const card = (r: Row) => (
     <section
       className="st-card"
-      key={r.id}
+      key={r.id} data-source-line={sourceLine(r)}
       draggable={!!change && mode === 'kanban'}
       onDragStart={(e) => e.dataTransfer.setData('application/x-atlas-row', r.id)}
     >
@@ -113,7 +115,7 @@ export default function TableLayouts({
     return (
       <div className="st-record record-list">
         {rows.map((r) => (
-          <section key={r.id} className="st-card">
+          <section key={r.id} data-source-line={sourceLine(r)} className="st-card">
             <dl>
               {columns.map((c) => (
                 <div key={c.id}>
@@ -139,7 +141,7 @@ export default function TableLayouts({
             <tr key={c.id}>
               <th scope="row">{c.name}</th>
               {rows.map((r) => (
-                <td key={r.id}>{cell(r, c)}</td>
+                <td key={r.id} data-source-line={sourceLine(r)}>{cell(r, c)}</td>
               ))}
             </tr>
           ))}
@@ -179,7 +181,7 @@ export default function TableLayouts({
             {iso(min)} — {iso(max)}
           </div>
           {list.map((r) => (
-            <div key={r.id} className="st-track">
+            <div key={r.id} data-source-line={sourceLine(r)} className="st-track">
               <Button onClick={() => edit?.(r)}>{value(r, title)}</Button>
               <div>
                 <div
@@ -252,7 +254,7 @@ export default function TableLayouts({
                 {list
                   .filter((r) => time(r, start) === d)
                   .map((r) => (
-                    <Button key={r.id} size="sm" onClick={() => edit?.(r)}>
+                    <Button key={r.id} data-source-line={sourceLine(r)} size="sm" onClick={() => edit?.(r)}>
                       {value(r, title)}
                     </Button>
                   ))}
@@ -281,7 +283,7 @@ export default function TableLayouts({
       return (
         <React.Fragment key={r.id}>
           {!hidden && (
-            <div className="st-tools st-branch" style={{ paddingInlineStart: depth * 18 }}>
+            <div data-source-line={sourceLine(r)} className="st-tools st-branch" style={{ paddingInlineStart: depth * 18 }}>
               {kids.length ? (
                 <IconButton
                   label={x('toggle')}

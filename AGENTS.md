@@ -40,6 +40,12 @@ Apply these rules to every new or changed Atlas screen and component, including 
 - Use `Tooltip` for hover and keyboard-focus hints. Avoid native HTML title tooltips. Keep accessible names and expanded state on the controls themselves. Group panel tips and gesture instructions behind a help button that opens the shared `Dialog`.
 - Use the shared preview header for tables, code, diagrams and media. Place the content label on the left and preview actions on the right. Keep column headings inside the table.
 
+### Source navigation
+
+- Use the shared source navigation context for document previews. Map rendered items to their original source positions, including after filtering or sorting. Keep Markdown positions relative to the body and apply the front matter offset once in the workspace.
+- Keep clicks on links, controls, selections and drag gestures independent. Use **Go to source** when a click already has a purpose. Fall back to the enclosing block when an exact position is unavailable.
+- Keep scroll synchronization optional. Programmatic scrolling must not feed back into the other pane or move the text cursor. Test both directions and mode changes.
+
 ### UI verification
 
 Check the affected UI on desktop and narrow screens, in light and dark themes and at larger UI scales. Verify long translated text, keyboard navigation, visible focus and relevant interaction states. Keep actions reachable and horizontal scrolling inside content that needs it. Run the relevant UI tests with temporary libraries. Report which checks ran and any remaining gaps.

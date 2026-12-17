@@ -505,6 +505,8 @@ const messages:Messages={
  "toc.config.label":"内容设置",
  "toc.collapseAll":"全部折叠",
  "toc.expandAll":"全部展开",
+ "editor.syncScroll":"同步滚动",
+ "editor.goSource":"转到源代码",
  "toc.fromLevel":"从水平",
  "toc.toLevel":"至水平",
  "toc.navAria":"文件内容",

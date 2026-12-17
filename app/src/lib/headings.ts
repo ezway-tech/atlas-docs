@@ -45,6 +45,10 @@ export function headingTree(headings:Heading[],min=1,max=6){
  });}
  return filter(roots);
 }
+export function visualRanges(raw:string){
+ const {meta,body}=splitMarkdown(raw),offset=meta.split('\n').length-1;
+ return parser.parse(body).children.filter(n=>n.type!=='definition').map(n=>({line:(n.position?.start.line||1)+offset,endLine:(n.position?.end.line||1)+offset}));
+}
 // A single range replacement keeps heading changes in one undo step.
 export function headingEdit(raw:string,startLine:number,endLine:number,level:number){
  const {meta,body}=splitMarkdown(raw),offset=(meta.match(/\n/g)||[]).length;

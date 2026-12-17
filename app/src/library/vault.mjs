@@ -146,6 +146,9 @@ async function current(root, session) {
   if (session && session.version !== digest(raw)) fail('locked');
   return raw;
 }
+export async function verifySession(root, session) {
+  await current(root, session);
+}
 export async function unlock(root, password, protect = false) {
   const session = await unwrap(await current(root), password);
   if (protect) {

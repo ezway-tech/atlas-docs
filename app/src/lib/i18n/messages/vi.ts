@@ -505,6 +505,8 @@ const messages:Messages={
  "toc.config.label":"Cấu hình mục lục",
  "toc.collapseAll":"Thu gọn tất cả",
  "toc.expandAll":"Mở tất cả",
+ "editor.syncScroll":"Đồng bộ cuộn",
+ "editor.goSource":"Đến mã nguồn",
  "toc.fromLevel":"Từ cấp",
  "toc.toLevel":"Đến cấp",
  "toc.navAria":"Mục lục tài liệu",

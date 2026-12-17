@@ -17,7 +17,7 @@ import type {ImagePaste} from './SourceEditor';
 import {useLocale} from './LocaleProvider';
 
 function clipboardImage(data:DataTransfer|null){if(!data)return null;const file=[...data.files].find(item=>item.type.startsWith('image/'));if(file)return file;return [...data.items].find(item=>item.kind==='file'&&item.type.startsWith('image/'))?.getAsFile()??null;}
-export type VisualEditorRef={jumpToHeading:(index:number)=>void};
+export type VisualEditorRef={jumpToBlock:(index:number)=>void;jumpToHeading:(index:number)=>void};
 export default function VisualEditor({content,onChange,onImage,onImagePaste,apiRef}:{content:string;onChange:(v:string)=>void;onImage:()=>void;onImagePaste?:ImagePaste;apiRef?:React.MutableRefObject<VisualEditorRef|null>}){
  const {t}=useLocale();
  const pasteRef=useRef(onImagePaste),editorHold=useRef<ReturnType<typeof useEditor>>(null);pasteRef.current=onImagePaste;
@@ -25,7 +25,14 @@ export default function VisualEditor({content,onChange,onImage,onImagePaste,apiR
  useEffect(()=>{if(editor&&stripMediaSessionsInMarkdown((editor as typeof editor & {getMarkdown:()=>string}).getMarkdown())!==content)editor.commands.setContent(content,{contentType:'markdown',emitUpdate:false});},[editor,content]);
  useEffect(()=>{
   if(!apiRef||!editor)return;
-  apiRef.current={jumpToHeading:index=>{
+  apiRef.current={jumpToBlock:index=>{
+   const el=editor.view.dom.children[index];
+   if(!el)return;
+   let at=0;
+   for(let i=0;i<index;i++)at+=editor.state.doc.child(i).nodeSize;
+   editor.commands.setTextSelection(at+1);
+   el.scrollIntoView({block:'center'});
+  },jumpToHeading:index=>{
    let count=0,target:number|undefined;
    editor.state.doc.descendants((node,pos)=>{if(node.type.name==='heading'&&count++===index)target=pos+1;});
    if(target===undefined)return;

@@ -108,7 +108,7 @@ The running version appears next to the Atlas Docs brand. When a newer stable ve
 
 A verified global npm installation started by the Atlas Docs CLI can use **Update and restart**. Save or discard drafts first, confirm the restart, and wait for the page to reconnect. Other installation methods show a command or the relevant [update instructions](operations.md#update-an-installation).
 
-Open a document from the library tree. Use **Contents** to jump to headings. **Contents settings** controls the **From level** and **To level** range. The default is H1–H3; select H6 as the upper level to include deeply nested sections. Saved preferences may change the range.
+Open a document from the library tree. Use **Contents** to jump to headings. **Contents settings** controls the **From level** and **To level** range. The default is H1–H3; select H6 as the upper level to include deeply nested sections. Raising the upper level opens branches containing newly included headings. Saved preferences may change the range.
 
 Follow document links and inspect incoming links to related articles. Open images or diagrams to inspect them at a larger size. Markdown can include tables and Mermaid diagrams; OpenAPI files have an endpoint viewer, SQL files have a schema viewer, and YAML/JSON can be read as source. A displayed API definition does not mean a live API service is supplied.
 
@@ -173,6 +173,12 @@ Choose **Edit**, then a mode:
 | Source | Direct Markdown or structured-file editing |
 | Split | Source and rendered content together |
 | Preview | Inspecting the rendered draft |
+
+In Split, click a paragraph, heading or table row to find its source. Click a source line to find the matching preview block. **Sync scrolling** links the two panes by default. Turn it off to scroll separately. Clicks still work. The browser remembers this choice. Use the search button in Split to locate text in both panes. The contents panel and comments can also take you to a passage.
+
+Atlas keeps your place as you move between reading, editing and previewing a document. Visual mode follows the nearest top-level block. History follows the corresponding line or change when you switch views.
+
+For SQL tables and columns, OpenAPI operations and Mermaid flowchart nodes, select an item and use **Go to source**. In Split you can click a SQL entry or a flowchart node directly. Controls that expand an API operation keep their normal action. When a precise location is unavailable, use the source button to reach the enclosing block.
 
 Use **Save** to persist your changes. Before closing an edited document, resolve any unsaved-change prompt deliberately.
 

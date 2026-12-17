@@ -6,6 +6,7 @@ import {Dialog} from './ui/dialog';
 import {Tabs} from './ui/patterns';
 import {CommandTip} from './Keys';
 import {Tooltip} from './Tooltip';
+import {closestBlock,lineOf} from './SourceNavigation';
 import Diff,{type DiffMode} from './Diff';
 import Markdown from './Markdown';
 import {splitMarkdown} from '@/lib/headings';
@@ -40,6 +41,22 @@ export default function HistoryDialog({doc,dirty,dark,ask,onClose,onRestored,onN
  const [versionError,setVersionError]=useState('');
  const [versionRaw,setVersionRaw]=useState('');
  const [tab,setTab]=useState<'content'|'diff'>('content');
+ const anchor=useRef(0);
+ const offset=doc.kind==='md'?splitMarkdown(versionRaw).meta.split('\n').length-1:0;
+ useEffect(()=>{anchor.current=0},[selected]);
+ const restoreContent=useCallback((box:HTMLDivElement|null)=>{
+  if(!box||!anchor.current)return;
+  const line=anchor.current;
+  const frame=requestAnimationFrame(()=>{
+   const target=closestBlock(box,line-offset);
+   if(target)target.scrollIntoView({block:'center'});
+   else if(doc.kind!=='md'){
+    const code=box.querySelector('pre');
+    if(code)box.scrollTop=(line-1)*parseFloat(getComputedStyle(code).lineHeight);
+   }
+  });
+  return ()=>cancelAnimationFrame(frame);
+ },[offset,doc.kind]);
  const [mobileList,setMobileList]=useState(false);
  const [listOpen,setListOpen]=useState(true);
  const [wide,setWide]=useState(true);
@@ -156,8 +173,16 @@ export default function HistoryDialog({doc,dirty,dark,ask,onClose,onRestored,onN
      <div className="history-col-list"><div className="history-col-title"><span>{t('history.pickVersion')}</span></div>{versionList}</div>
      <div className="history-col-main">
       <Tabs className="history-tabs" label={t('history.pickVersion')} actions={reading} value={tab} onValueChange={v=>setTab(v as 'content'|'diff')} items={[
-       {value:'content',label:t('history.tab.content'),content:<div className="history-pane" key={selected}><div className="history-pane-body">{contentPane}</div></div>},
-       {value:'diff',label:t('history.tab.diff'),content:<div className="history-pane history-pane-diff" key={selected}>{versionStatus==='ready'?<Diff before={versionRaw} after={doc.raw||''} mode={diffMode} canSplit={wide} onMode={setPrefer} onShowContent={()=>setTab('content')}/>:contentPane}</div>}
+       {value:'content',label:t('history.tab.content'),content:<div className="history-pane" key={selected}><div className="history-pane-body" ref={restoreContent} onScroll={e=>{
+        const box=e.currentTarget,top=box.getBoundingClientRect().top;
+        const node=Array.from(box.querySelectorAll<HTMLElement>('[data-source-line]')).find(el=>el.getBoundingClientRect().bottom>top);
+        if(node)anchor.current=lineOf(node)+offset;
+        else if(doc.kind!=='md'){
+         const code=box.querySelector('pre');
+         if(code)anchor.current=1+Math.floor(box.scrollTop/parseFloat(getComputedStyle(code).lineHeight));
+        }
+      }}>{contentPane}</div></div>},
+       {value:'diff',label:t('history.tab.diff'),content:<div className="history-pane history-pane-diff" key={selected}>{versionStatus==='ready'?<Diff anchor={anchor} before={versionRaw} after={doc.raw||''} mode={diffMode} canSplit={wide} onMode={setPrefer} onShowContent={()=>setTab('content')}/>:contentPane}</div>}
       ]}/>
      </div>
     </div>

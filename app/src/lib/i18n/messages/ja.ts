@@ -505,6 +505,8 @@ const messages:Messages={
  "toc.config.label":"Contents settings",
  "toc.collapseAll":"Collapse all",
  "toc.expandAll":"Expand all",
+ "editor.syncScroll":"スクロールを同期",
+ "editor.goSource":"ソースに移動",
  "toc.fromLevel":"From level",
  "toc.toLevel":"To level",
  "toc.navAria":"Document contents",

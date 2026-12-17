@@ -17,8 +17,28 @@ export function useTableOfContents(headings:Heading[],docId:string){
  },[]);
  const collapsed=new Set(collapsedByDoc[docId]||[]);
  const nodes=useMemo(()=>headingTree(headings,...range),[headings,range]);
- const branches=useMemo(()=>{const ids:string[]=[];function walk(nodes:HeadingNode[]){for(const node of nodes){if(node.children.length)ids.push(node.id);walk(node.children);}}walk(headingTree(headings));return ids;},[headings]);
- function changeRange(next:[number,number]){setRange(next);try{localStorage.setItem(RANGE_KEY,JSON.stringify(next));}catch{}}
+ const branches=useMemo(()=>{
+  const ids:string[]=[];
+  function walk(items:HeadingNode[]){for(const node of items)if(node.children.length){ids.push(node.id);walk(node.children);}}
+  walk(nodes);
+  return ids;
+ },[nodes]);
+ function changeRange(next:[number,number]){
+  // Reveal newly requested levels without disturbing unrelated collapsed sections.
+  if(next[1]>range[1]&&collapsed.size){
+   const remaining=new Set(collapsed);
+   function reveal(node:HeadingNode):boolean{
+    let deeper=false;
+    for(const child of node.children)if(reveal(child))deeper=true;
+    if(deeper)remaining.delete(node.id);
+    return deeper||node.level>range[1];
+   }
+   headingTree(headings,...next).forEach(reveal);
+   if(remaining.size!==collapsed.size)changeCollapsed([...remaining]);
+  }
+  setRange(next);
+  try{localStorage.setItem(RANGE_KEY,JSON.stringify(next));}catch{}
+ }
  function changeCollapsed(ids:string[]){setCollapsedByDoc(previous=>{const next={...previous,[docId]:ids};try{sessionStorage.setItem(COLLAPSED_KEY,JSON.stringify(next));}catch{}return next;});}
  return {range,collapsed,nodes,branches,changeRange,changeCollapsed};
 }
@@ -28,7 +48,7 @@ export function TableOfContentsActions({state}:{state:TocState}){
  const {range,collapsed,branches,changeRange,changeCollapsed}=state;
  return <div className="toc-actions">
  <Tooltip content={t('toc.collapseAll')}><Button aria-label={t('toc.collapseAll')} disabled={!branches.length} onClick={()=>changeCollapsed(branches)}><ChevronsDownUp size={14}/></Button></Tooltip>
- <Tooltip content={t('toc.expandAll')}><Button aria-label={t('toc.expandAll')} disabled={!collapsed.size} onClick={()=>changeCollapsed([])}><ChevronsUpDown size={14}/></Button></Tooltip>
+ <Tooltip content={t('toc.expandAll')}><Button aria-label={t('toc.expandAll')} disabled={!branches.some(id=>collapsed.has(id))} onClick={()=>changeCollapsed([])}><ChevronsUpDown size={14}/></Button></Tooltip>
  <Popover label={t('toc.config.label')} trigger={<Button aria-label={t('toc.config.label')}><Settings size={14}/></Button>}><div className="toc-filters">
   <label>{t('toc.fromLevel')}<Select label={t('toc.fromLevel')} value={String(range[0])} onValueChange={v=>changeRange([Number(v),range[1]])} options={[1,2,3,4,5,6].filter(n=>n<=range[1]).map(n=>({value:String(n),label:`H${n}`}))}/></label>
   <label>{t('toc.toLevel')}<Select label={t('toc.toLevel')} value={String(range[1])} onValueChange={v=>changeRange([range[0],Number(v)])} options={[1,2,3,4,5,6].filter(n=>n>=range[0]).map(n=>({value:String(n),label:`H${n}`}))}/></label>
@@ -37,10 +57,11 @@ export function TableOfContentsActions({state}:{state:TocState}){
 export default function TableOfContents({headings,state,activeId,onJump}:{headings:Heading[];state:TocState;activeId:string;onJump:(heading:Heading,index:number)=>void}){
  const {t}=useLocale();
  const {nodes,collapsed,changeCollapsed}=state;
+ const firstLevel=nodes.reduce((min,node)=>Math.min(min,node.level),6);
  function render(nodes:HeadingNode[]):React.ReactNode{return <ul>{nodes.map(node=>{
   const hasChildren=node.children.length>0,closed=collapsed.has(node.id);
-  return <li key={node.id}><div className="toc-row">
-   {hasChildren?<Button className="toc-toggle" aria-label={`${closed?t('toc.toggle.expand'):t('toc.toggle.collapse')} ${node.title}`} aria-expanded={!closed} onClick={()=>changeCollapsed(closed?[...collapsed].filter(id=>id!==node.id):[...collapsed,node.id])}>{closed?<ChevronRight size={14}/>:<ChevronDown size={14}/>}</Button>:<span className="toc-spacer"/>}
+  return <li key={node.id}><div className="toc-row" data-level={node.level} style={{paddingInlineStart:`calc(${node.level-firstLevel} * var(--toc-indent))`}}>
+   {hasChildren?<Button className="toc-toggle" aria-label={`${closed?t('toc.toggle.expand'):t('toc.toggle.collapse')} ${node.title}`} aria-expanded={!closed} onClick={()=>changeCollapsed(closed?[...collapsed].filter(id=>id!==node.id):[...collapsed,node.id])}>{closed?<ChevronRight size={14}/>:<ChevronDown size={14}/>}</Button>:null}
    <a href={'#'+node.id} aria-current={activeId===node.id?'location':undefined} className={activeId===node.id?'active':''} onClick={event=>{event.preventDefault();onJump(node,headings.findIndex(h=>h.id===node.id));}}>{node.title}</a>
   </div>{hasChildren&&!closed&&render(node.children)}</li>;
  })}</ul>;}

@@ -950,14 +950,6 @@ h2 {
   min-width: max(24px, calc(36px * var(--ui-scale)));
   min-height: max(24px, calc(36px * var(--ui-scale)));
 }
-.toc-toggle {
-  flex: 0 0 max(24px, calc(24px * var(--ui-scale)));
-  width: max(24px, calc(24px * var(--ui-scale)));
-  height: max(24px, calc(26px * var(--ui-scale)));
-}
-.toc-row a {
-  font-size: calc(12px * var(--ui-scale));
-}
 .toc a[data-level="3"] { font-size: calc(12.5px * var(--ui-scale)); }
 .toc a[data-level="4"] { font-size: calc(12px * var(--ui-scale)); }
 .tip {
