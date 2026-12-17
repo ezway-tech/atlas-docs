@@ -211,6 +211,12 @@ test('collapse is remembered per document, range shared between documents',async
  for(const button of await page.locator('.toc-actions button').all()){const box=await button.boundingBox();expect(box!.width).toBe(36);expect(box!.height).toBe(36);}
  expect(await page.locator('.toc-panel').evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
  await page.screenshot({path:`test-results/toc-compact-${dark?'dark':'light'}.png`});
+ await settings.click();
+ const filters=page.getByRole('group',{name:'Cấp tiêu đề hiển thị trong mục lục'});
+ await expect(filters.getByText('Cấp tiêu đề hiển thị trong mục lục')).toBeVisible();
+ await expect(filters.getByRole('combobox')).toHaveCount(2);
+ await filters.screenshot({path:`test-results/toc-filters-${dark?'dark':'light'}.png`});
+ await page.keyboard.press('Escape');
  }
  await page.getByRole('tab',{name:'Bình luận (0)',exact:true}).click();await expect(settings).toHaveCount(0);
  });

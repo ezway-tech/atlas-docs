@@ -517,6 +517,7 @@ const messages:Messages={
  "toc.expandAll":"Expand all",
  "editor.syncScroll":"Sync scrolling",
  "editor.goSource":"Go to source",
+ "toc.levels":"Heading levels shown in Contents",
  "toc.fromLevel":"From level",
  "toc.toLevel":"To level",
  "toc.navAria":"Document contents",

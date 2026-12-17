@@ -517,6 +517,7 @@ const messages:Messages={
  "toc.expandAll":"Mở tất cả",
  "editor.syncScroll":"Đồng bộ cuộn",
  "editor.goSource":"Đến mã nguồn",
+ "toc.levels":"Cấp tiêu đề hiển thị trong mục lục",
  "toc.fromLevel":"Từ cấp",
  "toc.toLevel":"Đến cấp",
  "toc.navAria":"Mục lục tài liệu",
