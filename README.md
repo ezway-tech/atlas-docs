@@ -14,6 +14,11 @@ Atlas Docs turns local Markdown, API definitions, and structured files into a br
 
 *The Example project (Little Café content). Managed source opens Example or a recent project; new user projects start empty.*
 
+## What's new in 6.6.1
+
+- Select the magnifying glass beside **Topics** to search the project in the same dialog as the top bar. The sidebar no longer opens a separate filter field.
+- Contents settings now explain that the two selectors control which heading levels appear in the table of contents.
+
 ## What's new in 6.6.0
 
 - Build a **Smart Table** in Markdown. Calculate totals with formulas, filter rows and save a view in your browser. Switch from a grid to a calendar, Kanban board or chart without copying the data.

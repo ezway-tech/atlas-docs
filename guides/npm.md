@@ -14,6 +14,11 @@ Atlas Docs turns local Markdown, API definitions, and structured files into a br
 
 *The Example project (Little Café content). Managed installs open Example or a recent project; new user projects start empty.*
 
+## What's new in 6.6.1
+
+- Select the magnifying glass beside **Topics** to search the project in the same dialog as the top bar. The sidebar no longer opens a separate filter field.
+- Contents settings now explain that the two selectors control which heading levels appear in the table of contents.
+
 ## What's new in 6.6.0
 
 - Build a **Smart Table** in Markdown. Calculate totals with formulas, filter rows and save a view in your browser. Switch from a grid to a calendar, Kanban board or chart without copying the data.
@@ -196,7 +201,7 @@ npx atlas-docs@latest --data-dir "/absolute/path/to/library"
 Pin a version when you need to stay on a known release:
 
 ```sh
-npx atlas-docs@6.6.0 --data-dir "/absolute/path/to/library"
+npx atlas-docs@6.6.1 --data-dir "/absolute/path/to/library"
 ```
 
 ### Global install
@@ -230,15 +235,7 @@ All installations use Projects. Source and npm use local project folders; Docker
 
 ## Build and release (maintainers)
 
-From a source checkout:
-
-```sh
-npm run setup
-npm run check:distribution
-npm run package:release
-npm run test:package
-npm run test:upgrade-artifacts
-```
+Use the [release checklist](release.md) for all public builds.
 
 Packaging builds one `dist/atlas-docs-<version>.tgz` and `dist/atlas-docs-<version>.tgz.sha256`.
 Build, test, and publish from your local machine; this repository has no CI workflow.
@@ -248,13 +245,4 @@ Its checksum differs from the original because build-machine paths were removed.
 Packaging and package tests reject artifacts containing personal home paths.
 Local tests verify only the operating system on which you run them.
 
-After the checks pass, publish the tarball (replace `<version>` with the version in
-`app/package.json`; do not publish the private root or app package):
-
-```sh
-npm login
-npm view atlas-docs version
-npm publish ./dist/atlas-docs-<version>.tgz --access public
-```
-
-Then install from the registry into a temporary directory and open a temporary library before tagging the release as done. Docker Hub publishing is separate; see [operations](operations.md#docker-hub-image-end-users).
+Use the same tested tarball for npm and GitHub. Verify the published files and Docker image before announcing the release.

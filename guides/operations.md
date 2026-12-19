@@ -110,7 +110,7 @@ Copy [docker-compose.hub.yml](../docker-compose.hub.yml), then:
 docker compose -f docker-compose.hub.yml up -d
 ```
 
-Open http://127.0.0.1:17430. The default image is `ezwaytechvn/atlas-docs:6.6.0`; override with `ATLAS_DOCS_VERSION`. Override the host port with `ATLAS_DOCS_PORT`. Keep the localhost binding: there is no login on the write API.
+Open http://127.0.0.1:17430. The default image is `ezwaytechvn/atlas-docs:6.6.1`; override with `ATLAS_DOCS_VERSION`. Override the host port with `ATLAS_DOCS_PORT`. Keep the localhost binding: there is no login on the write API.
 
 Projects is the only Docker mode. The standard Compose persists three named volumes: `/libraries` for individual projects (including Example), `/atlas-registry` for the project list and Example identity, and `/upgrade-backups` for schema backups. Preserve all three when recreating or upgrading the container. Never run `docker compose down -v` to update.
 
@@ -150,24 +150,7 @@ Open http://127.0.0.1:3000. Source Compose persists `./libraries`, `./atlas-regi
 
 ### Publish to Docker Hub locally
 
-From the repository root, use PowerShell. Run each step only after the previous step succeeds:
-
-```powershell
-$releaseVersion = (Get-Content app/package.json -Raw | ConvertFrom-Json).version
-$imageName = 'ezwaytechvn/atlas-docs'
-docker build -f app/Dockerfile -t "${imageName}:${releaseVersion}" .
-docker run --rm -p 127.0.0.1:3001:3000 -v ${env:TEMP}/atlas-docs-smoke-libraries:/libraries -v ${env:TEMP}/atlas-docs-smoke-registry:/atlas-registry -v ${env:TEMP}/atlas-docs-smoke-backups:/upgrade-backups "${imageName}:${releaseVersion}"
-```
-
-Open http://127.0.0.1:3001 and check the app, then stop the container with Ctrl+C.
-Publish the checked image:
-
-```powershell
-docker login
-docker push "${imageName}:${releaseVersion}"
-docker tag "${imageName}:${releaseVersion}" "${imageName}:latest"
-docker push "${imageName}:latest"
-```
+Follow the [release checklist](release.md). Build the image and npm tarball together from the same Git snapshot. Never overwrite a published version tag.
 
 Prefer `docker buildx` with `linux/amd64,linux/arm64` when you can test both. Only document architectures you actually verified. There is no CI workflow.
 npm publishing has a separate [local release checklist](npm.md#build-and-release-maintainers).

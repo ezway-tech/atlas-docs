@@ -103,6 +103,7 @@ ${server}`,
       {
         name: 'atlas-docs',
         version: manifest.version,
+        atlasRevision: process.env.ATLAS_RELEASE_REVISION,
         homepage: manifest.homepage,
         funding: manifest.funding,
         description: 'Local project documentation workspace with Markdown, OpenAPI and SQL viewers',
@@ -134,7 +135,7 @@ ${server}`,
   await writeFile(
     path.join(output, 'README.md'),
     (await readFile(path.join(root, 'guides/npm.md'), 'utf8'))
-      .replace(/\((agent-guide|user-guide|operations|architecture|npm)\.md(#[^)]+)?\)/g,
+      .replace(/\((agent-guide|user-guide|operations|architecture|release|npm)\.md(#[^)]+)?\)/g,
         (_, guide, anchor = '') => `(https://github.com/ezway-tech/atlas-docs/blob/v${manifest.version}/guides/${guide}.md${anchor})`),
   );
 
