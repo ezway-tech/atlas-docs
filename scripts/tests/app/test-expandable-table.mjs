@@ -76,11 +76,12 @@ try {
   const first = page.locator('.xt').first();
   const modal = page.locator('.xt-editor');
   const click = (scope, name) => scope.getByRole('button', { name, exact: true }).click();
-  const save = async () => {
+  const tableBar = (target = page, index = 0) => target.locator('.st-end-actions').nth(index);
+  const save = async (index = 0) => {
     const response = page.waitForResponse(
       (r) => r.request().method() === 'PUT' && r.url().includes('/api/docs/'),
     );
-    await click(modal, 'Save');
+    await click(tableBar(page, index), 'Save');
     assert.equal((await response).status(), 200);
     await modal.waitFor({ state: 'hidden' });
   };
@@ -94,9 +95,55 @@ try {
   await page.locator('.expanded-preview .xt').waitFor();
   await page.keyboard.press('Escape');
   await page.locator('.expanded-preview').waitFor({ state: 'hidden' });
+  const editTable = (target, index = 0) => click(target.locator('.st-end-actions').nth(index), 'Edit table');
+  const textCell = first.getByText('ITSM', { exact: true });
+  assert.equal(await first.locator('[draggable=true], .st-select').count(), 0);
+  const writes = [];
+  page.on('request', request => {
+    if (request.method() === 'PUT' && request.url().includes('/api/docs/')) writes.push(request.url());
+  });
+  const copyCell = async () => {
+    await textCell.scrollIntoViewIfNeeded();
+    const range = await textCell.evaluate(el => {
+      const text = document.createRange();
+      text.selectNodeContents(el);
+      const rect = text.getBoundingClientRect();
+      return [rect.left + 1, rect.top + rect.height / 2, rect.right - 1];
+    });
+    await page.mouse.move(range[0], range[1]);
+    await page.mouse.down();
+    await page.mouse.move(range[2], range[1], { steps: 8 });
+    await page.mouse.up();
+    assert.match(await page.evaluate(() => getSelection().toString()), /TS/);
+    await page.keyboard.press('Control+c');
+  };
+  await copyCell();
+  await textCell.dblclick();
+  assert.deepEqual(writes, []);
+  assert.equal(await first.locator('.st-tools input, .xt-edit').count(), 0);
+  await page.evaluate(() => getSelection().removeAllRanges());
+  const expanded = first.locator('tr[data-open=true] .st-control button[aria-expanded]');
+  if (await expanded.count()) await expanded.first().click();
+  await editTable(page);
+  assert.equal(await first.locator('tr[draggable=true], th[draggable=true]').count(), 0);
+  await copyCell();
+  await page.evaluate(() => getSelection().removeAllRanges());
+  assert.deepEqual(writes, []);
+  const rowHandles = first.locator('tbody .st-grip');
+  const colHandles = first.locator('thead .st-grip');
+  const undoMove = async () => click(page.locator('.st-end-actions').first(), 'Undo');
+  await rowHandles.first().dragTo(rowHandles.nth(1));
+  await first.locator('tbody tr').first().getByText('ITSM', { exact: true }).waitFor();
+  await undoMove();
+  await first.locator('tbody tr').first().getByText('HR Portal', { exact: true }).waitFor();
+  await colHandles.first().dragTo(colHandles.nth(1));
+  await first.locator('th[aria-sort]').first().getByText('Module', { exact: true }).waitFor();
+  await undoMove();
+  await first.locator('th[aria-sort]').first().getByText('System', { exact: true }).waitFor();
   const other = await context.newPage();
   await other.goto(page.url());
   await other.locator('.xt').first().waitFor();
+  await editTable(other);
   await other.getByRole('button', { name: 'Add row', exact: true }).first().click();
   await other.locator('.xt-editor').getByLabel('System').fill('Stale draft');
   await click(first, 'System');
@@ -113,26 +160,33 @@ try {
       ['input', '.ui-select-trigger'].map((selector) => el.querySelector(selector).offsetHeight),
     );
   assert.equal(toolbarHeights[0], toolbarHeights[1]);
-  await click(first, 'Edit');
+  await first.locator('.xt-edit').click();
   await modal.getByLabel('Notes').fill('Saved note');
   await click(modal, 'Choose secret');
   await page.getByLabel('Master password', { exact: true }).fill(pass);
   await click(page, 'Unlock');
   await page.locator('.atlas-vault').getByText('Demo login', { exact: true }).click();
   await click(page.locator('.atlas-vault').last(), 'Insert reference');
+  await click(modal, 'Apply');
+  assert.deepEqual(writes, []);
   await save();
+  assert.equal(writes.length, 1);
   const source = await fs.readFile(file, 'utf8');
   assert.ok(source.includes('[[secret:demo]]') && !source.includes('isolated-test'));
   assert.ok(
     (await fs.readdir(path.join(root, 'history/start/expandable-table'))).some((f) => f.endsWith('.md')),
   );
   const conflict = other.waitForResponse((r) => r.request().method() === 'PUT');
-  await click(other.locator('.xt-editor'), 'Save');
+  await click(other.locator('.xt-editor'), 'Apply');
+  await click(tableBar(other), 'Save');
   assert.equal((await conflict).status(), 409);
-  await other.locator('.xt-editor [role=alert]').waitFor();
+  await other.locator('.xt [role=alert]').waitFor();
   assert.equal(await fs.readFile(file, 'utf8'), source);
+  await other.locator('.xt').first().getByText('Stale draft').waitFor();
+  await click(tableBar(other), 'Cancel');
   await other.close();
   await page.reload();
+  await editTable(page);
   await first.getByText('ITSM', { exact: true }).click();
   await first.getByText('Saved note').waitFor();
   await page.getByRole('button', { name: 'Edit rows', exact: true }).first().click();
@@ -180,25 +234,31 @@ try {
   await modal.getByLabel('System').nth(1).fill('New ITSM');
   await click(modal, 'Add row');
   await modal.getByLabel('System').last().fill('Extra');
-  await save();
+  await click(modal, 'Apply');
   await first.getByText('New HR').waitFor();
   await first.getByText('New ITSM').waitFor();
   await first.getByText('Extra').click();
-  await click(first, 'Delete');
+  await first.locator('tr.xt-summary').filter({ hasText: 'Extra' }).locator('xpath=following-sibling::tr[1]').locator('.xt-delete').click();
   await click(modal, 'Delete');
   await first.getByText('Extra').waitFor({ state: 'detached' });
   await page.setViewportSize({ width: 390, height: 820 });
   await page.getByRole('button', { name: 'Add row', exact: true }).first().click();
   await modal.getByLabel('System').fill('Mobile');
-  await save();
+  await click(modal, 'Apply');
   await first.getByText('Mobile').waitFor();
   await page.setViewportSize({ width: 1280, height: 860 });
-  const more = page.locator('.st-end-actions').first().getByRole('button', { name: 'More', exact: true });
+  const more = first.locator('.st-table-actions [aria-haspopup=menu]');
   await more.press('Enter');
-  await first.locator('.st-panel').waitFor();
+  const menuItem = name => page.getByRole('menuitem', { name, exact: true });
+  await menuItem('Paste').waitFor();
   assert.equal(await more.getAttribute('aria-expanded'), 'true');
+  await page.keyboard.press('Escape');
+  await menuItem('Paste').waitFor({state:'hidden'});
   await more.press('Space');
-  await first.locator('.st-panel').waitFor({ state: 'hidden' });
+  const picker = page.waitForEvent('filechooser');
+  await menuItem('Import CSV / TSV').click();
+  await (await picker).setFiles([]);
+  await page.getByRole('menu').waitFor({state:'hidden'});
   assert.equal(await more.getAttribute('aria-expanded'), 'false');
   await page.getByRole('button', { name: 'Configure table', exact: true }).first().click();
   await capture('config', modal);
@@ -224,7 +284,7 @@ try {
   });
   await page.setViewportSize({ width: 1280, height: 860 });
   await modal.getByLabel('Name', { exact: true }).first().fill('Application');
-  await save();
+  await click(modal, 'Apply');
   await click(first, 'Application');
   await page.getByRole('button', { name: 'Edit rows', exact: true }).first().click();
   await modal.getByLabel('Application').first().fill('Cancel me');
@@ -232,6 +292,8 @@ try {
   await page.locator('.ui-confirm .danger').click();
   await modal.waitFor({ state: 'hidden' });
   assert.ok(!(await fs.readFile(file, 'utf8')).includes('Cancel me'));
+  await save();
+  await page.locator('.st-end-actions').first().getByRole('button', {name:'Edit table'}).waitFor();
   await click(page, 'Edit');
   await click(page, 'Smart Table');
   await modal.getByLabel('Smart Table', { exact: true }).fill('Created table');
@@ -275,7 +337,7 @@ try {
   const sales = cards.nth(1);
   const checkPanels = async (size) => {
     for (const [key, name] of Object.entries({
-      columns: /^Columns /, filter: 'Search & filter', sort: 'Sort', more: 'More',
+      columns: /^Columns /, filter: 'Search & filter', sort: 'Sort',
     })) {
       const trigger = sales.getByRole('button', { name, exact: true });
       await trigger.click();
@@ -291,6 +353,20 @@ try {
       await trigger.click();
       await panel.waitFor({ state: 'hidden' });
     }
+    const tools = sales.locator('.st-toolbar');
+    assert.ok(await tools.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+    const more = tools.getByRole('button', { name: 'More' });
+    await more.click();
+    assert.equal(await menuItem('Paste').count(), 0);
+    await capture(size + '-more', page.getByRole('menu'));
+    await menuItem('Saved views').click();
+    const views = sales.locator('.st-panel');
+    await views.getByRole('textbox').fill('Test view');
+    await click(views, 'Save');
+    await click(views, 'Test view');
+    await click(views, 'Delete');
+    await click(views, 'Close');
+    await views.waitFor({ state: 'hidden' });
   };
   await checkPanels('wide');
   const lanes = cards.locator('.st-lanes').first();
@@ -336,6 +412,7 @@ try {
     }
     await capture('mode-' + choices.indexOf(choice), sales);
   }
+  await editTable(page, 1);
   await click(cards.nth(1), 'Configure table');
   await capture('config-sales', modal);
   await page.keyboard.press('Escape');
@@ -358,6 +435,8 @@ try {
     offsets.filter(([, delta]) => Math.abs(delta) > 1),
     [],
   );
+  await click(tableBar(page, 1), 'Cancel');
+  await editTable(page);
   await smart.first().getByRole('checkbox', { name: '#1' }).check();
   const allRows = smart.first().getByRole('checkbox', { name: 'Select all rows on this page' });
   assert.ok(await allRows.evaluate((el) => el.indeterminate));
@@ -389,24 +468,48 @@ try {
     .nth(2)
     .getByText(/Revenue\s*102/)
     .waitFor();
-  await smart.nth(1).getByText('12', { exact: true }).dblclick();
-  await smart.nth(1).getByLabel('Units', { exact: true }).fill('13');
-  await smart.nth(1).getByLabel('Units', { exact: true }).press('Enter');
-  await smart
-    .nth(2)
-    .getByText(/Revenue\s*106/)
-    .waitFor();
-  await click(smart.nth(1), 'Undo');
-  await smart
-    .nth(2)
-    .getByText(/Revenue\s*102/)
-    .waitFor();
+  for (let i = 0; i < 4; i++) {
+    await allRows.check();
+    await click(smart.first(), 'Duplicate');
+  }
+  const pager = smart.first().locator('.st-pager');
+  await pager.getByRole('combobox', { name: 'Rows per page' }).click();
+  await page.getByRole('option', { name: '25', exact: true }).click();
+  await click(pager, 'Next page');
+  assert.match(await pager.innerText(), /2\s*\/\s*2/);
+  await click(tableBar(), 'Cancel');
+  await editTable(page, 1);
+  const changeUnits = async () => {
+    await smart.nth(1).getByText('12', { exact: true }).dblclick();
+    await smart.nth(1).getByLabel('Units', { exact: true }).fill('13');
+    await smart.nth(1).getByLabel('Units', { exact: true }).press('Enter');
+    await smart.nth(1).getByText('13', { exact: true }).waitFor();
+  };
+  const priorWrites = writes.length;
+  await changeUnits();
+  await click(tableBar(page, 1), 'Undo');
+  await changeUnits();
+  await click(tableBar(page, 1), 'Cancel');
+  await smart.nth(1).getByText('12', { exact: true }).waitFor();
+  assert.equal(writes.length, priorWrites);
+  await editTable(page, 1);
+  await changeUnits();
+  const saveButton = tableBar(page, 1).getByRole('button', { name: 'Save', exact: true });
+  await saveButton.scrollIntoViewIfNeeded();
+  const beforeSave = (await cards.nth(1).boundingBox()).y;
+  await save(1);
+  await smart.nth(2).getByText(/Revenue\s*106/).waitFor();
+  const afterSave = (await cards.nth(1).boundingBox()).y;
+  assert.ok(Math.abs(afterSave - beforeSave) < 5, JSON.stringify({ beforeSave, afterSave }));
+  assert.equal(await smart.nth(1).locator('[draggable=true], .st-select').count(), 0);
   await page.goto(origin + '/docs/start/explore');
   const example = page.locator('.xt').first();
+  await editTable(page);
   await example.getByText('Headings and table of contents', { exact: true }).dblclick();
   await example.getByLabel('Feature', { exact: true }).fill('New topic');
   await example.getByLabel('Feature', { exact: true }).press('Enter');
   await example.getByText('New topic', { exact: true }).waitFor();
+  await save();
   const updated = await fs.readFile(path.join(root, 'docs/start/explore.md'), 'utf8');
   assert.ok(updated.includes('[Latte recipe](../menu/latte.md)'));
   await example.getByRole('link', { name: 'Latte recipe' }).waitFor();
@@ -414,11 +517,14 @@ try {
   await page.getByText('sales.csv', { exact: true }).first().click();
   await page.getByRole('button', { name: 'Smart Table', exact: true }).first().click();
   const csv = page.locator('.xt').first();
+  await editTable(page);
   await csv.getByText('Latte', { exact: true }).first().dblclick();
   const input = csv.getByLabel('drink', { exact: true });
   await input.fill('Flat white');
   await input.press('Enter');
   await csv.getByText('Flat white', { exact: true }).waitFor();
+  await click(tableBar(), 'Save');
+  await tableBar().getByRole('button', { name: 'Edit table' }).waitFor();
   assert.match(
     await fs.readFile(path.join(root, 'uploads/cafe0001-0000-4000-8000-000000000006.csv'), 'utf8'),
     /Friday,Flat white,6,24/,

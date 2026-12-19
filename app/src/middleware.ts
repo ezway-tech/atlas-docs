@@ -16,6 +16,6 @@ export function middleware(req:NextRequest){
 }
 
 export const config={
- // Encrypted vault restores may exceed the middleware body buffer. The API handles its own errors.
- matcher:['/((?!api/secrets$|_next/static|_next/image|favicon\\.ico|favicon\\.svg).*)'],
+ // ZIP and encrypted vault restores may exceed the middleware body buffer. The API handles its own errors.
+ matcher:['/((?!api/backup$|api/secrets$|_next/static|_next/image|favicon\\.ico|favicon\\.svg).*)'],
 };

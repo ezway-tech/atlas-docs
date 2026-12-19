@@ -4,7 +4,7 @@ export const HISTORY_DEFAULTS={maxCount:50,maxBytes:10*1024*1024};
 export const HISTORY_CEILING={maxCount:500,maxBytes:64*1024*1024};
 
 export type HistoryLimits={maxCount:number;maxBytes:number};
-export type RevisionSize={name:string;size:number};
+export type RevisionSize={pinned?:boolean;name:string;size:number};
 
 function finiteInt(n:unknown):n is number{return typeof n==='number'&&Number.isInteger(n)&&n>=1;}
 
@@ -30,7 +30,7 @@ export function selectHistoryPrune(newestFirst:RevisionSize[],limits:HistoryLimi
  const remove:string[]=[];
  for(let i=newestFirst.length-1;i>=0&&(count>limits.maxCount||total>limits.maxBytes);i--){
   const item=newestFirst[i];
-  if(protect&&item.name===protect)continue;
+  if(item.pinned||protect&&item.name===protect)continue;
   remove.push(item.name);total-=item.size;count--;
  }
  return {remove,kept:count,bytes:total,overCount:Math.max(0,count-limits.maxCount),overBytes:Math.max(0,total-limits.maxBytes)};

@@ -8,7 +8,7 @@ import {ViewDocument,BlockView,useViewState} from './ViewMemory';
 import {indexPreviews,type Inventory} from '@/lib/preview-views';
 import TableChart from './TableChart';
 import {readData} from '@/lib/table-chart';
-import SmartTable from './SmartTable';
+import SmartTable, { TableDraftScope, type TablePosition } from './SmartTable';
 import {scanTables} from '../lib/smart-codec.mjs';
 import {validTable,type TableData} from '../lib/expandable-table';
 import ReadingTable from './ReadingTable';
@@ -228,9 +228,13 @@ export default function Markdown({saveTable,content,docId,viewScope,comments=[],
   const {t}=useLocale();
   const annotations=React.useMemo(()=>({comments,activeId,onComment,findBlock}),[comments,activeId,onComment,findBlock]);
   // Search and comment updates must not replace embedded frames or editors.
-  const undo=React.useRef<{id:string;before:string;after:string;line:number}[]>([]);
+  const resume=useRef<{id:string;content:string;line:number;position:TablePosition} | undefined>(undefined);
   const blocks=React.useMemo<Inventory>(()=>new Map(),[content,docId]);
+  useEffect(()=>{
+    if(resume.current?.content===content)resume.current=undefined;
+  },[content]);
   const tree=React.useMemo(()=>{
+    const saved=resume.current;
     const remember=(render:(props:any)=>React.ReactNode)=>function Embedded(props:any){
       const pos=props.node?.position;
       const block=<BlockView offset={pos?.start.offset}>{render(props)}</BlockView>;
@@ -244,15 +248,16 @@ export default function Markdown({saveTable,content,docId,viewScope,comments=[],
       if(!block)return null;
       const elements=(nodes:React.ReactNode)=>React.Children.toArray(nodes).filter(React.isValidElement) as React.ReactElement<{children:React.ReactNode}>[];
       const rendered=elements(children).filter(s=>s.type==='tbody').flatMap(s=>elements(s.props.children).map(r=>elements(r.props.children).map(c=>c.props.children)));
-      const last=undo.current.at(-1);
-      const revert=saveTable&&last?.id===docId&&last.after===content&&last.line===line?async()=>{
-       undo.current.pop();try{await saveTable(last.before)}catch(e){undo.current.push(last);throw e}
-      }:undefined;
-      return <SmartTable sourceLine={block.kind==='table'?line:undefined} data={block.data as TableData} tables={tables} rendered={rendered} revert={revert} save={saveTable?async next=>{
+      const position=saved?.id===docId&&saved.content===content&&saved.line===line?saved.position:undefined;
+      const persist=async(body:string,position:TablePosition)=>{
+       const previous=resume.current;
+       resume.current={id:docId,content:body,line,position};
+       try{await saveTable!(body)}catch(e){resume.current=previous;throw e}
+      };
+      return <SmartTable resume={position} sourceLine={block.kind==='table'?line:undefined} data={block.data as TableData} tables={tables} rendered={rendered} save={saveTable?async (next,position)=>{
        const after=block.replace(next);
        if(after===content)return;
-       undo.current=[...undo.current.slice(-9),{id:docId,before:content,after,line}];
-       try{await saveTable(after)}catch(e){undo.current.pop();throw e}
+       await persist(after,position);
       }:undefined}/>;
     }
     const components={
@@ -305,6 +310,6 @@ export default function Markdown({saveTable,content,docId,viewScope,comments=[],
     return <ReactMarkdown remarkPlugins={[remarkGfm]} rehypePlugins={[rehypeSlug,indexPreviews(blocks),secretReferences]} components={components}>{wiki}</ReactMarkdown>;
   },[blocks,content,docId,dark,t,saveTable]);
   return <article className="markdown-body"><ViewDocument scope={viewScope} doc={docId} blocks={blocks}>
-    <AnnotationContext.Provider value={annotations}>{tree}</AnnotationContext.Provider>
+    <AnnotationContext.Provider value={annotations}><TableDraftScope>{tree}</TableDraftScope></AnnotationContext.Provider>
   </ViewDocument></article>;
 }

@@ -19,6 +19,8 @@
 }
 .st .xt-toolbar .ui-select-trigger {
   width: 100%;
+  padding-inline: 8px;
+  gap: 4px;
 }
 .st-panel {
   padding: 10px 12px;
@@ -53,9 +55,36 @@
 .st .xt-scroll {
   margin-top: 0;
 }
-.st .xt-toolbar + .xt-scroll,
-.st .xt-toolbar {
+.st-toolbar {
+  container: table-header / inline-size;
+  font-size: calc(14px * var(--ui-scale));
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 16px;
   margin-bottom: 10px;
+}
+.st-toolbar .xt-toolbar {
+  flex: 1 1 19em;
+  min-width: 0;
+  max-width: 40em;
+  --xt-control: calc(34px * var(--ui-scale));
+}
+.st-toolbar .st-table-actions {
+  flex: 0 1 auto;
+  gap: 4px;
+}
+.st-table-actions .table-action:nth-child(4) {
+  margin-inline-start: 6px;
+}
+.st-end-actions:empty { display: none; }
+@container table-header (max-width: 32em) {
+  .st-toolbar .xt-toolbar { max-width: none; }
+  .st-toolbar .st-table-actions {
+    flex: 1 1 100%;
+    justify-content: flex-start;
+  }
+  .st-table-actions [aria-haspopup="menu"] { margin-inline-start: auto; }
 }
 .markdown-body .st :is(th, td):is(.st-control, .st-select) {
   width: calc(38px * var(--ui-scale));
@@ -71,6 +100,24 @@
 }
 .st .xt-scroll table {
   font-size: calc(14px * var(--ui-scale));
+}
+.st .xt-scroll .st-grip {
+  vertical-align: middle;
+  color: var(--muted);
+  user-select: none;
+}
+.st .xt-scroll .st-grip:enabled {
+  cursor: grab;
+}
+.st .xt-scroll .st-grip:enabled:active {
+  cursor: grabbing;
+}
+.st .xt-scroll .st-grip:is(:hover, :focus-visible) {
+  color: var(--accent);
+  background: var(--accentsoft);
+}
+.st .xt-scroll th .st-grip {
+  margin-inline-end: 4px;
 }
 .st .xt-scroll th .xt-sort {
   vertical-align: middle;
@@ -400,6 +447,10 @@
 }
 .st-end-actions {
   display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 2px;
+  max-width: 100%;
   align-items: center;
   border-inline-start: 1px solid var(--line);
   padding-inline-start: 4px;

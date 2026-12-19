@@ -57,6 +57,7 @@ export function InsertTable({ insert }: { insert: Save }) {
 
 export type Mode = 'config' | 'batch' | 'add' | 'edit' | 'delete';
 export function Editor({
+  draft = false,
   tables = [],
   initial,
   mode,
@@ -64,6 +65,7 @@ export function Editor({
   save,
   close,
 }: {
+  draft?: boolean;
   tables?: TableData[];
   initial: TableData;
   mode: Mode;
@@ -435,7 +437,7 @@ export function Editor({
             disabled={busy}
             onClick={() => commit(mode === 'delete' ? remove(id!) : data)}
           >
-            {t(mode === 'delete' ? 'common.delete' : 'common.save')}
+            {t(mode === 'delete' ? 'common.delete' : draft ? 'common.apply' : 'common.save')}
           </Button>
         </footer>
         {confirm && (

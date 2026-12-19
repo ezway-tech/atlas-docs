@@ -32,7 +32,13 @@ try{
  assert.throws(()=>validateAsset({name:'limit.txt',type:'text/plain',size:MAX_ASSET_SIZE+1}));
  const large=await upload('limit.txt','text/plain',Buffer.alloc(MAX_ASSET_SIZE,65));assert.equal(large.status,200,await large.clone().text());const largeAsset=await large.json();
  assert.equal((await upload('too-large.txt','text/plain',Buffer.alloc(MAX_ASSET_SIZE+1,65))).status,400);
- await fetch(origin+'/api/media/'+largeAsset.id,{method:'DELETE'});
+ const deleted=await fetch(origin+'/api/media/'+largeAsset.id,{method:'DELETE'});
+ assert.ok(deleted.ok);
+ const [item]=await (await fetch(origin+'/api/storage/trash')).json();
+ assert.equal(item.name,'limit.txt');
+ const recovered=await json('/api/storage/trash','POST',{id:item.id});
+ assert.ok(recovered.ok);
+ assert.equal((await upload('more.txt','text/plain',Buffer.alloc(3*1024*1024,65))).status,200);
  const photo=assets.find(a=>a.mimeType==='image/png'),text=assets.find(a=>a.filename.endsWith('.txt')),video=assets.find(a=>a.mimeType==='video/mp4');
  const editedForm=new FormData();editedForm.set('file',new File([png],'original-edited.png',{type:'image/png'}));editedForm.set('alt','Chú thích giữ nguyên');
  const copiedResponse=await fetch(origin+'/api/media',{method:'POST',body:editedForm});assert.equal(copiedResponse.status,200);const copied=await copiedResponse.json();assert.notEqual(copied.id,photo.id);assert.equal(copied.alt,'Chú thích giữ nguyên');assert.equal(copied.filename,'original-edited.png');assert.equal(photo.source,'upload');assert.equal(copied.source,'upload');
@@ -61,12 +67,19 @@ try{
  const textUsage=await (await fetch(origin+'/api/media/'+text.id+'/usage')).json();assert.equal(textUsage.docs.length,1);
  const backup=await fetch(origin+'/api/backup');assert.equal(backup.status,200);const zip=await backup.arrayBuffer();
  await server(restoreRoot,port+1);
+ assert.ok(zip.byteLength>51*1024*1024);
+ const preview=await fetch(`http://127.0.0.1:${port+1}/api/backup?preview=1`,{method:'POST',headers:{'Content-Type':'application/zip'},body:Buffer.from(zip)});
+ assert.equal(preview.status,200,await preview.clone().text());
+ assert.ok((await preview.json()).uncompressedBytes>51*1024*1024);
  const restored=await fetch(`http://127.0.0.1:${port+1}/api/backup`,{method:'POST',headers:{'Content-Type':'application/zip'},body:Buffer.from(zip)});assert.equal(restored.status,200,await restored.clone().text());
  assert.deepEqual(await (await fetch(`http://127.0.0.1:${port+1}/api/media`)).json(),await (await fetch(origin+'/api/media')).json());
  assert.deepEqual(Buffer.from(await (await fetch(`http://127.0.0.1:${port+1}/api/media/${photo.id}`)).arrayBuffer()),png);
  await fetch(origin+'/api/media/'+photo.id,{method:'DELETE'});assert.equal((await (await fetch(origin+'/api/folders')).json())[0].imageId,null);
  assert.equal((await fetch(origin+'/api/media/'+photo.id)).status,404);
- console.log('PASS: formats, MIME, 50 MB boundary, original bytes, rename, download, Range, image replacement, covers, usage, delete and backup round-trip');
+ const [entry]=await (await fetch(origin+'/api/storage/trash')).json();
+ assert.ok((await json('/api/storage/trash','POST',{id:entry.id})).ok);
+ assert.equal((await (await fetch(origin+'/api/folders')).json())[0].imageId,photo.id);
+ console.log('PASS: 53 MiB HTTP preview and restore, trash recovery, formats, MIME, 50 MB boundary, original bytes, rename, download, Range, image replacement, covers, usage, delete and backup round-trip');
  if(process.argv.includes('--serve')){console.log('UI fixture: '+origin+'/media');await new Promise(resolve=>{process.once('SIGINT',resolve);process.once('SIGTERM',resolve);});}
 }finally{
  for(const child of children){if(child.exitCode===null){child.kill();await new Promise(resolve=>child.once('exit',resolve));}}

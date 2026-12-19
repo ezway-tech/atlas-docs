@@ -85,6 +85,11 @@ try{
  await assert.rejects(()=>backup.exportZip({limits:{...huge,maxZipBytes:1}}),/ZIP/i);
  const exported=await backup.exportZip({limits:{...huge,maxDataFiles:listed.length,maxUncompressedBytes:bytes}});
  assert.equal(exported.files,listed.length);
+ const preview=await backup.previewZip(exported.file);
+ assert.equal(preview.uncompressedBytes,bytes);
+ assert.equal(preview.files,listed.length);
+ assert.equal(preview.empty,false);
+ assert.ok(preview.paths.includes('db.json'));
  const zipCopy=path.join(zips,'round.zip');
  await writeFile(zipCopy,await readFile(exported.file));
  await exported.cleanup();
@@ -107,6 +112,14 @@ try{
  boot(fresh);
  const failed=spawnSync(process.execPath,['--experimental-strip-types','../scripts/tests/app/test-backup.mjs','fail',fresh,zipCopy,JSON.stringify(huge)],{cwd:app,env:{...process.env,DATA_DIR:fresh},encoding:'utf8'});
  assert.equal(failed.status,0,failed.stderr||failed.stdout);
+ const journal=await loadTs('src/lib/import-journal.ts');
+ const originalDb=await readFile(path.join(root,'db.json'));
+ const stage=await mkdtemp(path.join(root,'.atlas-import-'));
+ await journal.writeImportJournal({status:'preparing',stage,zip:null,previousDb:null,removed:[],committed:[]});
+ const {rename}=await import('node:fs/promises');
+ await rename(path.join(root,'db.json'),path.join(root,'.db.json.import-previous'));
+ await journal.recoverInterruptedImport();
+ assert.deepEqual(await readFile(path.join(root,'db.json')),originalDb);
  console.log('PASS: backup policy and safe import');
 }finally{
  await rm(root,{recursive:true,force:true});

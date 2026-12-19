@@ -15,6 +15,7 @@
     "test:viewers": "node ../scripts/tests/app/test-artifact-viewers.mjs",
     "test:storage": "node ../scripts/tests/app/test-storage.mjs && node ../scripts/tests/app/test-folder-depth.mjs && node ../scripts/tests/app/test-ignore.mjs",
     "test:backup": "node --experimental-strip-types ../scripts/tests/app/test-backup.mjs",
+    "test:maintenance": "node ../scripts/tests/app/test-maintenance.mjs",
     "test:backup-load": "node --experimental-strip-types ../scripts/tests/app/test-backup-load.mjs",
     "test:storage-stats": "node --experimental-strip-types ../scripts/tests/app/test-storage-stats.mjs",
     "test:references": "node --experimental-strip-types ../scripts/tests/app/test-references.mjs",

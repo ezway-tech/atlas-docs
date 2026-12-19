@@ -79,5 +79,25 @@ try{
  const afterBackup=await store.readDB();
  assert.equal(afterBackup.settings.history.maxCount,7);
  assert.equal(afterBackup.settings.backup.maxDataFiles,11);
+ const pinned=(await readdir(dir)).filter(n=>n.endsWith('.md')).sort()[0];
+ await store.pinVersion(doc,pinned,true);
+ await store.writeDB(d=>{d.settings.history={maxCount:1,maxBytes:1024*1024};});
+ await store.saveDoc(doc,body('test pinned'));
+ assert.ok((await readdir(dir)).includes(pinned));
+ await store.pinVersion(doc,pinned,false);
+ await store.saveDoc(doc,body('test unpinned'));
+ assert.ok(!(await readdir(dir)).includes(pinned));
+ const trash=await loadTs('src/lib/trash.ts');
+ await store.deleteDoc(doc);
+ const deleted=(await trash.trashList()).find(e=>e.name===doc);
+ assert.ok(deleted);
+ await trash.restoreTrash(deleted.id);
+ assert.ok((await store.getDoc(doc)).raw.includes('test unpinned'));
+ assert.ok((await readdir(dir)).some(n=>n.endsWith('.md')));
+ await store.createFolder('','Empty',null);
+ await store.deleteFolder('empty');
+ const folder=(await trash.trashList()).find(e=>e.name==='empty');
+ await trash.restoreTrash(folder.id);
+ assert.ok((await readdir(path.join(root,'docs'))).includes('empty'));
  console.log('PASS: history policy');
 }finally{await rm(root,{recursive:true,force:true});await rm(restored,{recursive:true,force:true});}

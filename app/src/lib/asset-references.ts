@@ -1,8 +1,10 @@
-import {lstat,readdir,readFile,rm} from 'node:fs/promises';
+import {trashTemp,trashAsset} from './trash';
+import {lstat,readdir,readFile} from 'node:fs/promises';
 import {projectIgnore} from '../library/project-ignore.mjs';
 import path from 'node:path';
+import {createReadStream} from 'node:fs';
 import {createHash} from 'node:crypto';
-import {ROOT,docsRoot,historyRoot,uploadsRoot,REV_FILE,listActiveTemps,readDB,readLibrary,writeDB,withLibraryLock,invalidateLibrary} from './store';
+import {ROOT,docsRoot,historyRoot,uploadsRoot,REV_FILE,listActiveTemps,listFolders,readDB,readLibrary,withLibraryLock} from './store';
 import {invalidateStorageStats} from './storage-stats';
 import {AppError} from './i18n/errors';
 
@@ -12,14 +14,14 @@ const READS=8;
 
 export type MediaUsage={folders:{path:string;title:string}[];docs:{id:string;title:string}[];comments:{id:string;docId:string}[];history:{docId:string;version:string}[];uncertain:boolean};
 export type CleanupCandidate={id:string;kind:'asset'|'temp';group:'history'|'unreferenced'|'temp';size:number;mtimeMs:number;reason:string;filename?:string;recent?:boolean};
-export type CleanupReport={scannedAt:string;uncertain:boolean;candidates:CleanupCandidate[];orphans:{name:string;bytes:number}[];missing:{id:string;filename:string}[]};
+export type CleanupReport={duplicates:string[][];empty:string[];broken:string[];largest:{name:string;size:number}[];scannedAt:string;uncertain:boolean;candidates:CleanupCandidate[];orphans:{name:string;bytes:number}[];missing:{id:string;filename:string}[]};
 
 type Found={current:Set<string>;history:Map<string,{docId:string;version:string}[]>;uncertain:boolean};
 
 function note(text:string,found:Found,onId:(id:string)=>void){
  const rx=/\/api\/media\/([^)\s"'<>]*)/g;let match:RegExpExecArray|null;
  while((match=rx.exec(text))){
-  const token=decodeURIComponent(match[1].split('?')[0].split('#')[0]);
+  let token:string;try{token=decodeURIComponent(match[1].split('?')[0].split('#')[0]);}catch{found.uncertain=true;continue;}
   if(UUID.test(token))onId(token.toLowerCase());
   else found.uncertain=true;
  }
@@ -83,8 +85,60 @@ export async function referencedMedia(){
 
 let preview:{at:string;rows:Map<string,CleanupCandidate&{storedName?:string;abs?:string}>}|null=null;
 
+const drafts=new Map<string,number>();
+export function protectDraft(ids:unknown){
+ if(!Array.isArray(ids))throw new AppError('errors.cleanup.invalidIdList');
+ const now=Date.now();
+ for(const [id,until] of drafts)if(until<=now)drafts.delete(id);
+ for(const id of ids)if(typeof id==='string'&&UUID.test(id))drafts.set(id.toLowerCase(),now+5*60000);
+ return {ok:true};
+}
+async function diagnostics(found:Found){
+ const [lib,db]=await Promise.all([readLibrary(),readDB()]);
+ const assets=new Set(db.assets.map(a=>a.id.toLowerCase()));
+ const broken=[...new Set([...found.current,...found.history.keys()])].filter(id=>!assets.has(id)).map(id=>'/api/media/'+id);
+ const ids=new Set(lib.docs.map(d=>d.id));
+ const largest=lib.docs.map(d=>({name:d.id,size:Buffer.byteLength(d.raw||d.content||'')}));
+ for(const doc of lib.docs){
+  const raw=(doc.content||'').replace(/\x60{3}[\s\S]*?\x60{3}/g,'');
+  for(const m of raw.matchAll(/\[\[([^\]]+)\]\]|\]\(([^)\s]+)\)/g)){
+   const href=(m[1]||m[2]).split(/[?#]/)[0];
+   if(!href||/^[a-z]+:|^\/\//i.test(href)||(!m[1]&&!/\.md$|^\/docs\//i.test(href)))continue;
+   let target:string;
+   try{target=decodeURIComponent(href).replace(/\.md$/i,'');}catch{broken.push(doc.id+' → '+href);continue;}
+   const rel=target.startsWith('/')?target.replace(/^\/(docs\/)?/,''):path.posix.join(path.posix.dirname(doc.id),target);
+   if(!ids.has(target)&&!ids.has(rel))broken.push(doc.id+' → '+href);
+  }
+ }
+ const empty:string[]=[];
+ for(const f of await listFolders()){
+  const dir=path.join(docsRoot,f.path);
+  if(!(await lstat(dir)).isSymbolicLink()&&!(await readdir(dir)).length)empty.push(f.path);
+ }
+ const sizes=new Map<number,typeof db.assets>();
+ for(const a of db.assets){
+  if(path.basename(a.storedName)!==a.storedName){found.uncertain=true;continue;}
+  const s=await lstat(path.join(uploadsRoot,a.storedName)).catch(()=>null);
+  if(!s?.isFile())continue;
+  largest.push({name:a.filename,size:s.size});
+  if(s.size!==a.size)broken.push(a.filename+' ('+a.size+' B ≠ '+s.size+' B)');
+  const group=sizes.get(s.size)||[];group.push(a);sizes.set(s.size,group);
+ }
+ const groups=new Map<string,string[]>();
+ for(const group of sizes.values())if(group.length>1)for(const a of group){
+  try{
+   const hash=createHash('sha256');
+   for await(const chunk of createReadStream(path.join(uploadsRoot,a.storedName)))hash.update(chunk);
+   const key=hash.digest('hex'),names=groups.get(key)||[];
+   names.push(a.filename);groups.set(key,names);
+  }catch{found.uncertain=true;}
+ }
+ return {largest:largest.sort((a,b)=>b.size-a.size).slice(0,10),empty,broken,duplicates:[...groups.values()].filter(names=>names.length>1)};
+}
+
 export async function scanCleanup():Promise<CleanupReport>{
  const [found,db]=await Promise.all([collectReferences(),readDB()]);
+ const health=await diagnostics(found);
  const rows=new Map<string,CleanupCandidate&{storedName?:string;abs?:string}>();
  const missing:{id:string;filename:string}[]=[];
  const known=new Set<string>();
@@ -100,7 +154,7 @@ export async function scanCleanup():Promise<CleanupReport>{
   if(found.uncertain&&!history)continue;
   const group=history?'history':'unreferenced';
   const reason=group==='history'?'storage.cleanup.reason.usedInHistory':'storage.cleanup.reason.unreferencedMaybeKeep';
-  rows.set(id,{id:asset.id,kind:'asset',group,size:info.size,mtimeMs:info.mtimeMs,reason,filename:asset.filename,recent:Date.parse(asset.createdAt)>=recentCut,storedName:asset.storedName});
+  rows.set(id,{id:asset.id,kind:'asset',group,size:info.size,mtimeMs:info.mtimeMs,reason,filename:asset.filename,recent:!(Date.parse(asset.createdAt)<recentCut)||(drafts.get(id)||0)>Date.now(),storedName:asset.storedName});
  }
  const orphans:{name:string;bytes:number}[]=[];
  let uploadNames:string[]=[];
@@ -125,8 +179,9 @@ export async function scanCleanup():Promise<CleanupReport>{
  });
  const at=new Date().toISOString();
  preview={at,rows};
+ if(found.uncertain)for(const [id,row] of rows)if(row.group==="unreferenced")rows.delete(id);
  const candidates=[...rows.values()].map(({storedName:_s,abs:_a,...item})=>item);
- return {scannedAt:at,uncertain:found.uncertain,candidates,orphans,missing};
+ return {...health,scannedAt:at,uncertain:found.uncertain,candidates,orphans,missing};
 }
 
 async function walkTemps(dir:string,rules:Awaited<ReturnType<typeof projectIgnore>>,fn:(abs:string)=>Promise<void>){
@@ -143,8 +198,10 @@ async function walkTemps(dir:string,rules:Awaited<ReturnType<typeof projectIgnor
 export async function applyCleanup(scannedAt:string,ids:unknown){
  if(!preview||preview.at!==scannedAt)throw new AppError('errors.cleanup.previewStale');
  if(!Array.isArray(ids)||ids.some(id=>typeof id!=='string')||new Set(ids).size!==ids.length)throw new AppError('errors.cleanup.invalidIdList');
+ const snapshot=preview;
  const chosen=ids as string[];
  return withLibraryLock(async()=>{
+  if(snapshot!==preview)throw new AppError("errors.cleanup.previewStale");
   const found=await collectReferences();
   const db=await readDB();
   const deleted:string[]=[];
@@ -153,7 +210,7 @@ export async function applyCleanup(scannedAt:string,ids:unknown){
   const planned:{id:string;abs:string;assetId?:string;size:number}[]=[];
   const rules=await projectIgnore(ROOT);
   for(const id of chosen){
-   const row=id.startsWith('temp:')?preview!.rows.get(id):preview!.rows.get(id.toLowerCase());
+   const row=id.startsWith('temp:')?snapshot.rows.get(id):snapshot.rows.get(id.toLowerCase());
    if(!row){failed.push({id,error:'errors.cleanup.notInPreview'});continue;}
    if(row.group==='history'){skipped.push({id,reason:'storage.cleanup.reason.usedInHistory'});continue;}
    if(row.kind==='temp'){
@@ -166,24 +223,20 @@ export async function applyCleanup(scannedAt:string,ids:unknown){
    const asset=db.assets.find(item=>item.id.toLowerCase()===row.id.toLowerCase());
    if(!asset){failed.push({id,error:'errors.cleanup.recordGone'});continue;}
    const key=asset.id.toLowerCase();
-   if(found.current.has(key)||found.history.has(key)||found.uncertain){skipped.push({id,reason:found.history.has(key)&&!found.current.has(key)?'storage.cleanup.reason.usedInHistory':'storage.cleanup.reason.inUseOrUncertain'});continue;}
+   if((drafts.get(key)||0)>Date.now()||row.recent||asset.storedName!==row.storedName||found.current.has(key)||found.history.has(key)||found.uncertain){skipped.push({id,reason:found.history.has(key)&&!found.current.has(key)?'storage.cleanup.reason.usedInHistory':'storage.cleanup.reason.inUseOrUncertain'});continue;}
    const abs=path.join(uploadsRoot,asset.storedName);
    let info;try{info=await lstat(abs);}catch{failed.push({id,error:'errors.cleanup.fileGoneOnDisk'});continue;}
    if(info.isSymbolicLink()||info.size!==row.size||info.mtimeMs!==row.mtimeMs){skipped.push({id,reason:'storage.cleanup.reason.fileChanged'});continue;}
    planned.push({id:asset.id,abs,assetId:asset.id,size:info.size});
   }
-  const assetIds=planned.flatMap(item=>item.assetId?[item.assetId]:[]);
-  if(assetIds.length){
-   const drop=new Set(assetIds);
-   await writeDB(data=>{
-    data.assets=data.assets.filter(asset=>!drop.has(asset.id));
-    let cover=false;
-    for(const folder of data.folders)if(folder.imageId&&drop.has(folder.imageId)){folder.imageId=null;cover=true;}
-    if(cover)invalidateLibrary();
-   });
+  for(const item of planned){
+   try{
+    if(item.assetId)await trashAsset(db.assets.find(a=>a.id===item.assetId)!);
+    else await trashTemp(item.abs);
+    deleted.push(item.id);
+   }catch(e){failed.push({id:item.id,error:(e as Error).message});}
   }
-  let freedBytes=0;
-  for(const item of planned){try{await rm(item.abs,{force:true});deleted.push(item.id);freedBytes+=item.size;}catch(e){failed.push({id:item.id,error:(e as Error).message});}}
+  const freedBytes=0; // Trash remains on disk until expiry.
   invalidateStorageStats();
   preview=null;
   return {deleted,skipped,failed,freedBytes};

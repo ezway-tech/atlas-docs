@@ -107,3 +107,13 @@
     overflow: auto;
   }
 }
+
+.utility-modal .trash-row + .trash-row { border-top:1px solid var(--line); }
+.utility-modal .trash-row { padding-block:.55em; display:flex; align-items:center; gap:.75em; justify-content:space-between; }
+.trash-row span, .utility-modal .storage-list li { overflow-wrap:anywhere; min-width:0; }
+.trash-row small { display:block; margin-top:.2em; color:var(--muted); }
+.utility-footer progress { min-width:0; max-width:35%; }
+@media (max-width: 700px) {
+  .utility-modal:is(.storage-modal,.library-modal) .ui-tabs { flex-wrap:wrap; column-gap:1em; }
+  .utility-modal:is(.storage-modal,.library-modal) .ui-tabs > button { white-space:normal; }
+}

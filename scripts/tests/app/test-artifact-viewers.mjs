@@ -139,6 +139,13 @@ try {
         return { zoomRight: zoom?.right || 0, closeLeft: close?.left || 0 };
       });
       assert.ok(modalOrder.closeLeft >= modalOrder.zoomRight - 1, 'Close button must sit right of zoom controls');
+      const originalViewport = page.viewportSize();
+      for (const width of [2558, 390]) {
+        await page.setViewportSize({ width, height: 844 });
+        const modes = await page.locator('.expanded-preview > .preview-header .preview-header-center .preview-mode-group').boundingBox();
+        assert.ok(Math.abs(modes.x + modes.width / 2 - width / 2) <= 1, `Fullscreen modes should be centered at ${width}px`);
+      }
+      await page.setViewportSize(originalViewport);
       await page.keyboard.press('Escape');
       await resetBtn.click();
       assert.equal(await resetBtn.textContent(), '100%');

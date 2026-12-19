@@ -8,8 +8,8 @@ import {once} from 'node:events';
 import {randomUUID} from 'node:crypto';
 import {loadTs} from '../helpers/load-ts.mjs';
 
-const limits={maxUncompressedBytes:1024*1024*1024,maxZipBytes:1024*1024*1024,maxDataFiles:100000};
-const db=(extra={})=>({assets:[],folders:[{path:'topic',title:'Topic',imageId:null}],comments:[],navigationOrder:{},settings:{theme:'dark',leftWidth:265,rightWidth:335,pinnedFolders:[],hiddenFolders:[],keymap:{}},...extra});
+const limits=undefined;
+const db=(extra={})=>({schemaVersion:1,assets:[],folders:[{path:'topic',title:'Topic',imageId:null}],comments:[],navigationOrder:{},settings:{theme:'dark',leftWidth:265,rightWidth:335,pinnedFolders:[],hiddenFolders:[],keymap:{}},...extra});
 if(process.argv[2]==='import'){
  process.env.DATA_DIR=process.argv[3];
  const started=process.memoryUsage().rss;
@@ -73,5 +73,5 @@ async function measure(label,docs,versions,blobBytes){
 }
 await measure('history-heavy',60,50,0);
 await measure('many-small',1000,5,0);
-await measure('over-old-byte-limit',3,1,130*1024*1024);
+await measure('over-old-byte-limit',3,1,200*1024*1024);
 console.log('PASS: backup load');

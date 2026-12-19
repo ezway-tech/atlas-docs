@@ -2,7 +2,7 @@ import {browserOptions} from '../helpers/browser.mjs';
 import '../helpers/environment.mjs';
 import {appRequire} from '../../dependencies.mjs';
 import assert from 'node:assert/strict';
-import {mkdtemp,mkdir,rm,unlink,writeFile} from 'node:fs/promises';
+import {mkdtemp,mkdir,rm,unlink,writeFile,readFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {spawn,spawnSync} from 'node:child_process';
@@ -10,6 +10,7 @@ import {setTimeout as delay} from 'node:timers/promises';
 const {chromium} = appRequire('@playwright/test');
 
 const root=await mkdtemp(path.join(tmpdir(),'atlas-library-ui-'));
+const destination=await mkdtemp(path.join(tmpdir(),"atlas-ui-restore-"));
 const port=Number(process.env.TEST_PORT||3013);
 const origin=`http://127.0.0.1:${port}`;
 const dist=process.env.ATLAS_DIST_DIR||'test-results/builds/ui-tools';
@@ -17,6 +18,30 @@ const children=[];
 let browser;
 const boot=spawnSync(process.execPath,['../scripts/setup/bootstrap.mjs'],{cwd:process.cwd(),env:{...process.env,DATA_DIR:root},encoding:'utf8'});
 assert.equal(boot.status,0,boot.stderr);
+// Prepare old uploads before the server takes the exclusive project lock.
+process.env.DATA_DIR=root;
+const {loadTs}=await import('../helpers/load-ts.mjs');
+const store=await loadTs('src/lib/store.ts');
+const trash=await loadTs('src/lib/trash.ts');
+assert.equal(store.ROOT,root);
+async function oldUpload(filename){
+ const id=crypto.randomUUID(),storedName=id+'.txt';
+ const item={id,storedName,filename,source:'upload',mimeType:'text/plain',size:4,alt:'',createdAt:new Date(Date.now()-2*86400000).toISOString()};
+ await writeFile(path.join(root,'uploads',storedName),Buffer.from([1,2,3,4]));
+ await store.writeDB(db=>db.assets.push(item));
+ return item;
+}
+const longName='tep-'+'dai-'.repeat(30)+'bo-cuc.txt';
+await oldUpload(longName);
+const gone=await oldUpload('mot-nua.txt');
+const historyOnly=await oldUpload('trong-lich-su.txt');
+for(let i=1;i<=21;i++)await trash.trashAsset(await oldUpload('them-'+String(i).padStart(2,'0')+'.txt'));
+const queued=await trash.trashList();
+await (await globalThis.__atlasPrepare).lock?.release();
+async function recover(id){
+ const res=await fetch(origin+'/api/storage/trash',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id})});
+ assert.ok(res.ok,await res.text());
+}
 const child=spawn(process.execPath,['node_modules/next/dist/bin/next','start','--hostname','127.0.0.1','--port',String(port)],{cwd:process.cwd(),env:{...process.env,DATA_DIR:root,ATLAS_DIST_DIR:dist},stdio:['ignore','pipe','pipe']});
 children.push(child);
 let logs='';
@@ -24,19 +49,16 @@ child.stdout.on('data',chunk=>logs+=chunk);
 child.stderr.on('data',chunk=>logs+=chunk);
 try{
  for(let i=0;i<100;i++){if(child.exitCode!==null)throw Error(logs);try{if((await fetch(origin+'/api/health')).ok)break;}catch{}if(i===99)throw Error('Server timeout: '+logs);await delay(200);}
- const upload=async name=>{const body=new FormData();body.set('file',new File([new Uint8Array([1,2,3,4])],name,{type:'text/plain'}));const resp=await fetch(origin+'/api/media',{method:'POST',body});assert.equal(resp.status,200,await resp.clone().text());return resp.json();};
- const longName='tep-'+'dai-'.repeat(30)+'bo-cuc.txt';
- const kept=await upload(longName);
- const gone=await upload('mot-nua.txt');
- const historyOnly=await upload('trong-lich-su.txt');
  await mkdir(path.join(root,'history','tai-lieu'),{recursive:true});
  await writeFile(path.join(root,'history','tai-lieu','2026-11-06T120000_aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee.md'),`xem /api/media/${historyOnly.id}\n`);
  browser=await chromium.launch({...browserOptions});
  const page=await browser.newPage({viewport:{width:1440,height:900}});
+ page.setDefaultTimeout(10000);
+ page.on('pageerror',e=>console.error(e.message));
  await page.context().addCookies([{name:'atlas-locale',value:'vi',url:origin}]);
  await mkdir('test-results',{recursive:true});
  const shots=[];
- async function shot(name){const file='test-results/'+name+'.png';await page.screenshot({path:file});shots.push(file);const box=await page.evaluate(()=>{const dialog=document.querySelector('.storage-modal')||document.querySelector('.library-modal');const footer=document.querySelector('.utility-footer');const usage=document.querySelector('.storage-modal .usage-overview');const panel=document.querySelector('.storage-modal [role=tabpanel]');const footerBox=footer?.getBoundingClientRect();return {wide:document.documentElement.scrollWidth-innerWidth,dialog:dialog?dialog.scrollWidth-dialog.clientWidth:0,modalScroll:dialog?dialog.scrollHeight-dialog.clientHeight:0,panelScroll:panel?panel.scrollHeight-panel.clientHeight:0,display:usage?getComputedStyle(usage).display:'',footerBottom:footerBox?footerBox.bottom:null,footerTop:footerBox?footerBox.top:null,vh:innerHeight};});assert.ok(box.wide<=1,name+' page overflow '+box.wide);assert.ok(box.dialog<=1,name+' dialog overflow '+box.dialog);assert.ok(box.modalScroll<=1,name+' modal scroll '+box.modalScroll);if(box.display)assert.equal(box.display,'flex',name+' usage display '+box.display);if(box.footerBottom!=null){assert.ok(box.footerTop>=0,name+' footer top '+box.footerTop);assert.ok(box.footerBottom<=box.vh+1,name+' footer bottom '+box.footerBottom);}return box;}
+ async function shot(name){const file='test-results/'+name+'.png';await page.screenshot({path:file,animations:'disabled'});shots.push(file);const box=await page.evaluate(()=>{const dialog=document.querySelector('.storage-modal')||document.querySelector('.library-modal');const footer=document.querySelector('.utility-footer');const usage=document.querySelector('.storage-modal .usage-overview');const panel=document.querySelector('.storage-modal [role=tabpanel]');const footerBox=footer?.getBoundingClientRect();return {wide:document.documentElement.scrollWidth-innerWidth,dialog:dialog?dialog.scrollWidth-dialog.clientWidth:0,modalScroll:dialog?dialog.scrollHeight-dialog.clientHeight:0,panelScroll:panel?panel.scrollHeight-panel.clientHeight:0,display:usage?getComputedStyle(usage).display:'',footerBottom:footerBox?footerBox.bottom:null,footerTop:footerBox?footerBox.top:null,vh:innerHeight};});assert.ok(box.wide<=1,name+' page overflow '+box.wide);assert.ok(box.dialog<=1,name+' dialog overflow '+box.dialog);assert.ok(box.modalScroll<=1,name+' modal scroll '+box.modalScroll);if(box.display)assert.equal(box.display,'flex',name+' usage display '+box.display);if(box.footerBottom!=null){assert.ok(box.footerTop>=0,name+' footer top '+box.footerTop);assert.ok(box.footerBottom<=box.vh+1,name+' footer bottom '+box.footerBottom);}return box;}
  const tools=page.getByRole('button',{name:'Tiện ích',exact:true});
  await page.goto(origin+'/workspace',{waitUntil:'domcontentloaded'});
  await tools.waitFor();
@@ -62,7 +84,7 @@ try{
  assert.equal(scans,0);
  assert.equal(posts,0);
  await storage.getByRole('tab',{name:'Dọn tệp',selected:true}).waitFor();
- await storage.getByText('Tìm tệp có thể xóa để giải phóng dung lượng. Bạn chọn trước khi xóa.').waitFor();
+ await storage.getByText('Quét và chọn tệp trước khi chuyển vào thùng rác.').waitFor();
  await storage.getByText('Đang dùng').waitFor();
  const initial=await shot('library-storage-1440-initial');
  assert.ok(initial.panelScroll<=1,'initial 1440 panel scroll '+initial.panelScroll);
@@ -92,17 +114,7 @@ try{
  assert.ok(historySmall.panelScroll<=1,'history 1280 panel scroll '+historySmall.panelScroll);
  await page.setViewportSize({width:390,height:844});await shot('library-history-390');
  await page.setViewportSize({width:1440,height:900});
- await storage.getByRole('button',{name:'Nâng cao'}).click();
- await shot('library-history-advanced-1440');
- const inputs=await storage.locator('.limit-input').evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect().x));
- assert.equal(inputs.length,2);
- assert.ok(Math.abs(inputs[0]-inputs[1])<1,'history inputs must align');
- assert.equal(await storage.getByRole('button',{name:'Cập nhật dung lượng'}).count(),0);
-
- await page.setViewportSize({width:1280,height:720});await shot('library-history-advanced-1280');
- await page.setViewportSize({width:390,height:844});await shot('library-history-advanced-390');
- await page.setViewportSize({width:1440,height:900});
- await storage.getByRole('button',{name:'Nâng cao'}).click();
+ assert.equal(await storage.locator('.limit-input').count(),1);
  const count=storage.getByRole('textbox',{name:'Số phiên bản tối đa cho mỗi tài liệu'});
  await count.fill('40');
  await storage.getByRole('tab',{name:'Dọn tệp'}).click();
@@ -130,7 +142,7 @@ try{
  assert.equal(await boxes.nth(0).isChecked(),true);
  const confirmDelete=()=>page.getByRole('dialog',{name:'Xóa các tập tin đã chọn?'});
  await storage.getByRole('button',{name:'Xóa tập tin 2',exact:true}).click();
- await confirmDelete().getByText('Không thể hoàn tác.').waitFor();
+ await confirmDelete().getByText(/thùng rác trong 30 ngày/).waitFor();
  await shot('library-storage-confirm-1440');
  await page.setViewportSize({width:1280,height:720});await shot('library-storage-confirm-1280');
  await page.setViewportSize({width:390,height:844});await shot('library-storage-confirm-390');
@@ -141,8 +153,17 @@ try{
  await unlink(path.join(root,'uploads',gone.storedName));
  await storage.getByRole('button',{name:'Xóa tập tin 2',exact:true}).click();
  await confirmDelete().getByRole('button',{name:'Xóa tập tin 2',exact:true}).click();
- await storage.getByText('Đã xóa 1').waitFor();
+ await storage.getByText('Đã chuyển 1').waitFor();
  await storage.getByText('Không xóa được 1').waitFor();
+ await storage.getByRole('tab',{name:'Thùng rác'}).click();
+ await storage.getByText(longName).waitFor();
+ await shot('library-trash');
+ await page.evaluate(()=>document.documentElement.dataset.uiSize='xlarge');
+ await shot('library-trash-130');
+ await page.setViewportSize({width:390,height:844});await shot('library-trash-390-130');
+ await page.evaluate(()=>document.documentElement.dataset.uiSize='standard');
+ await page.setViewportSize({width:390,height:844});await shot('library-trash-390');
+ await page.setViewportSize({width:1440,height:900});
  assert.equal(posts,1);
  await storage.getByRole('tab',{name:'Lịch sử'}).click();
  assert.equal(await count.inputValue(),'40');
@@ -180,7 +201,7 @@ try{
  await storage.getByRole('button',{name:'Lưu cài đặt',exact:true}).click();
  await storage.getByText('Đã lưu. Áp dụng khi bạn lưu các thay đổi tài liệu.').waitFor();
  await storage.getByRole('tab',{name:'Dọn tệp'}).click();
- for(let i=1;i<=21;i++)await upload('them-'+String(i).padStart(2,'0')+'.txt');
+ for(const item of queued)await recover(item.id);
  await storage.getByRole('button',{name:'Kiểm tra tệp',exact:true}).click();
  await storage.getByRole('button',{name:'Chọn tất cả các tệp 21'}).waitFor();
  assert.equal(await storage.locator('.history-used input').count(),0);
@@ -224,9 +245,18 @@ try{
  await appearance.getByRole('radio',{name:'Sáng',exact:true}).click();
  await appearance.getByRole('button',{name:'Xong',exact:true}).click();
  await page.locator('html.dark').waitFor({state:'detached'});
- await upload(longName);
+
  await tools.click();
  await page.getByRole('menuitem',{name:'Dung lượng & dọn dẹp'}).click();
+ await storage.getByRole('button',{name:'Kiểm tra tệp',exact:true}).click();
+ await storage.getByRole('button',{name:'Quét lại'}).waitFor();
+ await storage.getByRole('tab',{name:'Thùng rác'}).click();
+ const undo=storage.locator('.trash-row').filter({hasText:longName}).getByRole('button',{name:'Khôi phục'});
+ await undo.focus();
+ await page.keyboard.press('Space');
+ await storage.getByText('Thùng rác trống.').waitFor();
+ assert.equal((await fetch(origin+'/api/media/'+(await (await fetch(origin+'/api/media')).json()).find(a=>a.filename===longName).id)).status,200);
+ await storage.getByRole('tab',{name:'Dọn tệp'}).click();
  await storage.getByRole('button',{name:'Kiểm tra tệp',exact:true}).click();
  await storage.getByRole('button',{name:'Quét lại'}).waitFor();
  for(let i=0;i<5&&await storage.getByText(longName).count()===0;i++)await storage.getByRole('button',{name:'Trang tiếp theo'}).click();
@@ -236,10 +266,7 @@ try{
  await shot('library-history-1440-light');
  await page.setViewportSize({width:390,height:844});await shot('library-history-390-light');
  await page.setViewportSize({width:1440,height:900});
- await storage.getByRole('button',{name:'Nâng cao'}).click();
- await shot('library-history-advanced-1440-light');
- await page.setViewportSize({width:390,height:844});await shot('library-history-advanced-390-light');
- await page.setViewportSize({width:1440,height:900});
+
  await storage.getByRole('tab',{name:'Dọn tệp'}).click();
  await page.setViewportSize({width:390,height:844});await shot('library-storage-390-light');
  await page.setViewportSize({width:1440,height:900});
@@ -258,24 +285,46 @@ try{
  await shot('library-backup-1440-light');
  assert.deepEqual(await geometry(backup),standard);
  await backup.getByRole('tab',{name:'Khôi phục dữ liệu'}).click();
- const restoreButton=backup.getByRole('button',{name:'Khôi phục dữ liệu',exact:true});
+ const restoreButton=backup.getByRole('button',{name:'Xem trước',exact:true});
  assert.ok(await restoreButton.isDisabled());
  await backup.locator('input[type=file]').setInputFiles({name:'test.zip',mimeType:'application/zip',buffer:Buffer.from('test')});
  await backup.getByText('test.zip').waitFor();
  await restoreButton.click();
- const confirmation=page.getByRole('dialog',{name:'Khôi phục thư viện?'});
- await confirmation.getByRole('button',{name:'Hủy'}).click();
- await confirmation.waitFor({state:'hidden'});
+ await backup.getByRole('alert').waitFor();
+ const archive=await (await fetch(origin+'/api/backup')).arrayBuffer();
+ await backup.locator('input[type=file]').setInputFiles({name:'valid.zip',mimeType:'application/zip',buffer:Buffer.from(archive)});
+ await restoreButton.click();
+ await backup.getByRole('button',{name:'Khôi phục dữ liệu',exact:true}).waitFor();
+ await backup.getByRole('button',{name:'Chi tiết'}).click();
+ await backup.getByText('db.json').waitFor();
  await page.setViewportSize({width:390,height:844});
  await shot('library-restore-390');
+ assert.ok(await backup.getByRole('button',{name:'Khôi phục dữ liệu',exact:true}).isDisabled());
+ assert.doesNotMatch(await backup.locator('section strong').last().innerText(),/· 0 B$/);
  assert.deepEqual(await geometry(backup),[366,'16px','20px']);
  await page.setViewportSize({width:1440,height:900});
  await backup.getByRole('tab',{name:'Tạo bản sao lưu'}).click();
- await backup.getByRole('button',{name:'Nâng cao'}).click();
- const files=backup.getByRole('textbox',{name:'Các tập tin trong bản sao lưu'});
- await files.fill('100');
- await backup.getByRole('button',{name:'Lưu giới hạn dự phòng'}).click();
- await backup.getByText('Đã lưu giới hạn sao lưu').waitFor();
+ const post=async(url,body,method='POST')=>{
+  const response=await fetch(origin+url,{method,headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  assert.ok(response.ok,await response.clone().text());
+  return response.json();
+ };
+ const folder=await post('/api/folders',{parent:'',title:'Check',imageId:null});
+ const doc=await post('/api/docs',{folder:folder.path,title:'Daily',kind:'md'});
+ await post('/api/docs/'+doc.id,{raw:'# Real backup\n'},'PUT');
+ const schedule=backup.getByRole('combobox',{name:'Sao lưu tự động'});
+ await schedule.click();
+ await page.getByRole('option',{name:'Hằng tuần'}).click();
+ await backup.getByText(/Bản gần nhất/).waitFor();
+ await schedule.click();
+ await page.getByRole('option',{name:'Tắt'}).click();
+ await page.waitForFunction(()=>document.querySelector('.library-modal [role=combobox]')?.textContent.includes('Tắt'));
+ await backup.getByRole('button',{name:'Chi tiết'}).click();
+ await shot('library-schedule');
+ await page.evaluate(()=>document.documentElement.dataset.uiSize='xlarge');
+ await page.setViewportSize({width:390,height:844});await shot('library-schedule-390-130');
+ await page.evaluate(()=>document.documentElement.dataset.uiSize='standard');
+ await page.setViewportSize({width:1440,height:900});
  await page.keyboard.press('Escape');
  await tools.click();
  await page.getByRole('menuitem',{name:'Dung lượng & dọn dẹp'}).click();
@@ -312,10 +361,73 @@ try{
  const bounds=await menu.boundingBox();
  assert.ok(bounds.x>=0&&bounds.x+bounds.width<=390);
  await shot('library-menu-390-dark');
+ await page.keyboard.press('Escape');
+ await page.context().addCookies([{name:'atlas-locale',value:'es',url:origin}]);
+ await page.reload({waitUntil:'domcontentloaded'});
+ await page.getByRole('button',{name:'Utilidades',exact:true}).click();
+ await page.getByRole('menuitem',{name:'Almacenamiento y limpieza'}).click();
+ await page.evaluate(()=>document.documentElement.dataset.uiSize='xlarge');
+ await page.getByRole('dialog',{name:'Almacenamiento y limpieza'}).waitFor();
+ await shot('library-spanish-390-130');
+ await page.keyboard.press('Escape');
+ await page.getByRole('button',{name:'Utilidades',exact:true}).click();
+ await page.getByRole('menuitem',{name:'Copia de seguridad y restauración'}).click();
+ await page.getByRole('dialog',{name:'Copia de seguridad y restauración'}).waitFor();
+ await shot('library-backup-spanish-390-130');
+ await page.keyboard.press('Escape');
+
+ // Create an actual automatic ZIP, then restore it through a separate empty runtime.
+ const scheduled=await post('/api/backup/schedule',{days:1});
+ assert.ok(scheduled.last);
+ const zipPath=path.join(root,'.atlas-backups','atlas-'+scheduled.last+'.zip');
+ const other='http://127.0.0.1:'+(port+1);
+ const env={...process.env,DATA_DIR:destination,ATLAS_DIST_DIR:dist};
+ const ready=spawnSync(process.execPath,['../scripts/setup/bootstrap.mjs'],{env,encoding:'utf8'});
+ assert.equal(ready.status,0,ready.stderr);
+ const server=spawn(process.execPath,['node_modules/next/dist/bin/next','start','--hostname','127.0.0.1','--port',String(port+1)],{env,windowsHide:true,stdio:'ignore'});
+ children.push(server);
+ for(let i=0;i<100;i++){try{if((await fetch(other+'/api/health')).ok)break;}catch{}await delay(200);}
+ await page.context().addCookies([{name:'atlas-locale',value:'vi',url:other}]);
+ await page.setViewportSize({width:1440,height:900});
+ await page.goto(other+'/workspace');
+ await tools.click();
+ await page.getByRole('menuitem',{name:'Sao lưu & khôi phục'}).click();
+ await backup.getByRole('tab',{name:'Khôi phục dữ liệu'}).click();
+ await backup.locator('input[type=file]').setInputFiles(zipPath);
+ await restoreButton.click();
+ const commit=backup.getByRole('button',{name:'Khôi phục dữ liệu',exact:true});
+ await commit.click();
+ const confirm=page.getByRole('dialog',{name:'Khôi phục thư viện?'});
+ await confirm.waitFor();
+ await page.keyboard.press('Escape');
+ await confirm.waitFor({state:'hidden'});
+ await commit.click();
+ const reloaded=page.waitForEvent('load');
+ const finished=page.waitForResponse(r=>r.url()===other+'/api/backup'&&r.request().method()==='POST');
+ await confirm.getByRole('button',{name:'Khôi phục dữ liệu'}).click();
+ const response=await finished;
+ assert.equal(response.status(),200);
+ await reloaded;
+ assert.equal(await readFile(path.join(destination,'docs/check/daily.md'),'utf8'),'# Real backup\n');
+ await page.waitForLoadState('domcontentloaded');
+ await page.goto(other+'/docs/check/daily');
+ await page.getByRole('button',{name:'Lịch sử',exact:true}).first().click();
+ const history=page.getByRole('dialog',{name:'Lịch sử tài liệu'});
+ await history.getByRole('button',{name:'Ghim',exact:true}).click();
+ await history.getByRole('button',{name:'Bỏ ghim',exact:true}).waitFor();
+ await history.getByRole('tab',{name:'Thay đổi'}).click();
+ await history.getByRole('tab',{name:'Nội dung'}).click();
+ await shot('library-history-pin');
+ await page.setViewportSize({width:390,height:844});
+ await page.evaluate(()=>document.documentElement.dataset.uiSize='xlarge');
+ await shot('library-history-pin-390-130');
+ await history.getByRole('button',{name:'Bỏ ghim',exact:true}).click();
+ await history.getByRole('button',{name:'Ghim',exact:true}).waitFor();
  console.log('PASS: library tools UI');
  console.log(shots.join('\n'));
 }finally{
  if(browser)await browser.close();
  for(const item of children)if(item.exitCode===null){item.kill();await new Promise(resolve=>item.once('exit',resolve));}
  await rm(root,{recursive:true,force:true});
+ await rm(destination,{recursive:true,force:true});
 }

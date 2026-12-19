@@ -1,6 +1,6 @@
 'use client';
 import React,{useCallback,useEffect,useMemo,useRef,useState} from 'react';
-import {X,RefreshCw,PanelLeft,PanelLeftClose} from 'lucide-react';
+import {Pin,PinOff,X,RefreshCw,PanelLeft,PanelLeftClose} from 'lucide-react';
 import {Button as UiButton} from './ui/controls';
 import {Dialog} from './ui/dialog';
 import {Tabs} from './ui/patterns';
@@ -14,7 +14,7 @@ import type {DocInfo} from '@/lib/types';
 import {useApiError,useLocale} from './LocaleProvider';
 import {atlasFetch} from '@/lib/atlas-client';
 
-type HistoryItem={id:string;capturedAt:string;reason:'edit'|'restore'|null;sizeBytes:number};
+type HistoryItem={pinned?:boolean;id:string;capturedAt:string;reason:'edit'|'restore'|null;sizeBytes:number};
 type Detail={items:HistoryItem[];totalCount:number;totalBytes:number;limits:{maxCount:number;maxBytes:number};nextCursor:string|null};
 type ListStatus='loading'|'ready'|'empty'|'error';
 type VersionStatus='idle'|'loading'|'ready'|'error';
@@ -140,7 +140,7 @@ export default function HistoryDialog({doc,dirty,dark,ask,onClose,onRestored,onN
   {groups.map(g=><div key={g.label} className="history-day"><div className="history-day-label">{g.label}</div>{g.items.map(item=>{
    const active=item.id===selected;
    const time=formatTime(item.capturedAt,{hour:'2-digit',minute:'2-digit'});
-   return <UiButton type="button" role="option" aria-selected={active} className={active?'active':''} key={item.id} onClick={()=>{setSelected(item.id);setMobileList(false);}}>
+   return <UiButton type="button" role="option" aria-selected={active} className={active?'active':''} key={item.id} onClick={()=>{setSelected(item.id);setMobileList(false);}}>{item.pinned&&<Pin size={14} aria-label={t("maintenance.pin")}/>}
     <span className="history-dot" aria-hidden>{active?'●':'○'}</span>
     <span className="history-ver-text"><strong>{time}</strong><small>{reasonLabel(item.reason)}</small></span>
    </UiButton>;
@@ -159,6 +159,14 @@ export default function HistoryDialog({doc,dirty,dark,ask,onClose,onRestored,onN
  const stamp=(iso:string)=>formatStamp(iso,formatDate,formatTime);
  const reading=versionStatus==='ready'&&selectedItem?<div className="history-reading"><strong>{t('history.readingBanner',{stamp:stamp(selectedItem.capturedAt)})}</strong><span>{reasonLabel(selectedItem.reason)}</span></div>:null;
 
+ async function togglePin(item:HistoryItem){
+  setBusy(true);
+  try{
+   const resp=await atlasFetch('/api/history',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:doc.id,version:item.id,pinned:!item.pinned})});
+   if(!resp.ok)throw await resp.json();
+   setDetail(prev=>prev&&({...prev,items:prev.items.map(v=>v.id===item.id?{...v,pinned:!item.pinned}:v)}));
+  }catch(e){onNotify(apiError(e));}finally{setBusy(false);}
+ }
  const restoreHint=dirty?t('history.hint.saveFirst'):stale?t('history.hint.stale'):identical?t('history.hint.identical'):versionStatus==='loading'?t('history.loading.version'):versionStatus==='error'?versionError:busy?t('history.hint.restoring'):'';
 
  return <Dialog title={t('history.dialog.title')} overlayClassName="history-backdrop" onOpenChange={v=>{if(!v)onClose();}}>
@@ -192,6 +200,7 @@ export default function HistoryDialog({doc,dirty,dark,ask,onClose,onRestored,onN
     <div className="history-footer-btns">
      {stale&&<UiButton className="btn ghost" type="button" onClick={()=>void loadList()}>{t('history.reloadList')}</UiButton>}
      <UiButton className="btn ghost" type="button" onClick={onClose}>{t('common.close')}</UiButton>
+     {selectedItem&&'pinned' in selectedItem&&<UiButton className="btn ghost" type="button" disabled={busy} onClick={()=>void togglePin(selectedItem)}>{selectedItem.pinned?<PinOff size={15}/>:<Pin size={15}/>} {t(selectedItem.pinned?'maintenance.unpin':'maintenance.pin')}</UiButton>}
      {listStatus!=='empty'&&<CommandTip id="history.restore" label={selectedItem?t('history.restoreVersion',{stamp:stamp(selectedItem.capturedAt)}):t('history.restore')}><UiButton className="btn primary" type="button" disabled={!canRestore} onClick={()=>void restore()}><RefreshCw size={15}/> {selectedItem?t('history.restoreVersion',{stamp:stamp(selectedItem.capturedAt)}):t('history.restore')}</UiButton></CommandTip>}
     </div>
    </div>

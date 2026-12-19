@@ -1,0 +1,102 @@
+import '../helpers/environment.mjs';
+import assert from 'node:assert/strict';
+import {mkdtemp,readFile,readdir,rm,writeFile} from 'node:fs/promises';
+import path from 'node:path';
+import {tmpdir} from 'node:os';
+import {spawnSync} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
+import {loadTs} from '../helpers/load-ts.mjs';
+
+if(process.argv[2]==='restore'){
+ process.env.DATA_DIR=process.argv[3];
+ const backup=await loadTs('src/lib/backup.ts');
+ const zip=process.argv[4];
+ const preview=await backup.previewZip(zip);
+ assert.ok(preview.empty);
+ const result=await backup.importZip(zip,{deleteZip:false});
+ assert.equal(result.files,preview.files);
+ assert.equal(result.uncompressedBytes,preview.uncompressedBytes);
+ process.exit(0);
+}
+const root=await mkdtemp(path.join(tmpdir(),'atlas-maintenance-'));
+const restored=await mkdtemp(path.join(tmpdir(),'atlas-recovery-'));
+const dir=path.join(root,'.atlas-backups');
+const list=async()=> (await readdir(dir)).filter(x=>x.endsWith('.zip')).sort();
+const original=Date.now;
+const day=86400000;
+let now=original();
+try{
+ for(const library of [root,restored]){
+  const boot=spawnSync(process.execPath,['../scripts/setup/bootstrap.mjs'],{env:{...process.env,DATA_DIR:library},encoding:'utf8'});
+  assert.equal(boot.status,0,boot.stderr);
+ }
+ process.env.DATA_DIR=root;
+ const store=await loadTs('src/lib/store.ts');
+ const trash=await loadTs('src/lib/trash.ts');
+ const auto=await loadTs('src/lib/maintenance.ts');
+ assert.equal(store.ROOT,root);
+ await store.createFolder('','Topic',null);
+ await store.createFolder('','Empty',null);
+ await store.createDoc('topic','Note');
+ const raw='# Copy\n\nDaily backup test.';
+ await store.saveDoc('topic/note',raw);
+ await store.createDoc('topic','Deleted');
+ await store.deleteDoc('topic/deleted');
+ const [removed]=await trash.trashList();
+ await store.createDoc('topic','Deleted');
+ await assert.rejects(()=>trash.restoreTrash(removed.id));
+ assert.equal((await trash.trashList()).length,1);
+ await store.deleteDoc('topic/deleted');
+ now=original();
+ Date.now=()=>now;
+ assert.deepEqual(await auto.maintain(),{days:0,last:0});
+ await assert.rejects(()=>auto.setSchedule(2));
+ assert.equal((await auto.setSchedule(1)).days,1);
+ assert.equal((await list()).length,1);
+ now+=day-1;
+ await auto.maintain();
+ assert.equal((await list()).length,1);
+ now++;
+ await Promise.all([auto.maintain(),auto.maintain(),auto.maintain()]);
+ assert.equal((await list()).length,2);
+ await auto.setSchedule(7);
+ now+=6*day;
+ await auto.maintain();
+ assert.equal((await list()).length,2);
+ now+=day;
+ await auto.maintain();
+ assert.equal((await list()).length,3);
+ await auto.setSchedule(0);
+ now+=10*day;
+ await auto.maintain();
+ assert.equal((await list()).length,3);
+ assert.equal((await trash.trashList()).length,2);
+ await auto.setSchedule(1);
+ for(let i=0;i<5;i++){now+=day;await auto.maintain();}
+ const snapshots=await list();
+ assert.equal(snapshots.length,7);
+ assert.equal(snapshots.at(-1),'atlas-'+now+'.zip');
+ assert.equal(snapshots[0],'atlas-'+(now-15*day)+'.zip');
+ await store.writeDB(d=>{d.settings.backup={maxDataFiles:1};});
+ now+=day;
+ await assert.rejects(()=>auto.maintain());
+ assert.deepEqual(await list(),snapshots);
+ await store.writeDB(d=>{delete d.settings.backup;});
+ await auto.maintain();
+ assert.equal((await list()).length,7);
+ now+=10*day;
+ await auto.maintain();
+ assert.equal((await trash.trashList()).length,0);
+ const zip=path.join(dir,(await list()).at(-1));
+ const child=spawnSync(process.execPath,[fileURLToPath(import.meta.url),'restore',restored,zip],{encoding:'utf8',env:{...process.env,DATA_DIR:restored}});
+ assert.equal(child.status,0,child.stderr);
+ assert.equal(await readFile(path.join(restored,'docs/topic/note.md'),'utf8'),raw);
+ assert.deepEqual(await readdir(path.join(restored,'docs/empty')),[]);
+ assert.ok((await readdir(path.join(restored,'history/topic/note'))).some(name=>name.endsWith('.md')));
+ assert.ok(!(await readdir(restored)).some(name=>['.atlas-trash','.atlas-backups'].includes(name)));
+ console.log('PASS: daily, weekly, off, concurrent checks, retention, failure/retry, 30-day trash and automatic ZIP restore');
+}finally{
+ Date.now=original;
+ await rm(root,{recursive:true,force:true});
+ await rm(restored,{recursive:true,force:true});
+}

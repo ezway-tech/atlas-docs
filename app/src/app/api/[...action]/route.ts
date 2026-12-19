@@ -1,3 +1,5 @@
+import {maintain,schedule,setSchedule} from '@/lib/maintenance';
+import {trashAsset,trashList,restoreTrash} from '@/lib/trash';
 import {jsonRename} from '@/lib/document-label';
 import {projectIgnore} from '@/library/project-ignore.mjs';
 import {folderWorkspaceRequest,visibleDocument} from '@/lib/folder-workspace-api';
@@ -9,14 +11,14 @@ import {Readable} from 'node:stream';
 import {mkdir,readFile,writeFile,stat,rm,open} from 'node:fs/promises';
 import path from 'node:path';
 import {NextRequest} from 'next/server';
-import {uploadsRoot,createFolder,createDoc,deleteDoc,deleteFolder,getDoc,listDocs,listFolders,readDB,writeDB,saveDoc,updateFolder,safeDoc,safeFolder,invalidateLibrary,withLibraryLock,historyOverLimit,normalizeSidebarSectionOrder} from '@/lib/store';
+import {pinVersion,uploadsRoot,createFolder,createDoc,deleteDoc,deleteFolder,getDoc,listDocs,listFolders,readDB,writeDB,saveDoc,updateFolder,safeDoc,safeFolder,invalidateLibrary,withLibraryLock,historyOverLimit,normalizeSidebarSectionOrder} from '@/lib/store';
 import type {AssetSource} from '@/lib/types';
 import {history,historyDetail,revisionRaw,restore,reorder,links} from '@/lib/extras';
-import {exportZip,importZip,inspectBackup,receiveZip} from '@/lib/backup';
+import {previewZip,exportZip,importZip,inspectBackup,receiveZip} from '@/lib/backup';
 import {parseBackupLimits} from '@/lib/backup-policy';
 import {parseHistoryLimits} from '@/lib/history-policy';
 import {storageStats} from '@/lib/storage-stats';
-import {applyCleanup,mediaUsage,referencedMedia,scanCleanup} from '@/lib/asset-references';
+import {protectDraft,applyCleanup,mediaUsage,referencedMedia,scanCleanup} from '@/lib/asset-references';
 import {sanitizeKeymap} from '@/lib/keymap';
 import {sanitizeAppearance} from '@/lib/ui-appearance-tokens';
 import {AppError,err} from '@/lib/http';
@@ -80,6 +82,7 @@ async function handler(req:NextRequest,c:Params){const seg=await parts(c),name=s
      return vaultRequest(req,project.root!,!!project.readOnly);
    }
    if(query.has('smart')&&method==='PUT'&&(!assertLocalAppRequest(req,'x-atlas-library-api','1')||project.readOnly))return json({error:'Invalid request'},403);
+   if(project.folderMode&&(name==='backup'||name==='storage'||(name==='history'&&method==='PATCH')))return json({errorKey:'errors.settings.unsupported'},403);
    if(project.folderMode){
      if(name!=='folder-files'){
        const handled=await folderWorkspaceRequest(project.root!,!!project.readOnly,seg,req);
@@ -160,7 +163,7 @@ async function handler(req:NextRequest,c:Params){const seg=await parts(c),name=s
    if(method==='PATCH')return withLibraryLock(async()=>{const o=await body();if(typeof o.content!=='string'||!o.content.trim()||o.content.length>5000)throw new AppError('errors.comment.invalid');return json(await writeDB(d=>{const item=d.comments.find(x=>x.id===o.id&&visible(x.docId));if(!item)throw new AppError('errors.comment.missing');item.content=o.content;return item;}));});
    if(method==='DELETE')return withLibraryLock(async()=>{const id=query.get('id');return json(await writeDB(d=>{d.comments=d.comments.filter(x=>x.id!==id||!visible(x.docId));return {ok:true};}));});
  }
- if(name==='history'){const id=query.get('id')||'';if(method==='GET'&&query.get('scan')==='1')return json(await historyOverLimit());if(method==='POST'&&query.get('preview')==='1')return json(await historyOverLimit(parseHistoryLimits(await body())));if(method==='GET'){if(query.has('revision'))return json({raw:await revisionRaw(id,query.get('revision')!)});if(query.get('detail')==='1')return json(await historyDetail(id,query.get('cursor')));return json({versions:await history(id)});}if(method==='POST'){const o=await body();return json(await restore(String(o.id),String(o.version),typeof o.baseHash==='string'?o.baseHash:undefined));}}
+ if(name==='history'){if(method==='PATCH'){const o=await body();if(typeof o.pinned!=='boolean')throw new AppError('errors.settings.unsupported');return json(await pinVersion(String(o.id),String(o.version),o.pinned));}const id=query.get('id')||'';if(method==='GET'&&query.get('scan')==='1')return json(await historyOverLimit());if(method==='POST'&&query.get('preview')==='1')return json(await historyOverLimit(parseHistoryLimits(await body())));if(method==='GET'){if(query.has('revision'))return json({raw:await revisionRaw(id,query.get('revision')!)});if(query.get('detail')==='1')return json(await historyDetail(id,query.get('cursor')));return json({versions:await history(id)});}if(method==='POST'){const o=await body();return json(await restore(String(o.id),String(o.version),typeof o.baseHash==='string'?o.baseHash:undefined));}}
  if(name==='links'&&method==='GET')return json(await links(query.get('id')||''));
  if(name==='dashboard'&&method==='GET'){const [docs,folders,d]=await Promise.all([listDocs(),listFolders(),readDB()]);const ids=new Set(docs.map(doc=>doc.id));return json({docs:docs.length,folders:folders.length,topics:folders.filter(f=>f.depth===1).length,comments:d.comments.filter(c=>ids.has(c.docId)).length,assets:d.assets.length});}
  if(name==='media'){
@@ -199,17 +202,28 @@ async function handler(req:NextRequest,c:Params){const seg=await parts(c),name=s
    if(method==='POST'&&seg.length===1)return withLibraryLock(async()=>{const form=await req.formData(),file=await assetFile(form.get('file'));const alt=form.has('alt')?String(form.get('alt')):file.name;if(alt.length>300)throw new AppError('errors.asset.descriptionTooLong');const asked=String(form.get('source')||''),source:AssetSource=asked==='paste'?'paste':asked==='edit'?'edit':'upload';const id=crypto.randomUUID(),storedName=id+file.ext;const storedPath=path.join(mediaRoot,storedName);await mkdir(mediaRoot,{recursive:true});await writeFile(storedPath,file.bytes);try{return json(await writeDB(d=>{const a={id,filename:file.name,storedName,mimeType:file.type,size:file.size,alt,source,createdAt:new Date().toISOString()};d.assets.push(a);return a;}));}catch(e){await rm(storedPath,{force:true}).catch(()=>{});throw e;}});
    if(method==='PATCH'&&seg.length===2)return withLibraryLock(async()=>{const id=mediaId(seg[1]),o=await body(),filename=String(o.filename??'').trim(),alt=String(o.alt??'').trim();if(!filename||filename.length>180)throw new AppError('errors.asset.invalidName');if(alt.length>300)throw new AppError('errors.asset.descriptionTooLong');return json(await writeDB(d=>{const a=d.assets.find(x=>x.id===id);if(!a)throw new AppError('errors.asset.notFound');if(/[\x00-\x1f/\\]/.test(filename)||assetExtension(filename)!==assetExtension(a.filename))throw new AppError('errors.asset.keepExtension');a.filename=filename;a.alt=alt;return a;}));});
    if(method==='PUT'&&seg.length===2)return withLibraryLock(async()=>{const id=mediaId(seg[1]),file=await assetFile((await req.formData()).get('file'),true),storedName=id+file.ext;const current=await writeDB(d=>{const a=d.assets.find(x=>x.id===id);if(!a)throw new AppError('errors.asset.notFound');if(assetKind(a.mimeType)!=='image')throw new AppError('errors.asset.imagesOnlyEdit');return a.storedName;});await mkdir(mediaRoot,{recursive:true});await writeFile(path.join(mediaRoot,storedName),file.bytes);const saved=await writeDB(d=>{const a=d.assets.find(x=>x.id===id);if(!a)throw new AppError('errors.asset.notFound');a.filename=a.filename.replace(/\.[^.]+$/,'')+file.ext;a.storedName=storedName;a.mimeType=file.type;a.size=file.size;a.source='edit';return a;});if(current!==storedName)await rm(path.join(mediaRoot,current),{force:true});return json(saved);});
-   if(method==='DELETE'&&seg.length===2)return withLibraryLock(async()=>{const id=mediaId(seg[1]);const removed=await writeDB(d=>{const a=d.assets.find(x=>x.id===id);if(!a)throw new AppError('errors.asset.notFound');d.assets=d.assets.filter(x=>x.id!==id);let cover=false;for(const f of d.folders)if(f.imageId===id){f.imageId=null;cover=true;}return {storedName:a.storedName,cover};});if(removed.cover)invalidateLibrary();await rm(path.join(mediaRoot,removed.storedName),{force:true});return json({ok:true});});
+   if(method==='DELETE'&&seg.length===2)return withLibraryLock(async()=>{const id=mediaId(seg[1]);if(!prepared.folderMode){
+    const asset=(await readDB()).assets.find(a=>a.id===id);
+    if(!asset)throw new AppError('errors.asset.notFound');
+    await trashAsset(asset);return json({ok:true});
+   }
+   const removed=await writeDB(d=>{const a=d.assets.find(x=>x.id===id);if(!a)throw new AppError('errors.asset.notFound');d.assets=d.assets.filter(x=>x.id!==id);let cover=false;for(const f of d.folders)if(f.imageId===id){f.imageId=null;cover=true;}return {storedName:a.storedName,cover};});if(removed.cover)invalidateLibrary();await rm(path.join(mediaRoot,removed.storedName),{force:true});return json({ok:true});});
  }
  if(name==='storage'){
+   if(seg[1]==='draft'&&method==='POST')return json(protectDraft((await body()).ids));
+   if(seg[1]==='trash'&&method==='GET')return json(await trashList());
+   if(seg[1]==='trash'&&method==='POST')return json(await restoreTrash(String((await body()).id)));
    if(method==='GET')return json(await storageStats(query.get('refresh')==='1'));
    if(method==='POST'&&seg[1]==='scan')return json(await scanCleanup());
    if(method==='POST'&&seg[1]==='cleanup'){const o=await body();return json(await applyCleanup(String(o.scannedAt||''),o.ids));}
  }
  if(name==='backup'){
+   if(seg[1]==='schedule'&&method==='GET')return json(await schedule());
+   if(seg[1]==='schedule'&&method==='POST')return json(await setSchedule((await body()).days));
+   if(seg[1]==='tick'&&method==='POST')return json(await maintain());
    if(method==='GET'&&query.get('check')==='1')return json(await inspectBackup());
    if(method==='GET'){const exp=await exportZip();const node=createReadStream(exp.file);const cleanup=()=>{void exp.cleanup();};node.on('close',cleanup);node.on('error',cleanup);return new Response(Readable.toWeb(node) as ReadableStream,{headers:{'Content-Type':'application/zip','Content-Length':String(exp.bytes),'Content-Disposition':'attachment; filename="atlas-backup.zip"','Cache-Control':'no-store'}});}
-   if(method==='POST'){const type=req.headers.get('content-type')||'';if(!type.includes('application/zip')&&!type.includes('application/octet-stream'))throw new AppError('errors.backup.zipContentType');const received=await receiveZip(req.body);try{return json(await importZip(received.file));}catch(e){await rm(received.file,{force:true}).catch(()=>{});throw e;}}
+   if(method==='POST'){const type=req.headers.get('content-type')||'';if(!type.includes('application/zip')&&!type.includes('application/octet-stream'))throw new AppError('errors.backup.zipContentType');const received=await receiveZip(req.body);try{if(query.has('preview')){const result=await previewZip(received.file);await rm(received.file,{force:true});return json(result);}return json(await importZip(received.file));}catch(e){await rm(received.file,{force:true}).catch(()=>{});throw e;}}
  }
  return new Response('Not found',{status:404});
 }

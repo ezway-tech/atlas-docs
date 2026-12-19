@@ -1,6 +1,7 @@
 'use client';
 import React, { useState } from 'react';
-import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Tooltip } from './Tooltip';
+import { Pencil, ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react';
 import { Button, Input, IconButton } from './ui/controls';
 import { Select } from './ui/select';
 import { Collapsible } from './ui/patterns';
@@ -36,6 +37,13 @@ export default function TableLayouts({
 }: Props) {
   const { t, locale } = useLocale(),
     x = (s: string) => t('xt.' + s);
+  const editButton = (r: Row) => edit && (
+    <Tooltip content={t('common.edit')}>
+      <IconButton size="sm" label={t('common.edit')} onClick={() => edit(r)}>
+        <Pencil size={15} />
+      </IconButton>
+    </Tooltip>
+  );
   const [fold, setFold] = useState<string[]>([]),
     [source, show] = useState<string[]>([]);
   const [date, setDate] = useState(''),
@@ -104,11 +112,7 @@ export default function TableLayouts({
           <div>{cell(r, c)}</div>
         </div>
       ))}
-      {edit && (
-        <Button size="sm" onClick={() => edit(r)}>
-          {t('common.edit')}
-        </Button>
-      )}
+      {editButton(r)}
     </section>
   );
   if (mode === 'gallery') return <div className="st-gallery">{rows.map(card)}</div>;
@@ -125,11 +129,7 @@ export default function TableLayouts({
                 </div>
               ))}
             </dl>
-            {edit && (
-              <Button size="sm" onClick={() => edit(r)}>
-                {t('common.edit')}
-              </Button>
-            )}
+            {editButton(r)}
           </section>
         ))}
       </div>
@@ -297,11 +297,7 @@ export default function TableLayouts({
                 <span className="st-spacer" />
               )}
               {cell(r, title)}
-              {edit && (
-                <Button size="sm" onClick={() => edit(r)}>
-                  {t('common.edit')}
-                </Button>
-              )}
+              {editButton(r)}
             </div>
           )}
           {kids.map((k) => branch(k, depth + 1, hidden || closed))}

@@ -6,11 +6,9 @@ export const MIB=1024*1024;
 
 export type BackupLimits={maxUncompressedBytes:number;maxZipBytes:number;maxDataFiles:number};
 
-/** Measured 2026-11-05: 11,001 files and a 130 MiB stored archive imported with about 60 MiB RSS growth. */
-export const DEFAULT_BACKUP_LIMITS:BackupLimits={maxUncompressedBytes:140*MIB,maxZipBytes:140*MIB,maxDataFiles:12000};
-
-/** Highest values a user may save. Same as the measured defaults; not raised beyond that run. */
-export const BACKUP_LIMIT_CEILING:BackupLimits={maxUncompressedBytes:140*MIB,maxZipBytes:140*MIB,maxDataFiles:12000};
+// Stay below the classic ZIP entry and size limits. The archive includes a manifest.
+export const DEFAULT_BACKUP_LIMITS:BackupLimits={maxUncompressedBytes:1024*MIB,maxZipBytes:1056*MIB,maxDataFiles:40000};
+export const BACKUP_LIMIT_CEILING={...DEFAULT_BACKUP_LIMITS};
 
 export type BackupManifest={format:'atlas-docs';version:1;createdAt:string;files:Record<string,string>};
 
@@ -32,6 +30,8 @@ const LIMIT_LABEL_KEYS:Record<keyof BackupLimits,string>={
 
 export function effectiveBackupLimits(settings:{backup?:Partial<BackupLimits>}|null|undefined):BackupLimits{
  const b=settings?.backup;
+ // Migrate the former defaults, preserving explicitly smaller policies.
+ if(b?.maxDataFiles===12000&&b.maxUncompressedBytes===140*MIB&&b.maxZipBytes===140*MIB)return {...DEFAULT_BACKUP_LIMITS};
  const pick=(key:keyof BackupLimits)=>{const n=b?.[key];return finiteInt(n)&&n<=BACKUP_LIMIT_CEILING[key]?n:DEFAULT_BACKUP_LIMITS[key];};
  return {maxUncompressedBytes:pick('maxUncompressedBytes'),maxZipBytes:pick('maxZipBytes'),maxDataFiles:pick('maxDataFiles')};
 }

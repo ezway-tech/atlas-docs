@@ -1,5 +1,5 @@
 import {createReadStream,createWriteStream} from 'node:fs';
-import {mkdir,open,readdir,readFile,rename,rm,stat,writeFile} from 'node:fs/promises';
+import {mkdtemp,copyFile,rmdir,statfs,mkdir,open,readdir,readFile,rename,rm,stat,writeFile} from 'node:fs/promises';
 import {projectIgnore} from '../library/project-ignore.mjs';
 import path from 'node:path';
 import os from 'node:os';
@@ -46,6 +46,10 @@ async function walk(dir:string,prefix:string,out:ListedFile[],rules:Awaited<Retu
  }
 }
 
+async function checkSpace(dir:string,bytes:number){
+ const disk=await statfs(dir);
+ if(disk.bavail*disk.bsize<bytes+16*1024*1024)throw new AppError('maintenance.space');
+}
 async function activeLimits(override?:BackupLimits){return override??effectiveBackupLimits((await readDB()).settings);}
 
 export async function inspectBackup(){
@@ -78,7 +82,7 @@ async function copySnapshot(files:ListedFile[],snap:string,limits:BackupLimits,b
     const {bytesRead}=await src.read(buf,0,buf.length,pos);
     if(!bytesRead)break;
     const slice=Buffer.from(buf.subarray(0,bytesRead));
-    hash.update(slice);await out.write(slice);pos+=bytesRead;read+=bytesRead;sample(box);
+    hash.update(slice);await out.writeFile(slice);pos+=bytesRead;read+=bytesRead;sample(box);
    }
    if(read!==file.size)throw new AppError('errors.backup.changedDuringExport');
   }finally{await src.close();await out.close();}
@@ -95,7 +99,10 @@ async function writeZip(files:{name:string;abs:string}[],dest:string,box:{peak:n
   if(data?.length)out.write(Buffer.from(data));
   if(final)out.end();
  });
- const finished=new Promise<void>((resolve,reject)=>{out.on('finish',()=>resolve());out.on('error',reject);});
+ const finished=once(out,'finish');
+ // Attach the error handler immediately, including during reads between writes.
+ void finished.catch(()=>{});
+ try{
  for(const file of files){
   if(zipError)throw zipError;
   const entry=new ZipPassThrough(file.name);
@@ -108,6 +115,7 @@ async function writeZip(files:{name:string;abs:string}[],dest:string,box:{peak:n
     if(!bytesRead){entry.push(new Uint8Array(),true);break;}
     const chunk=new Uint8Array(bytesRead);chunk.set(buf.subarray(0,bytesRead));
     entry.push(chunk,false);pos+=bytesRead;sample(box);
+    if(out.errored)throw out.errored;
     if(out.writableNeedDrain)await once(out,'drain');
    }
   }finally{await handle.close();}
@@ -115,6 +123,7 @@ async function writeZip(files:{name:string;abs:string}[],dest:string,box:{peak:n
  zip.end();
  if(zipError)throw zipError;
  await finished;
+ }finally{if(!out.writableFinished)out.destroy();}
 }
 
 function sameListing(a:ListedFile[],b:ListedFile[]){
@@ -134,12 +143,15 @@ export async function exportZip(options:BackupOptions={}){
    const files=await listDataFiles(ROOT);
    const uncompressed=files.reduce((sum,file)=>sum+file.size,0);
    assertLimits(files.length,uncompressed,limits);
+   await checkSpace(snap,2*uncompressed+files.length*1024);
    if(options.duringSnapshot)await options.duringSnapshot();
    const hashes=await copySnapshot(files,snap,limits,box);
    const again=await listDataFiles(ROOT);
    if(!sameListing(files,again))throw new AppError('errors.backup.changedDuringExport');
    const manifest:BackupManifest={format:'atlas-docs',version:1,createdAt:new Date().toISOString(),files:Object.fromEntries(hashes)};
-   await writeFile(path.join(snap,'atlas-manifest.json'),JSON.stringify(manifest));
+   const manifestText=JSON.stringify(manifest);
+   if(Buffer.byteLength(manifestText)>8*1024*1024)throw new AppError('errors.backup.manifestTooBig');
+   await writeFile(path.join(snap,'atlas-manifest.json'),manifestText);
    return {files,uncompressed};
   });
   const packed=[...listed.files.map(file=>({name:file.rel,abs:path.join(snap,...file.rel.split('/'))})),{name:'atlas-manifest.json',abs:path.join(snap,'atlas-manifest.json')}];
@@ -173,7 +185,8 @@ async function extractZip(zipPath:string,stage:string,limits:BackupLimits,box:{p
    }
    if(hashes.has(name)||(kind==='manifest'&&manifestPath))throw new AppError('errors.backup.duplicateName',400,{name});
    if(kind==='data'&&++count>limits.maxDataFiles)throw tooManyFiles(count,limits.maxDataFiles);
-   if(uncompressed+entry.uncompressedSize>limits.maxUncompressedBytes)throw tooManyBytes(uncompressed+entry.uncompressedSize,limits.maxUncompressedBytes);
+   if(kind==='data'&&(entry.uncompressedSize>1024*1024||count%128===1))await checkSpace(stage,entry.uncompressedSize);
+   if(kind==='data'&&uncompressed+entry.uncompressedSize>limits.maxUncompressedBytes)throw tooManyBytes(uncompressed+entry.uncompressedSize,limits.maxUncompressedBytes);
    if(kind==='manifest'&&entry.uncompressedSize>8*1024*1024)throw new AppError('errors.backup.manifestTooBig');
    const dest=inside(stage,name),hash=createHash('sha256');
    await mkdir(path.dirname(dest),{recursive:true});
@@ -181,7 +194,7 @@ async function extractZip(zipPath:string,stage:string,limits:BackupLimits,box:{p
    try{
     const input=await archive.openReadStreamPromise(entry);
     for await(const chunk of input){
-     uncompressed+=chunk.length;sample(box);
+     if(kind==='data')uncompressed+=chunk.length;sample(box);
      if(uncompressed>limits.maxUncompressedBytes)throw tooManyBytes(uncompressed,limits.maxUncompressedBytes);
      hash.update(chunk);
      await output.writeFile(chunk);
@@ -202,6 +215,12 @@ async function extractZip(zipPath:string,stage:string,limits:BackupLimits,box:{p
  const dbPath=path.join(stage,'db.json');
  assertDatabaseShape(JSON.parse(await readFile(dbPath,'utf8')));
  await prepareImportStageFromCore(stage);
+ // ZIP data entries alone cannot represent empty folders.
+ const db=JSON.parse(await readFile(dbPath,'utf8'));
+ for(const folder of db.folders){
+  if(!folder.path||!folder.path.split('/').every((part:string)=>/^[a-z0-9][a-z0-9_ -]*$/.test(part)))continue;
+  await mkdir(inside(stage,'docs/'+folder.path),{recursive:true});
+ }
  return {files:count,uncompressed};
 }
 
@@ -232,22 +251,24 @@ async function commitStage(stage:string,zipPath:string|null,options:BackupOption
  const journal:ImportJournal={status:'preparing',stage,zip:zipPath,previousDb:null,removed:[],committed:[]};
  await writeImportJournal(journal);
  const previous=path.join(ROOT,'.db.json.import-previous');
- await rename(path.join(ROOT,'db.json'),previous);
+ const tmp=path.join(stage,'.previous');
+ await copyFile(path.join(ROOT,'db.json'),tmp,1);
+ await rename(tmp,previous);
  journal.previousDb=previous;await writeImportJournal(journal);
  let commits=0;
  const bump=async()=>{commits++;if(options.failAfterCommits===commits)throw Error('interrupted');};
  for(const name of DIRS){
   const src=path.join(stage,name);
-  try{await stat(src);}catch{continue;}
+  try{await stat(src);}catch(e){if((e as NodeJS.ErrnoException).code==="ENOENT")continue;throw e;}
   const dest=path.join(ROOT,name);
-  await rm(dest,{recursive:true,force:true});
   journal.removed.push(dest);await writeImportJournal(journal);
-  await rename(src,dest);
+  await rmdir(dest).catch(e=>{if(e.code!=='ENOENT')throw e;});
   journal.committed.push(dest);await writeImportJournal(journal);
+  await rename(src,dest);
   await bump();
  }
  await rename(path.join(stage,'db.json'),path.join(ROOT,'db.json'));
- journal.committed.push(path.join(ROOT,'db.json'));await writeImportJournal(journal);
+ // The original database stays available until the atomic replacement.
  await bump();
  journal.status='committed';journal.committed=[];journal.removed=[];
  await writeImportJournal(journal);
@@ -258,24 +279,35 @@ async function commitStage(stage:string,zipPath:string|null,options:BackupOption
  invalidateLibrary();
 }
 
+export async function previewZip(zipPath:string){
+ const limits=await activeLimits();
+ const size=(await stat(zipPath)).size;
+ if(size>limits.maxZipBytes)throw zipTooBig(size,limits.maxZipBytes);
+ const stage=await mkdtemp(path.join(os.tmpdir(),'atlas-preview-'));
+ try{
+  const summary=await extractZip(zipPath,stage,limits,{peak:0});
+  const files=await listDataFiles(stage);
+  return {files:summary.files,uncompressedBytes:summary.uncompressed,paths:files.slice(0,20).map(f=>f.rel),empty:await libraryEmpty()};
+ }finally{await rm(stage,{recursive:true,force:true});}
+}
 export async function importZip(zipPath:string,options:BackupOptions={}){
  const limits=await activeLimits(options.limits);
  const box={peak:process.memoryUsage().rss};
- await recoverInterruptedImport();
+ await withLibraryLock(recoverInterruptedImport);
  const zipStat=await stat(zipPath);
  if(zipStat.size>limits.maxZipBytes)throw zipTooBig(zipStat.size,limits.maxZipBytes);
  if(!await libraryEmpty())throw new AppError('errors.backup.importEmptyOnly');
- const stage=await mkdirTemp('atlas-import-');
+ const stage=await mkdtemp(path.join(ROOT,'.atlas-import-'));
  try{
   const extracted=await extractZip(zipPath,stage,limits,box);
   await withLibraryLock(async()=>{
    if(!await libraryEmpty())throw new AppError('errors.backup.importEmptyOnly');
-   await commitStage(stage,options.deleteZip===false?null:zipPath,options);
+   try{await commitStage(stage,options.deleteZip===false?null:zipPath,options);}
+   catch(e){if(!options.leaveJournal)await recoverInterruptedImport();throw e;}
   });
   const historyOver=await historyOverLimit();
   return {ok:true as const,files:extracted.files,uncompressedBytes:extracted.uncompressed,historyOver:historyOver.docs,...(options.metrics?{peakRss:box.peak}:{})};
  }catch(e){
-  if(!options.leaveJournal)await recoverInterruptedImport();
   await rm(stage,{recursive:true,force:true}).catch(()=>{});
   throw e;
  }
@@ -285,24 +317,25 @@ export async function receiveZip(body:ReadableStream<Uint8Array>|null,limits?:Ba
  const cap=await activeLimits(limits);
  if(!body)throw new AppError('errors.backup.zipRequired');
  const file=path.join(os.tmpdir(),`atlas-zip-${randomUUID()}.zip`);
- const out=createWriteStream(file);
  const reader=body.getReader();
- let total=0;
+ let total=0,nextCheck=0;
  try{
-  while(true){
-   const {done,value}=await reader.read();
-   if(done)break;
-   total+=value.byteLength;
-   if(total>cap.maxZipBytes)throw zipTooBig(total,cap.maxZipBytes);
-   if(!out.write(Buffer.from(value)))await once(out,'drain');
-  }
-  await new Promise<void>((resolve,reject)=>{out.on('error',reject);out.end(()=>resolve());});
+  const out=await open(file,'wx');
+  try{
+   while(true){
+    const {done,value}=await reader.read();
+    if(done)break;
+    total+=value.byteLength;
+    if(total>cap.maxZipBytes)throw zipTooBig(total,cap.maxZipBytes);
+    if(total>=nextCheck){await checkSpace(os.tmpdir(),value.byteLength);nextCheck=total+8*1024*1024;}
+    await out.writeFile(value);
+   }
+  }finally{await out.close();}
  }catch(e){
-  try{reader.releaseLock();}catch{}
-  out.destroy();
+  await reader.cancel().catch(()=>{});
   await rm(file,{force:true});
   throw e;
- }
+ }finally{reader.releaseLock();}
  return {file,bytes:total};
 }
 

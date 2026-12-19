@@ -4,10 +4,18 @@ import { useReactTable, getCoreRowModel, getSortedRowModel, type SortingState } 
 import { csvFormatRows, tsvFormatRows, tsvParseRows, csvParseRows } from 'd3-dsv';
 import {
   Check,
+  Save,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
-  ChevronUp,
+  Ellipsis,
+  Upload,
+  Download,
+  Copy,
+  ClipboardPaste,
+  BookMarked,
+  GripVertical,
+  GripHorizontal,
   Pencil,
   ArrowUpDown,
   ArrowUp,
@@ -25,6 +33,7 @@ import { withMediaSession } from '@/lib/media-url';
 import { resolver } from '../lib/smart-formulas';
 import { Button, Checkbox, IconButton, Input } from './ui/controls';
 import { Select } from './ui/select';
+import { DropdownMenu, MenuItem, MenuSeparator } from './ui/patterns';
 import { ConfirmDialog } from './ui/dialog';
 import { Tooltip } from './Tooltip';
 import { SecretButton } from './SecretManager';
@@ -49,11 +58,12 @@ type Settings = {
   widths: Record<string, number>;
   pin: string;
 };
+export type TablePosition = { top: number; page: number; left: number };
 type Props = {
-  revert?: () => Promise<void>;
+  resume?: TablePosition;
   sourceLine?: number;
   data: TableData;
-  save?: (next: TableData) => Promise<void>;
+  save?: (next: TableData, position: TablePosition) => Promise<void>;
   tables?: TableData[];
   rendered?: React.ReactNode[][];
   external?: boolean;
@@ -66,14 +76,47 @@ function move<T>(items: T[], from: number, to: number) {
   if (from >= 0 && to >= 0) result.splice(to, 0, ...result.splice(from, 1));
   return result;
 }
-export default function SmartTable({ sourceLine, data, save, tables, rendered, external, revert }: Props) {
+// Saving a Markdown document remounts every table. Keep only one draft open per document.
+const DraftContext = React.createContext<{ active?: string; setActive: React.Dispatch<React.SetStateAction<string | undefined>> } | null>(null);
+export function TableDraftScope({ children }: { children: React.ReactNode }) {
+  const [active, setActive] = useState<string>();
+  return <DraftContext.Provider value={{ active, setActive }}>{children}</DraftContext.Provider>;
+}
+
+export default function SmartTable({ sourceLine, data: original, save: write, tables, rendered, external, resume }: Props) {
+  const scope = React.useContext(DraftContext);
+  const owner = React.useId();
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState<TableData>();
+  const data = draft ?? original;
+  const save = editing ? write : undefined;
+  const setActive = scope?.setActive;
+  React.useEffect(() => () => {
+    setActive?.(current => current === owner ? undefined : current);
+  }, [owner, setActive]);
+  const toolbar = useRef<HTMLSpanElement>(null);
+  const embed = () => toolbar.current?.closest<HTMLElement>('.source-embed');
+  const position = () => ({
+    top: embed()?.getBoundingClientRect().top ?? 0,
+    page: current,
+    left: embed()?.querySelector('.xt-scroll')?.scrollLeft ?? 0,
+  });
+  // Markdown remounts embedded previews after loading the updated document's view settings.
+  React.useLayoutEffect(() => {
+    const block = embed();
+    const reader = block?.closest<HTMLElement>('.reader');
+    if (!resume || !block || !reader) return;
+    reader.scrollTop += block.getBoundingClientRect().top - resume.top;
+    const scroll = block.querySelector('.xt-scroll');
+    if (scroll) scroll.scrollLeft = resume.left;
+  }, [resume]);
   const { t, locale, lowerText } = useLocale(),
     x = (key: string) => t('xt.' + key);
   const zoom = usePreviewZoom();
   const [panel, setPanel] = useState(''),
     [query, search] = useState(''),
     [filter, select] = useState('*');
-  const [page, setPage] = useState(0),
+  const [page, setPage] = useState(resume?.page ?? 0),
     [size, setSize] = useViewState('pageSize', 50);
   const [edit, setEdit] = useState<{ mode: Mode; id?: string }>();
   const [inline, start] = useState<{ row: Row; col: Column; value: string }>();
@@ -83,14 +126,14 @@ export default function SmartTable({ sourceLine, data, save, tables, rendered, e
     [busy, lock] = useState(false),
     [deleting, ask] = useState(false);
   React.useEffect(() => {
-    if (!inline || inline.value === (inline.row.cells[inline.col.id] || '')) return;
+    if (!draft && (!inline || inline.value === (inline.row.cells[inline.col.id] || ''))) return;
     const block = (e: BeforeUnloadEvent) => {
       e.preventDefault();
       e.returnValue = true;
     };
     window.addEventListener('beforeunload', block);
     return () => window.removeEventListener('beforeunload', block);
-  }, [inline]);
+  }, [inline, draft]);
   const [history, remember] = useState<TableData[]>([]);
   const [name, rename] = useState('');
   const clip = useRef<HTMLInputElement>(null);
@@ -108,7 +151,7 @@ export default function SmartTable({ sourceLine, data, save, tables, rendered, e
     }
     return found;
   })), [columns, rows, rendered]);
-  const all = tables || [data];
+  const all = tables?.map(table => table === original ? data : table) ?? [data];
   const [oldMode] = useViewState('mode', data.mode || 'grid');
   const [storedSettings, set] = useViewState<Settings>('smart', {
     mode: modes.includes(oldMode) ? oldMode : 'grid',
@@ -180,7 +223,8 @@ export default function SmartTable({ sourceLine, data, save, tables, rendered, e
       : [{ id: fields.find((c) => c.id === lastSort)?.id ?? fields[0].id, desc: false }];
   const options = fields.map((c) => ({ label: c.name, value: c.id }));
   const calc = useMemo(() => resolver(all), [data, tables]);
-  const colIndex = new Map(columns.map((c, i) => [c, i])),
+  const originalRows = new Map(original.rows.map((r, i) => [r.id, i])),
+    originalColumns = new Map(original.columns.map((c, i) => [c.id, i])),
     rowIndex = new Map(rows.map((r, i) => [r, i]));
   function value(r: Row, c: Column) {
     const s = r.cells[c.id] || '';
@@ -249,20 +293,41 @@ export default function SmartTable({ sourceLine, data, save, tables, rendered, e
   const commit = async (next: TableData, undo = false) => {
     if (!save || busy) return;
     if (!validTable(next)) throw Error(x('invalid'));
-    lock(true);
     warn('');
+    remember(undo ? history.slice(0, -1) : [...history.slice(-9), data]);
+    setDraft(next === original ? undefined : next);
+    choose([]);
+    start(undefined);
+  };
+  const apply = (next: TableData, undo = false) => void commit(next, undo).catch((e) => warn(e.message));
+  const withCell = (row: Row, col: Column, v: string) => ({
+    ...data, rows: rows.map(r => r === row ? { ...r, cells: { ...r.cells, [col.id]: v } } : r),
+  });
+  const change = (row: Row, col: Column, v: string) => apply(withCell(row, col, v));
+  function finish() {
+    setActive?.(undefined);
+    setEditing(false);
+    setDraft(undefined);
+    remember([]);
+    choose([]);
+    start(undefined);
+    setPanel('');
+    warn('');
+  }
+  async function saveDraft() {
+    if (!save || busy) return;
+    const next = inline ? withCell(inline.row, inline.col, inline.value) : data;
+    if (!validTable(next)) return warn(x('invalid'));
+    lock(true);
     try {
-      await save(next);
-      remember(undo ? history.slice(0, -1) : [...history.slice(-9), data]);
-      choose([]);
-      start(undefined);
+      if (next !== original) await save(next, position());
+      finish();
+    } catch (error) {
+      warn((error as Error).message);
     } finally {
       lock(false);
     }
-  };
-  const apply = (next: TableData, undo = false) => void commit(next, undo).catch((e) => warn(e.message));
-  const change = (row: Row, col: Column, v: string) =>
-    apply({ ...data, rows: rows.map((r) => (r === row ? { ...r, cells: { ...r.cells, [col.id]: v } } : r)) });
+  }
   function addRows(raw: string, delimiter = 'tsv', header = false) {
     const parsed = (delimiter === 'csv' ? csvParseRows : tsvParseRows)(raw);
     if (header && parsed[0]?.every((v, i) => v === fields[i]?.name)) parsed.shift();
@@ -313,7 +378,7 @@ export default function SmartTable({ sourceLine, data, save, tables, rendered, e
               if (e.key === 'Enter') change(r, c, inline.value);
             }}
           />
-          <IconButton label={t('common.save')} onClick={() => change(r, c, inline.value)}>
+          <IconButton label={t('common.apply')} onClick={() => change(r, c, inline.value)}>
             <Check size={15} />
           </IconButton>
           <IconButton label={t('common.cancel')} onClick={() => start(undefined)}>
@@ -373,44 +438,84 @@ export default function SmartTable({ sourceLine, data, save, tables, rendered, e
           {s}
         </span>
       );
-    return c.type === 'text' ? (rendered?.[rowIndex.get(r)!]?.[colIndex.get(c)!] ?? v) : v;
+    const ri = originalRows.get(r.id), ci = originalColumns.get(c.id);
+    if (c.type === 'text' && ri !== undefined && ci !== undefined && original.rows[ri].cells[c.id] === r.cells[c.id])
+      return rendered?.[ri]?.[ci] ?? v;
+    return v;
   }
   function selection(id: string) {
     choose(selected.includes(id) ? selected.filter((k) => k !== id) : [...selected, id]);
   }
-  function reorder(r: Row, e: React.DragEvent) {
-    const id = e.dataTransfer.getData('application/x-atlas-record');
-    if (id && selectable)
-      apply({
-        ...data,
-        rows: move(
-          rows,
-          rows.findIndex((a) => a.id === id),
-          rows.indexOf(r),
-        ),
-      });
+  const dragging = useRef<{ axis: 'rows' | 'columns'; id: string } | null>(null);
+  const canMoveRows = selectable && !sorting.length;
+  function reorder(axis: 'rows' | 'columns', id: string, target: string) {
+    if (!selectable || busy || inline || (axis === 'rows' && !canMoveRows)) return;
+    const from = data[axis].findIndex(item => item.id === id);
+    const to = data[axis].findIndex(item => item.id === target);
+    if (from < 0 || to < 0 || from === to) return;
+    apply(axis === 'rows'
+      ? { ...data, rows: move(rows, from, to) }
+      : { ...data, columns: move(columns, from, to) });
+  }
+  function dropTarget(axis: 'rows' | 'columns', target: string) {
+    return {
+      onDragOver(e: React.DragEvent) {
+        if (dragging.current?.axis === axis) e.preventDefault();
+      },
+      onDrop(e: React.DragEvent) {
+        const source = dragging.current;
+        if (source?.axis !== axis) return;
+        e.preventDefault();
+        dragging.current = null;
+        reorder(axis, source.id, target);
+      },
+    };
+  }
+  function grip(axis: 'rows' | 'columns', id: string, label: string, items: { id: string }[]) {
+    const row = axis === 'rows';
+    const Icon = row ? GripVertical : GripHorizontal;
+    const hint = t('workspace.tree.dragReorder');
+    return (
+      <Tooltip content={hint}>
+        <IconButton
+          size="sm"
+          className="st-grip"
+          label={hint + ' · ' + label}
+          disabled={busy || !!inline}
+          draggable={!busy && !inline}
+          onDragStart={e => {
+            dragging.current = { axis, id };
+            e.dataTransfer.effectAllowed = 'move';
+            e.dataTransfer.setData('application/x-atlas-' + axis, id);
+          }}
+          onDragEnd={() => { dragging.current = null; }}
+          onKeyDown={e => {
+            const keys = row ? ['ArrowUp', 'ArrowDown'] : ['ArrowLeft', 'ArrowRight'];
+            if (!keys.includes(e.key)) return;
+            e.preventDefault();
+            e.stopPropagation();
+            const next = items[items.findIndex(item => item.id === id) + (e.key === keys[0] ? -1 : 1)];
+            if (next) reorder(axis, id, next.id);
+          }}
+        >
+          <Icon size={16} />
+        </IconButton>
+      </Tooltip>
+    );
   }
   const controls = (r: Row) => (
     <div className="xt-actions">
-      <Button
-        variant="ghost"
-        size="sm"
-        className="xt-edit"
-        onClick={() => setEdit({ mode: 'edit', id: r.id })}
-      >
-        <Pencil size={14} />
-        {t('common.edit')}
-      </Button>
+      <Tooltip content={t('common.edit')}>
+        <IconButton size="sm" label={t('common.edit') + ' #' + (rowIndex.get(r)! + 1)} className="xt-edit" onClick={() => setEdit({ mode: 'edit', id: r.id })}>
+          <Pencil size={15} />
+        </IconButton>
+      </Tooltip>
       {selectable && (
-        <Button
-          variant="ghost"
-          size="sm"
-          className="xt-delete"
-          onClick={() => setEdit({ mode: 'delete', id: r.id })}
-        >
-          <Trash2 size={14} />
-          {t('common.delete')}
-        </Button>
+        <Tooltip content={t('common.delete')}>
+          <IconButton size="sm" label={t('common.delete') + ' #' + (rowIndex.get(r)! + 1)} className="xt-delete" onClick={() => setEdit({ mode: 'delete', id: r.id })}>
+            <Trash2 size={15} />
+          </IconButton>
+        </Tooltip>
       )}
     </div>
   );
@@ -436,6 +541,7 @@ export default function SmartTable({ sourceLine, data, save, tables, rendered, e
       <table>
         <thead>
           <tr>
+            {canMoveRows && <th className="st-control" aria-label={t('workspace.tree.dragReorder')} />}
             {expand && <th className="st-control" aria-label={x('toggle')} />}
             {selectable && (
               <th className="st-select">
@@ -457,22 +563,9 @@ export default function SmartTable({ sourceLine, data, save, tables, rendered, e
                   className={pin === c.id ? 'st-pin' : ''}
                   style={columnStyle(c)}
                   aria-sort={order ? (order.desc ? 'descending' : 'ascending') : 'none'}
-                  draggable={selectable}
-                  onDragStart={(e) => e.dataTransfer.setData('application/x-atlas-field', c.id)}
-                  onDragOver={(e) => e.preventDefault()}
-                  onDrop={(e) => {
-                    const id = e.dataTransfer.getData('application/x-atlas-field');
-                    if (id && selectable)
-                      apply({
-                        ...data,
-                        columns: move(
-                          columns,
-                          columns.findIndex((a) => a.id === id),
-                          columns.indexOf(c),
-                        ),
-                      });
-                  }}
+                  {...dropTarget('columns', c.id)}
                 >
+                  {selectable && grip('columns', c.id, c.name, cols)}
                   {c.type === 'secret' ? (
                     c.name
                   ) : (
@@ -509,14 +602,16 @@ export default function SmartTable({ sourceLine, data, save, tables, rendered, e
                   className={expand ? 'xt-summary' : ''}
                   data-source-line={sourceLine ? sourceLine+2+rowIndex.get(r)! : undefined}
                   data-open={isOpen}
-                  draggable={selectable && !sorting.length && !inline}
-                  onDragStart={(e) => e.dataTransfer.setData('application/x-atlas-record', r.id)}
-                  onDragOver={(e) => e.preventDefault()}
-                  onDrop={(e) => reorder(r, e)}
+                  {...dropTarget('rows', r.id)}
                   onClick={(e) => {
-                    if (expand && !(e.target as Element).closest('input,a,button,label')) flip();
+                    if (expand && !window.getSelection()?.toString() && !(e.target as Element).closest('input,a,button,label')) flip();
                   }}
                 >
+                  {canMoveRows && (
+                    <td className="st-control st-row-grip">
+                      {grip('rows', r.id, '#' + (rowIndex.get(r)! + 1), list)}
+                    </td>
+                  )}
                   {expand && (
                     <td className="st-control">
                       <IconButton label={x('toggle')} aria-expanded={isOpen} onClick={flip}>
@@ -551,18 +646,20 @@ export default function SmartTable({ sourceLine, data, save, tables, rendered, e
                   ))}
                   {save && !expand && (
                     <td className="st-control">
+                      <Tooltip content={t('common.edit')}>
                       <IconButton
                         label={t('common.edit') + ' #' + (rowIndex.get(r)! + 1)}
                         onClick={() => setEdit({ mode: 'edit', id: r.id })}
                       >
                         <Pencil size={14} />
                       </IconButton>
+                      </Tooltip>
                     </td>
                   )}
                 </tr>
                 {expand && isOpen && (
                   <tr>
-                    <td className="xt-detail" colSpan={cols.length + 1 + Number(selectable)}>
+                    <td className="xt-detail" colSpan={cols.length + 1 + Number(selectable) + Number(canMoveRows)}>
                       <dl>
                         {details.map((c) => (
                           <Fragment key={c.id}>
@@ -598,46 +695,41 @@ export default function SmartTable({ sourceLine, data, save, tables, rendered, e
         value={mode}
         onValueChange={(mode) => update({ mode })}
       />
-      {(['columns', 'filter', 'sort'] as const).map((key) => (
-        <TableAction
-          key={key}
-          action={key}
-          expanded={panel === key}
-          label={
-            t('view.' + (key === 'filter' ? 'searchFilter' : key)) +
-            (key === 'columns' ? ' ' + shown.length + '/' + columns.length : '')
-          }
-          onClick={() => toggle(key)}
-        />
-      ))}
-      {selectable && (
-        <>
-          <TableAction action="add" label={x('add')} onClick={() => setEdit({ mode: 'add' })} />
-          <TableAction action="batch" label={x('batch')} onClick={() => setEdit({ mode: 'batch' })} />
-        </>
-      )}
     </>
   );
   const endActions = (
-    <span className="st-end-actions">
-      {selectable && (
-        <Tooltip content={x('config')}>
-          <IconButton label={x('config')} aria-haspopup="dialog" onClick={() => setEdit({ mode: 'config' })}>
-            <Settings2 size={16} />
+    <span className="st-end-actions" ref={node => { if (node?.closest('.source-embed')) toolbar.current = node; }}>
+      {save && history.length > 0 && (
+        <Tooltip content={t('imageEditor.undo')}>
+          <IconButton label={t('imageEditor.undo')} disabled={busy || !!inline} onClick={() => apply(history.at(-1)!, true)}>
+            <Undo2 size={16} />
           </IconButton>
         </Tooltip>
       )}
-      <Tooltip content={x('more')}>
-        <IconButton label={x('more')} aria-expanded={panel === 'more'} onClick={() => toggle('more')}>
-          {panel === 'more' ? <ChevronUp size={17} /> : <ChevronDown size={17} />}
-        </IconButton>
-      </Tooltip>
+      {write && (editing ? (
+        <>
+          <Button size="sm" variant="ghost" disabled={busy} onClick={finish}>{t('common.cancel')}</Button>
+          <Button size="sm" variant="primary" disabled={busy} onClick={saveDraft}>
+            <Save size={15} />{t('common.save')}
+          </Button>
+        </>
+      ) : (
+        <Tooltip content={x('editTable')}>
+          <IconButton label={x('editTable')} disabled={!!scope?.active} onClick={() => {
+            setActive?.(owner);
+            setEditing(true);
+          }}>
+            <Pencil size={16} />
+          </IconButton>
+        </Tooltip>
+      ))}
     </span>
   );
   const view = (
     <div
       className="xt st"
       aria-busy={busy}
+      inert={busy}
       onPaste={(e) => {
         if (selectable && !(e.target as Element).closest('input,textarea')) {
           e.preventDefault();
@@ -645,7 +737,7 @@ export default function SmartTable({ sourceLine, data, save, tables, rendered, e
         }
       }}
     >
-      {(panel === 'filter' || mode === 'expandable') && (
+      <div className="st-toolbar">
         <div className="xt-toolbar">
           <div className="xt-search">
             <Search size={16} />
@@ -673,7 +765,65 @@ export default function SmartTable({ sourceLine, data, save, tables, rendered, e
             {sorted.length} / {rows.length}
           </small>
         </div>
-      )}
+        <div className="preview-header-actions st-table-actions">
+          {(['columns', 'filter', 'sort'] as const).map((key) => (
+            <TableAction
+              key={key}
+              action={key}
+              expanded={panel === key}
+              label={
+                t('view.' + (key === 'filter' ? 'searchFilter' : key)) +
+                (key === 'columns' ? ' ' + shown.length + '/' + columns.length : '')
+              }
+              onClick={() => toggle(key)}
+            />
+          ))}
+          {selectable && (
+            <>
+              <TableAction action="add" label={x('add')} onClick={() => setEdit({ mode: 'add' })} />
+              <TableAction action="batch" label={x('batch')} onClick={() => setEdit({ mode: 'batch' })} />
+            </>
+          )}
+          {selectable && (
+            <Tooltip content={x('config')}>
+              <IconButton label={x('config')} aria-haspopup="dialog" onClick={() => setEdit({ mode: 'config' })}>
+                <Settings2 size={16} />
+              </IconButton>
+            </Tooltip>
+          )}
+          <DropdownMenu align="end" trigger={
+            <IconButton label={x('more')}><Ellipsis size={17} /></IconButton>
+          }>
+            <MenuItem onSelect={() => navigator.clipboard.writeText(tsvFormatRows(exportRows())).catch(e => warn(e.message))}>
+              <Copy size={16} />{x('copy')}
+            </MenuItem>
+            {selectable && (
+              <MenuItem onSelect={() => navigator.clipboard.readText().then(s => addRows(s, 'tsv', true)).catch(e => warn(e.message))}>
+                <ClipboardPaste size={16} />{x('paste')}
+              </MenuItem>
+            )}
+            <MenuItem onSelect={download}><Download size={16} />{x('export')} CSV</MenuItem>
+            {selectable && (
+              <MenuItem onSelect={() => clip.current?.click()}><Upload size={16} />{x('import')} CSV / TSV</MenuItem>
+            )}
+            <MenuSeparator />
+            <MenuItem onSelect={() => toggle('views')}><BookMarked size={16} />{x('views')}</MenuItem>
+          </DropdownMenu>
+          {selectable && (
+            <input
+              hidden
+              ref={clip}
+              type="file"
+              accept=".csv,.tsv"
+              onChange={async (e) => {
+                const f = e.target.files?.[0];
+                if (f) addRows(await f.text(), f.name.endsWith('.csv') ? 'csv' : 'tsv', true);
+                e.target.value = '';
+              }}
+            />
+          )}
+        </div>
+      </div>
       {panel === 'filter' && (
         <div className="st-panel">
           {conditions.map((rule, i) => {
@@ -811,53 +961,8 @@ export default function SmartTable({ sourceLine, data, save, tables, rendered, e
           ))}
         </div>
       )}
-      {panel === 'more' && (
+      {panel === 'views' && (
         <div className="st-panel">
-          <div className="st-tools">
-            <Button onClick={download}>{x('export')} CSV</Button>
-            <Button
-              onClick={() =>
-                navigator.clipboard.writeText(tsvFormatRows(exportRows())).catch((e) => warn(e.message))
-              }
-            >
-              {x('copy')}
-            </Button>
-            {selectable && (
-              <>
-                <Button
-                  onClick={() =>
-                    navigator.clipboard
-                      .readText()
-                      .then((s) => addRows(s, 'tsv', true))
-                      .catch((e) => warn(e.message))
-                  }
-                >
-                  {x('paste')}
-                </Button>
-                <Button onClick={() => clip.current?.click()}>{x('import')} CSV / TSV</Button>
-                <input
-                  hidden
-                  ref={clip}
-                  type="file"
-                  accept=".csv,.tsv"
-                  onChange={async (e) => {
-                    const f = e.target.files?.[0];
-                    if (f) addRows(await f.text(), f.name.endsWith('.csv') ? 'csv' : 'tsv', true);
-                    e.target.value = '';
-                  }}
-                />
-              </>
-            )}
-            <Select
-              label={x('value')}
-              value={String(size)}
-              options={[25, 50, 100, 500].map((n) => ({ label: String(n), value: String(n) }))}
-              onValueChange={(v) => {
-                setPage(0);
-                setSize(+v);
-              }}
-            />
-          </div>
           <div className="st-tools">
             <Input
               placeholder={x('views')}
@@ -874,6 +979,9 @@ export default function SmartTable({ sourceLine, data, save, tables, rendered, e
             >
               {t('common.save')}
             </Button>
+            <IconButton label={t('common.close')} onClick={() => setPanel('')}>
+              <X size={15} />
+            </IconButton>
             {views.map((v) => (
               <Fragment key={v.name}>
                 <Button onClick={() => update(v.settings)}>{v.name}</Button>
@@ -895,31 +1003,13 @@ export default function SmartTable({ sourceLine, data, save, tables, rendered, e
           >
             {x('duplicate')}
           </Button>
-          <Button className="xt-delete" onClick={() => ask(true)}>
-            {t('common.delete')}
-          </Button>
+          <Tooltip content={t('common.delete')}>
+            <IconButton size="sm" label={t('common.delete')} className="xt-delete" onClick={() => ask(true)}>
+              <Trash2 size={15} />
+            </IconButton>
+          </Tooltip>
           <Button onClick={() => choose([])}>{t('common.cancel')}</Button>
         </div>
-      )}
-      {revert && (
-        <Button
-          disabled={busy}
-          onClick={() => {
-            lock(true);
-            void revert()
-              .catch((e) => warn(e.message))
-              .finally(() => lock(false));
-          }}
-        >
-          <Undo2 size={15} />
-          {t('imageEditor.undo')}
-        </Button>
-      )}
-      {!revert && !!history.length && (
-        <Button onClick={() => apply(history.at(-1)!, true)}>
-          <Undo2 size={15} />
-          {t('imageEditor.undo')}
-        </Button>
       )}
       {error && <div role="alert">{error}</div>}
       {!sorted.length ? (
@@ -966,9 +1056,18 @@ export default function SmartTable({ sourceLine, data, save, tables, rendered, e
           </div>
         </PreviewZoomStage>
       )}
-      {sorted.length > size &&
+      {sorted.length > 25 &&
         ['grid', 'expandable', 'matrix', 'gallery', 'transpose', 'record'].includes(mode) && (
           <div className="st-tools st-pager">
+            <label>
+              {x('pageSize')}
+              <Select
+                label={x('pageSize')}
+                value={String(size)}
+                options={[25, 50, 100, 500].map(n => ({ label: String(n), value: String(n) }))}
+                onValueChange={v => { setPage(0); setSize(+v); }}
+              />
+            </label>
             <IconButton
               label={t('storage.pager.prev')}
               disabled={!current}
@@ -1006,6 +1105,7 @@ export default function SmartTable({ sourceLine, data, save, tables, rendered, e
           initial={pending || data}
           mode={edit?.mode || 'batch'}
           id={edit?.id}
+          draft
           save={commit}
           close={() => {
             setEdit(undefined);

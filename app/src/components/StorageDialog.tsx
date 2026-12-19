@@ -17,7 +17,7 @@ import {atlasJson} from '@/lib/atlas-client';
 type Group={bytes:number;files:number};
 type Stats={scannedAt:string;totalBytes:number;totalFiles:number;complete:boolean;documents:Group;history:Group;historyMeta:Group;observed:Group;attachments:Group;database:Group;unusual:{path:string;bytes:number}[];errors:{path:string;message:string}[];warnings:{level:'warn'|'block';key:string;params:Record<string,string|number>}[]};
 type Candidate={id:string;kind:'asset'|'temp';group:'history'|'unreferenced'|'temp';size:number;reason:string;filename?:string;recent?:boolean};
-type Scan={scannedAt:string;uncertain:boolean;candidates:Candidate[];orphans:{name:string;bytes:number}[];missing:{id:string;filename:string}[]};
+type Scan={largest:{name:string;size:number}[];duplicates:string[][];broken:string[];empty:string[];scannedAt:string;uncertain:boolean;candidates:Candidate[];orphans:{name:string;bytes:number}[];missing:{id:string;filename:string}[]};
 type Usage={folders:{title:string}[];docs:{title:string}[];comments:{docId:string}[];history:{docId:string;version:string}[];uncertain:boolean};
 type HistoryRow={remove:number;removeBytes:number;overBytes:number};
 type CleanupResult={deleted:string[];skipped:{id:string;reason:string}[];failed:{id:string;error:string}[];freedBytes:number};
@@ -37,7 +37,7 @@ function previewHistoryMessage(t:(key:string,params?:TranslateParams)=>string,ro
  return {main,sub};
 }
 
-export default function StorageDialog({onClose}:{onClose:()=>void}){
+export default function StorageDialog({onClose,draft,onRestored}:{onClose:()=>void;draft?:boolean;onRestored?:()=>void}){
  const {t,formatDateTime}=useLocale();
  const apiError=useApiError();
  const kindLabel=(kind:Candidate['kind'])=>kind==='temp'?t('storage.cleanup.kind.temp'):t('storage.cleanup.kind.attachment');
@@ -83,8 +83,25 @@ export default function StorageDialog({onClose}:{onClose:()=>void}){
  const unsaved=!!saved&&(historyCount!==String(saved.maxCount)||historyMib!==mibText(saved.maxBytes));
  const valueKey=count.value!==undefined&&bytes.value!==undefined?`${count.value}|${bytes.value}`:'';
  const previewStale=!!previewNote&&previewNote.key!==valueKey;
- const busy=task!==''||deleting;
- const selectable=(scan?.candidates||[]).filter(item=>item.group!=='history');
+ const [trash,setTrash]=useState<{id:string;name:string;at:number}[]>();
+ const [trashError,setTrashError]=useState('');
+ const [restoring,setRestoring]=useState(false);
+ useEffect(()=>{
+  if(tab!=='trash')return;
+  let live=true;setTrash(undefined);setTrashError('');
+  void api<NonNullable<typeof trash>>('/api/storage/trash').then(rows=>{if(live)setTrash(rows);}).catch(e=>{if(live)setTrashError(apiError(e));});
+  return()=>{live=false;};
+ },[tab,apiError]);
+ async function recover(id:string){
+  setRestoring(true);setTrashError('');
+  try{
+   await api('/api/storage/trash',{method:'POST',body:JSON.stringify({id})});
+   setTrash(list=>list?.filter(row=>row.id!==id));setScan(null);setScanState('idle');setPicked([]);setResult(null);
+   await loadStats(true);onRestored?.();
+  }catch(e){setTrashError(apiError(e));}finally{setRestoring(false);}
+ }
+ const busy=restoring||task!==''||deleting;
+ const selectable=(scan?.candidates||[]).filter(item=>item.group!=='history'&&!item.recent&&!draft);
  const protectedRows=(scan?.candidates||[]).filter(item=>item.group==='history');
  const selectableBytes=selectable.reduce((sum,item)=>sum+item.size,0);
  const pages=Math.max(1,Math.ceil(selectable.length/pageSize));
@@ -97,7 +114,6 @@ export default function StorageDialog({onClose}:{onClose:()=>void}){
  function begin(name:string){if(taskRef.current||deleteLock.current)return false;taskRef.current=name;setTask(name);return true;}
  function finish(name:string,gen:number,current:number){if(gen!==current||taskRef.current!==name)return;taskRef.current='';setTask('');}
  function writeCount(value:string){historyCountRef.current=value;setHistoryCount(value);setSavedNote('');}
- function writeMib(value:string){historyMibRef.current=value;setHistoryMib(value);setSavedNote('');}
  function applyHistory(policy:HistoryPolicy){
   const nextCount=String(policy.maxCount),nextMib=mibText(policy.maxBytes);
   setSaved(policy);
@@ -191,6 +207,12 @@ export default function StorageDialog({onClose}:{onClose:()=>void}){
     {deleting&&<p role="status">{t('storage.delete.running')}</p>}
     {result&&<div role="status"><p>{t('storage.delete.result',{count:result.deleted.length,bytes:formatBytes(result.freedBytes)})}</p>{!!result.skipped.length&&<p>{t('storage.delete.skipped',{count:result.skipped.length})}</p>}{!!result.failed.length&&<p>{t('storage.delete.failed',{count:result.failed.length})}</p>}{(!!result.skipped.length||!!result.failed.length)&&<Collapsible summary={t('storage.delete.resultDetails')}><ul className="storage-list">{result.skipped.map(item=><li key={item.id}>{item.id}: {t(item.reason)}</li>)}{result.failed.map(item=><li key={item.id}>{item.id}: {apiError(new Error(item.error))}</li>)}</ul></Collapsible>}</div>}
     {scanState==='done'&&scan&&<>
+     {draft&&<p role="alert">{t('maintenance.draft')}</p>}
+     {scan.candidates.some(row=>row.recent)&&<p className="storage-meta">{t('maintenance.recent')}</p>}
+     {[
+      ['maintenance.broken',scan.broken],['maintenance.duplicates',scan.duplicates.map(group=>group.join(' · '))],
+      ['maintenance.empty',scan.empty],['maintenance.largest',scan.largest.map(item=>item.name+' · '+formatBytes(item.size))]
+     ].map(([key,rows])=>Array.isArray(rows)&&!!rows.length&&<Collapsible key={String(key)} summary={t(String(key))+' ('+rows.length+')'}><ul className="storage-list">{rows.map((row,i)=><li key={i}>{row}</li>)}</ul></Collapsible>)}
      {scan.uncertain&&<p className="storage-warn" role="alert">{t('storage.scan.uncertain')}</p>}
      {!selectable.length&&<p>{t('storage.scan.noneToClean')}</p>}
      {!!selectable.length&&<p className="cleanup-summary">{t('storage.scan.selectableSummary',{count:selectable.length,bytes:formatBytes(selectableBytes)})}</p>}
@@ -210,14 +232,22 @@ export default function StorageDialog({onClose}:{onClose:()=>void}){
      <div className="limit-row"><span className="limit-label">{t('storage.history.keepMax')}</span><Input className="limit-input" disabled={task==='save'} aria-label={t('storage.history.maxVersionsAria')} value={historyCount} inputMode="numeric" aria-invalid={!!count.error} aria-describedby={count.error?'history-count-error':undefined} onChange={e=>writeCount(e.target.value)}/><span className="limit-unit">{t('storage.history.versionsPerDoc')}</span></div>
      {count.error&&<p id="history-count-error" className="storage-block" role="alert">{formatLimitFieldError(t,count.error)}</p>}
      <p>{t('storage.history.applyOnSave')}</p>
-     <Collapsible summary={t('common.advanced')}><div className="limit-row"><span className="limit-label">{t('storage.history.maxBytes')}</span><Input className="limit-input" disabled={task==='save'} aria-label={t('storage.history.maxBytesAria')} value={historyMib} inputMode="decimal" aria-invalid={!!bytes.error} aria-describedby={bytes.error?'history-bytes-error':undefined} onChange={e=>writeMib(e.target.value)}/><span className="limit-unit">{t('storage.history.mibPerDoc')}</span></div>{bytes.error&&<p id="history-bytes-error" className="storage-block" role="alert">{formatLimitFieldError(t,bytes.error)}</p>}<p className="storage-meta">{t('storage.history.mayTrimCount')}</p></Collapsible>
      {previewStale&&<p>{t('storage.history.valuesChanged')}</p>}
      {!previewStale&&previewNote&&<div role={previewNote.error?'alert':'status'}><p>{previewNote.main}</p>{previewNote.sub&&<p className="storage-meta">{previewNote.sub}</p>}</div>}
      {savedNote&&<p role="status">{savedNote}</p>}
     </>}
    </div>},
+   {value:'trash',label:t('maintenance.trash'),content:<div className="storage-pane">
+    <p>{t('maintenance.retention')}</p>
+    {trashError&&<p role="alert" className="storage-block">{trashError}</p>}
+    {!trash&&!trashError&&<p role="status">{t('storage.loading.stats')}</p>}
+    {trash?.length===0&&<p>{t('maintenance.none')}</p>}
+    <ul className="storage-list">{trash?.map(row=><li className="trash-row" key={row.id}><span>{row.name}<small>{formatDateTime(new Date(row.at).toISOString())}</small></span>
+     <Button variant="secondary" disabled={busy||draft} onClick={()=>void recover(row.id)}>{t('history.restore')}</Button></li>)}</ul>
+    {draft&&<p>{t('maintenance.draft')}</p>}
+   </div>},
   ]}/>
-  {tab==='files'?fileFooter:historyFooter}
+  {tab==='files'?fileFooter:tab==='history'?historyFooter:null}
   {detailsOpen&&stats&&<Dialog title={t('storage.details.title')} onOpenChange={v=>{if(!v)setDetailsOpen(false);}}><div className="modal utility-modal utility-compact storage-detail"><UtilityHeader icon={Info} title={t('storage.details.title')} onClose={()=>setDetailsOpen(false)}/><div className="storage-detail-body"><dl className="storage-facts"><div><dt>{t('storage.details.updated')}</dt><dd>{formatDateTime(stats.scannedAt)}</dd></div><div><dt>{t('storage.details.filesChecked')}</dt><dd>{stats.totalFiles}</dd></div><div><dt>{t('storage.details.oldContent')}</dt><dd>{t('storage.details.bytesAndFiles',{bytes:formatBytes(stats.history.bytes),files:stats.history.files})}</dd></div><div><dt>{t('storage.details.oldMeta')}</dt><dd>{t('storage.details.bytesAndFiles',{bytes:formatBytes(stats.historyMeta.bytes),files:stats.historyMeta.files})}</dd></div><div><dt>{t('storage.details.observed')}</dt><dd>{t('storage.details.bytesAndFiles',{bytes:formatBytes(stats.observed.bytes),files:stats.observed.files})}</dd></div><div><dt>{t('storage.details.db')}</dt><dd>{formatBytes(stats.database.bytes)}</dd></div></dl>{(!!stats.unusual.length||!!stats.errors.length)&&<Collapsible summary={t('storage.details.technical')}><ul className="storage-list">{stats.unusual.map(item=><li key={item.path}>{item.path}: {formatBytes(item.bytes)}</li>)}{stats.errors.map(item=><li key={item.path}>{item.path}: {item.message}</li>)}</ul></Collapsible>}</div></div></Dialog>}
   {confirm&&<ConfirmDialog title={t('storage.confirm.delete.title')} confirmLabel={t('storage.delete.button',{count:picked.length})} danger onCancel={()=>setConfirm(false)} onConfirm={()=>void remove()}><p>{t('storage.confirm.delete.body',{count:picked.length,bytes:formatBytes(selectedBytes)})}</p></ConfirmDialog>}
   {discard&&<ConfirmDialog title={t('dialogs.discardUnsaved.title')} confirmLabel={t('common.discardChanges')} danger onCancel={()=>setDiscard(false)} onConfirm={onClose}><p>{t('storage.confirm.discardHistory')}</p></ConfirmDialog>}
