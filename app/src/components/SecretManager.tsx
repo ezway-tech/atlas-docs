@@ -227,6 +227,7 @@ function VaultDialog({
     return () => clearTimeout(timer);
   }, [code]);
   const passwordInput = useRef<HTMLInputElement>(null);
+  const optionsButton = useRef<HTMLButtonElement>(null);
   const dialogHeading = useRef<HTMLHeadingElement>(null);
   const active = useRef(true);
   useEffect(() => {
@@ -387,6 +388,7 @@ function VaultDialog({
     }
   }
   function back() {
+    if (mode === 'tokens') requestAnimationFrame(() => optionsButton.current?.focus());
     setMode('list');
     setDraft(null);
     setSelectedFile(null);
@@ -538,19 +540,20 @@ function VaultDialog({
       <>
         {(mode === 'list' || background) && (
           <>
-            {page && !readonly && (
-              <Button variant="secondary" onClick={() => setMode('tokens')}>
-                <ShieldCheck size={16} />{v('tokens')}
-              </Button>
-            )}
             <DropdownMenu
               align="end"
               trigger={
-                <IconButton label={v('options')}>
+                <IconButton ref={optionsButton} label={v('options')}>
                   <Ellipsis size={19} />
                 </IconButton>
               }
             >
+              {page && !readonly && (
+                <MenuItem onSelect={() => setMode('tokens')}>
+                  <ShieldCheck size={16} />
+                  {v('tokens')}
+                </MenuItem>
+              )}
               <MenuItem onSelect={() => void run(download)}>
                 <Download size={16} />
                 {v('backup')}

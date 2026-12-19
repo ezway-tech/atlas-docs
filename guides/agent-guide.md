@@ -6,7 +6,7 @@ Use this guide when maintaining a project's documentation in Atlas Docs. For cha
 
 Keep secret values and master passwords out of documents, screenshots and logs. Preserve existing `[[secret:ID]]` references. Use only IDs provided for this project. Leave `.atlas-vault` and encrypted backup files to Secret Manager.
 
-Use the ATLAS_TOKEN environment variable provided by the user. Run `atlas-docs secret status --json` first. If needed, ask the user to create a token in Secret Manager → Access Tokens and provide it through a secure environment setting. Never request credentials in chat. Use `atlas-docs secret search QUERY --json` and `atlas-docs secret ref ID` for references. Prefer `atlas-docs secret run --env NAME=ID -- PROGRAM ARGS` over printing secrets. See [access tokens](operations.md#access-tokens).
+Use the ATLAS_TOKEN environment variable provided by the user. Run `atlas-docs secret status --json` first. If needed, ask the user to create a token in Secret Manager → Vault options (⋯) → Access Tokens and provide it through a secure environment setting. Never request credentials in chat. Use `atlas-docs secret search QUERY --json` and `atlas-docs secret ref ID` for references. Prefer `atlas-docs secret run --env NAME=ID -- PROGRAM ARGS` over printing secrets. See [access tokens](operations.md#access-tokens).
 
 ## Connect the source repository
 

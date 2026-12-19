@@ -105,7 +105,9 @@ try {
       cwd: backups, env:{...process.env, ATLAS_TOKEN:token}, input, encoding:'utf8',
       windowsHide:true, stdio:['pipe','pipe','pipe']
     });
-  await button('Access Tokens').click();
+  assert.equal(await button('Access Tokens').count(), 0);
+  await button('Vault options').press('Enter');
+  await page.getByRole('menuitem', { name: 'Access Tokens' }).press('Enter');
   const create = button('Create token');
   await create.waitFor();
   assert.ok(await create.isDisabled());
@@ -165,7 +167,9 @@ try {
   await localized.getByLabel('Contraseña maestra',{exact:true}).fill(pass);
   await localized.getByRole('button',{name:'Desbloquear',exact:true}).click();
   await localized.evaluate(() => { document.documentElement.dataset.uiSize='xlarge'; });
-  await localized.getByRole('button',{name:'Tokens de acceso'}).click();
+  await localized.getByRole('button',{name:'Opciones de la bóveda'}).click();
+  if (process.env.VAULT_SCREENSHOTS) await localized.screenshot({animations:'disabled',path:'test-results/vault-options-es.png'});
+  await localized.getByRole('menuitem',{name:'Tokens de acceso'}).click();
   await localized.getByText('Reader',{exact:true}).waitFor();
   assert.ok(await localized.locator('.modal.atlas-vault').evaluate(e => e.scrollWidth <= e.clientWidth+1));
   if (process.env.VAULT_SCREENSHOTS) await localized.screenshot({path:'test-results/vault-tokens-es.png'});
@@ -176,7 +180,7 @@ try {
   assert.throws(() => cli(reader,['list']), e => e.status === 4);
   assert.equal(cli(writer,['get','demo']), 'isolated-test');
   await page.keyboard.press('Escape');
-  await appRequire('@playwright/test').expect(button('Access Tokens')).toBeFocused();
+  await appRequire('@playwright/test').expect(button('Vault options')).toBeFocused();
   await page.evaluate(() => {
     document.documentElement.classList.remove('dark');
     document.documentElement.style.removeProperty('--ui-scale');

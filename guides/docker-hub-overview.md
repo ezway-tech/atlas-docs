@@ -22,7 +22,7 @@ Atlas Docs is a local documentation library for browsing, editing, and searching
 - Edit CSV, TSV and supported XLSX cells in the file preview. Saving changes the shared attachment wherever it appears. Choose **Copy · Markdown** for a separate table.
 - In **Split**, click a preview block to find its source or a source line to find its preview. Turn off **Sync scrolling** to read each side independently.
 - Open source directly from a preview header. The contents panel keeps your selected heading highlighted during a jump, and shortcut groups appear only in the All tab.
-- In **Secret Manager → Access Tokens**, create a read-only or full-access token for a local user or agent. Set `ATLAS_TOKEN` in the CLI environment and keep this project open in Atlas on the original local port. Use `atlas-docs secret status --json` to check access.
+- In **Secret Manager → Vault options (⋯) → Access Tokens**, create a read-only or full-access token for a local user or agent. Set `ATLAS_TOKEN` in the CLI environment and keep this project open in Atlas on the original local port. Use `atlas-docs secret status --json` to check access.
 
 Back up your project before updating. Managed startup checks registered projects for table upgrades. Keep the upgrade backups and include `.atlas-sheet-history` in filesystem backups.
 

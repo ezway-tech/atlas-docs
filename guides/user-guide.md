@@ -139,7 +139,7 @@ While unlocked, choose **Vault options → Create recovery code** and confirm yo
 
 Choose **Forgot password?** to enter your code and set a new password. Unlock again and create a new code. Changing or resetting the password invalidates the code for the current vault. If you have no code, you can restore an encrypted backup in another project without a vault if you remember its original password. This only restores entries saved in that backup.
 
-Open **Access Tokens**, name the token, choose read only or full access and set an expiration. Choose **Create token** and copy it now. Share it through a secure channel. The recipient sets `ATLAS_TOKEN` on this machine. Keep the project running in Atlas. Locking the UI leaves tokens active. Use **Revoke** to stop access. See [access tokens](operations.md#access-tokens).
+Open **Vault options (⋯) → Access Tokens**, name the token, choose read only or full access and set an expiration. Choose **Create token** and copy it now. Share it through a secure channel. The recipient sets `ATLAS_TOKEN` on this machine. Keep the project running in Atlas. Locking the UI leaves tokens active. Use **Revoke** to stop access. See [access tokens](operations.md#access-tokens).
 
 On the Secret Manager page, search by key or open **Filters**. Search for one category and select any number of tags. Entries must match every selected tag. Use **Clear filters** to keep your search and remove the selections. Select a card to view an entry. Use the pencil to edit it or the trash icon to delete it.
 
