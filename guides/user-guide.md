@@ -139,6 +139,8 @@ While unlocked, choose **Vault options → Create recovery code** and confirm yo
 
 Choose **Forgot password?** to enter your code and set a new password. Unlock again and create a new code. Changing or resetting the password invalidates the code for the current vault. If you have no code, you can restore an encrypted backup in another project without a vault if you remember its original password. This only restores entries saved in that backup.
 
+For a local agent, open **Agent Access** after the agent submits its commands. Check the program, arguments and folder. Select a secret for each variable you approve, choose a duration and click **Grant access**. Keep Atlas running. Any process under your account can repeat these commands, and their output can reveal secrets. Closing the page or automatic locking keeps access active. Choose **Revoke access** or **Lock** to stop it. See [agent sessions](operations.md#secret-agent-sessions).
+
 On the Secret Manager page, search by key or open **Filters**. Search for one category and select any number of tags. Entries must match every selected tag. Use **Clear filters** to keep your search and remove the selections. Select a card to view an entry. Use the pencil to edit it or the trash icon to delete it.
 
 Choose **Add entry**, give it a **Key** and choose **Text** or **File**. Text preserves line breaks and spaces. File accepts one file of any format up to 10 MB. Atlas encrypts its original name, size, type and contents. Open the entry or its reference and choose **Download** to save an unencrypted copy. Use **Edit** to replace a file without changing its references. Leave the file picker empty to keep the existing file.

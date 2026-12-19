@@ -9,6 +9,7 @@ import { inspectLibrary } from '../../library/inspect.mjs';
 import * as vault from '../../library/vault.mjs';
 import { parseArgs } from 'node:util';
 import { check, failure, success } from './secret-agent.mjs';
+import { submitRequest } from './agent-access.mjs';
 import { requestSession, startSession } from './secret-session.mjs';
 
 const usage = `atlas-docs secret COMMAND [--project PATH]
@@ -19,6 +20,8 @@ const usage = `atlas-docs secret COMMAND [--project PATH]
   add --stdin                            JSON: key, value, optional category and tags
   edit ID --stdin                        JSON: revision from list and changed fields
   delete ID                              Approve in the unlock terminal
+  request --env NAME [--env NAME ...] -- PROGRAM [ARGS...]   Ask for Agent Access in Secret Manager
+  run REQUEST_ID                         Repeat an approved request
   run --env NAME=ID [--env NAME=ID ...] -- PROGRAM [ARGS...]
 Agent options: --json (except run), --non-interactive (fail if approval needed)
 Writes require --allow-write and support --dry-run. run requires approval.
@@ -363,6 +366,7 @@ export async function runSecret(args) {
       add: ['stdin', 'dry-run'],
       edit: ['stdin', 'dry-run'],
       delete: ['dry-run'],
+      request: ['env'],
       run: ['env'],
     };
     check(Object.hasOwn(allowed, op));
@@ -372,12 +376,16 @@ export async function runSecret(args) {
       seen.add(t.name);
       check(['project', 'json', 'non-interactive', ...allowed[op]].includes(t.name));
     }
-    check(positionals.length === (['search', 'ref', 'get', 'edit', 'delete'].includes(op) ? 2 : 1));
-    check((target === undefined || target.trim()) && (op === 'run') === split >= 0);
-    check(op !== 'run' || (!json && v.env?.length && args.length > split + 1));
+    const shortcut = op === 'run' && split < 0;
+    check(positionals.length === (['search', 'ref', 'get', 'edit', 'delete'].includes(op) || shortcut ? 2 : 1));
+    check((target === undefined || target.trim()) && (op === 'request' || (op === 'run' && !shortcut)) === (split >= 0));
+    check(op !== 'run' || !json);
+    if (shortcut) check(!v.env);
+    if (split >= 0) check(v.env?.length && args.length > split + 1);
     check(!['add', 'edit'].includes(op) || v.stdin);
     check(v.project !== '');
     const root = await fs.realpath(v.project ?? process.cwd()).catch(() => fail('missing'));
+    if (op === 'request') return display(op, success(await submitRequest(root, v.env, args.slice(split + 1))), json);
     if (op === 'unlock') {
       check(!v['non-interactive'], 'denied');
       return await unlockTerminal(root, { read: !!v['allow-read'], write: !!v['allow-write'] }, json);
@@ -390,7 +398,7 @@ export async function runSecret(args) {
       dryRun: v['dry-run'],
       nonInteractive: v['non-interactive'],
     };
-    if (op === 'run') Object.assign(req, { env: v.env, command: args.slice(split + 1), cwd: process.cwd() });
+    if (op === 'run' && !shortcut) Object.assign(req, { env: v.env, command: args.slice(split + 1), cwd: process.cwd() });
     if (v.stdin) req.input = await readInput();
     let result = await requestSession(root, req);
     if (!result && legacy && process.stdin.isTTY && process.stdout.isTTY)

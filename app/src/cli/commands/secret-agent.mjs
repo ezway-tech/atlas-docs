@@ -8,7 +8,7 @@ import { inspectLibrary } from '../../library/inspect.mjs';
 
 const errors = {
   invalid: [2, 'INVALID_INPUT', 'Invalid arguments or record. See atlas-docs secret --help.'],
-  locked: [3, 'VAULT_LOCKED', 'Run atlas-docs secret unlock first.'],
+  locked: [3, 'VAULT_LOCKED', 'Use Secret Manager > Agent Access or run atlas-docs secret unlock.'],
   denied: [4, 'ACCESS_DENIED', 'Permission or interactive approval required.'],
   auth: [4, 'AUTH_FAILED', 'Unable to unlock vault.'],
   readonly: [4, 'READ_ONLY', 'Project is read-only.'],
@@ -42,7 +42,7 @@ const visible = (s) =>
     (c) => '\\u' + c.charCodeAt(0).toString(16),
   );
 
-async function executable(name) {
+export async function executable(name) {
   check(typeof name === 'string' && name && !name.includes('\0'));
   const windows = process.platform === 'win32';
   const paths = path.isAbsolute(name)
@@ -80,6 +80,10 @@ async function run(req, find, read, approve, output, signal) {
     return { name: match[1], id, key, revision };
   });
   await approve('Run ' + visible({ file, args, cwd: directory, bindings }));
+  return launch({ file, args, cwd: directory, bindings }, read, output, signal);
+}
+
+async function launch({ file, args, cwd: directory, bindings }, read, output, signal) {
   const childEnv = Object.create(null);
   for (const key of [
     'PATH',
@@ -127,7 +131,9 @@ export async function operate(root, session, permissions, req, { approve, output
   if (op === 'get') check(permissions.read, 'denied');
   const { state } = await inspectLibrary(root);
   check(state === 'ready' || (!write && state === 'folder-readonly'), 'readonly');
-  const rows = await vault.list(root, session);
+  const grants = permissions.grants;
+  const rows = (await vault.list(root, session)).filter(row =>
+    !grants || grants.some(g => g.bindings.some(b => b.id === row.id && b.revision === row.revision)));
   const find = (key) => {
     check(typeof key === 'string' && key.length);
     const matches = rows.filter((r) => r.id === key || r.key === key);
@@ -141,6 +147,12 @@ export async function operate(root, session, permissions, req, { approve, output
     check(await approve(label, signal), 'denied');
     check(!signal.aborted, 'locked');
   };
+  if (grants && op === 'run') {
+    const grant = grants.find(g => g.id === target);
+    check(grant && !req.command && !req.env && !req.cwd, 'denied');
+    check(await executable(grant.file) === grant.file && await fs.realpath(grant.cwd) === grant.cwd, 'denied');
+    return launch(grant, read, output, signal);
+  }
   if (op === 'run') return run(req, find, read, confirm, output, signal);
   if (op === 'list' || op === 'search') {
     const query = op === 'search' ? fold(target) : '';

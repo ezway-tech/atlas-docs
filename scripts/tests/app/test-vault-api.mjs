@@ -6,11 +6,17 @@ import * as fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { submitRequest } from '../../../app/src/cli/commands/agent-access.mjs';
+import { requestSession } from '../../../app/src/cli/commands/secret-session.mjs';
 import { initializeFolder } from '../../../app/src/library/folder-project.mjs';
 
 test('Vault API scopes sessions by project, guards writes and expires idle sessions', async (t) => {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'atlas-session-check-'));
-  t.after(() => fs.rm(dir, { recursive: true, force: true }));
+  t.after(async () => {
+    await requestSession(root, { op: 'lock' });
+    await fs.rm(dir, { recursive: true, force: true });
+  });
+  process.env.ATLAS_DOCS_REGISTRY_DIR = path.join(dir, 'registry');
   const file = path.join(dir, 'api.mjs');
   process.env.ATLAS_DOCS_VAULT_BACKUP_DIR = path.join(dir, 'backups');
   await appRequire('esbuild').build({
@@ -62,13 +68,34 @@ test('Vault API scopes sessions by project, guards writes and expires idle sessi
   const unlocked = (await call('unlock', '', { password })).data;
   assert.equal(unlocked.backupFailed, false);
   const next = unlocked.token;
+  const request = await submitRequest(root, ['KEY'], [process.execPath, '--version']);
+  const other = await submitRequest(root, ['TOKEN', 'SECOND'], [process.execPath, '--help']);
+  const grant = { hours: 0, selections: [
+    { id: request.id, entries: [summary] },
+    { id: other.id, entries: [summary, summary] },
+  ] };
+  assert.equal((await call('agentState', next)).data.pending.length, 2);
+  assert.equal((await call('agentGrant', '', grant)).status, 401);
+  assert.equal((await call('agentGrant', next, grant, true)).status, 403);
+  assert.equal((await call('agentGrant', next, { ...grant, hours: 8 })).status, 400);
+  assert.equal((await call('agentGrant', next, { ...grant, selections: [{ id: 'fake' }] })).status, 409);
+  const permission = (await call('agentGrant', next, grant)).data;
+  assert.equal(permission.expiresAt, null);
+  assert.equal(permission.permissions.grants.length, 2);
+  assert.deepEqual((await call('agentState', next)).data.pending, []);
+  assert.equal((await call('agentGrant', next, grant)).status, 409);
   const clock = Date.now();
   t.mock.method(Date, 'now', () => clock + 899000);
   assert.equal((await call('list', next)).status, 200);
   Date.now.mock.mockImplementation(() => clock + 901000);
   assert.equal((await call('list', next)).status, 401);
+  assert.equal((await requestSession(root, { op: 'status' })).data.unlocked, true);
   const key = (await call('unlock', '', { password })).data.token;
+  const latest = await call('save', key, { record: { ...record, revision: summary.revision, value: 'rotation' } });
+  assert.equal(latest.status, 200);
+  assert.equal((await requestSession(root, { op: 'run', target: request.id })).error.code, 'CONFLICT');
   await call('lock', key);
+  assert.equal(await requestSession(root, { op: 'status' }), null);
   assert.equal((await call('backup', key)).status, 401);
   assert.equal((await call('generate', '', { password })).status, 401);
   const active = (await call('unlock', '', { password })).data.token;

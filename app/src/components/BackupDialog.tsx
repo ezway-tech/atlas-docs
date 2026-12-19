@@ -1,6 +1,6 @@
 'use client';
 import {useEffect,useRef,useState} from 'react';
-import {Archive} from 'lucide-react';
+import {Archive,ArchiveRestore,Download,Eye,CalendarClock,FileArchive,Clock3,CircleCheck,Info,TriangleAlert} from 'lucide-react';
 import {UtilityHeader} from './ui/utility-header';
 import {FilePicker} from './ui/file-picker';
 import {formatBytes} from '@/lib/backup-policy';
@@ -30,7 +30,7 @@ export async function downloadBackup(progress?:(n:number)=>void){
 }
 
 export default function BackupDialog({onClose,pickRequest,onNotify}:{onClose:()=>void;pickRequest:number;onNotify:(message:string)=>void}){
- const {t}=useLocale();
+ const {t,formatDateTime}=useLocale();
  const apiError=useApiError();
  const fileRef=useRef<HTMLInputElement>(null);
  const [tab,setTab]=useState(pickRequest?'restore':'export');
@@ -51,9 +51,11 @@ export default function BackupDialog({onClose,pickRequest,onNotify}:{onClose:()=
   void api<{files:number;uncompressedBytes:number}>('/api/backup?check=1').then(setSummary).catch(e=>setError(apiError(e)));
  },[apiError]);
  async function changeSchedule(days:number){
+  if(!plan||busy||days===plan.days)return;
+  setPlan({...plan,days});
   setTask('save');setError('');
   try{setPlan(await api('/api/backup/schedule',{method:'POST',body:JSON.stringify({days})}));}
-  catch(e){setError(apiError(e));setPlan(await api<{days:number;last:number}>('/api/backup/schedule').catch(()=>undefined));}
+  catch(e){setError(apiError(e));setPlan(await api<{days:number;last:number}>('/api/backup/schedule').catch(()=>plan));}
   finally{setTask('');}
  }
  async function inspect(file:File){
@@ -71,39 +73,50 @@ export default function BackupDialog({onClose,pickRequest,onNotify}:{onClose:()=
  function requestClose(){if(!busy)onClose();}
  async function download(){setTask('download');setError('');setNotice('');try{setProgress(undefined);const key=await downloadBackup(setProgress);setNotice(t(key));}catch(e){setError(apiError(e));}finally{setTask('');}}
  async function restore(file:File){setConfirmFile(null);setTask('restore');setError('');setNotice('');try{const data=await api<{historyOver?:{id:string}[]}>('/api/backup',{method:'POST',headers:{'Content-Type':'application/zip'},body:file});onNotify(data.historyOver?.length?t('backup.toast.restoredHistoryOver',{count:data.historyOver.length}):t('backup.toast.restored'));window.location.reload();}catch(e){setError(apiError(e));setTask('');}}
- const totals=(item:{files:number;uncompressedBytes:number})=>t('maintenance.summary',{count:item.files,bytes:formatBytes(item.uncompressedBytes)});
+ const totals=(item:{files:number;uncompressedBytes:number})=>t(item.files===1?'maintenance.summaryOne':'maintenance.summary',{count:item.files,bytes:formatBytes(item.uncompressedBytes)});
  return <Dialog title={t('backup.dialog.title')} busy={busy} onEscape={requestClose} onOpenChange={v=>{if(!v)requestClose();}}>
-  <div className="modal utility-modal utility-tabbed library-modal">
+  <div className="modal utility-modal utility-tabbed library-modal" data-saving={task==='save'||undefined}>
    <UtilityHeader icon={Archive} title={t('backup.dialog.title')} busy={busy} onClose={requestClose}/>
-   {error&&<p className="storage-block" role="alert">{error}</p>}
-   {notice&&<p role="status">{notice}</p>}
    <Tabs className="utility-tabs" label={t('backup.dialog.title')} value={tab}
     onValueChange={value=>{setTab(value);setNotice('');}} items={[
-     {value:'export',label:t('backup.section.export'),disabled:busy,content:<>
-      <section><p>{t('backup.section.exportBlurb')}</p></section>
-      {summary&&<strong>{totals(summary)}</strong>}
-      <section><p>{t('maintenance.schedule')}</p><Select label={t('maintenance.schedule')} value={String(plan?.days||0)} disabled={busy||!plan} onValueChange={v=>void changeSchedule(Number(v))} options={[{value:'0',label:t('maintenance.off')},{value:'1',label:t('maintenance.daily')},{value:'7',label:t('maintenance.weekly')}]}/>
-      <p className="storage-meta">{t('maintenance.keep')}</p>
-      {!!plan?.last&&<p>{t('maintenance.last')} {new Date(plan.last).toLocaleString()}</p>}</section>
+     {value:'export',label:<><Download size={16}/>{t('backup.section.export')}</>,disabled:busy,content:<>
+      <section className="backup-overview">
+       <div className="utility-summary">
+        <span className="utility-mark"><FileArchive size={22}/></span>
+        <div><strong aria-live="polite" aria-busy={!summary&&!error}>{summary?totals(summary):'—'}</strong><p>{t('backup.section.exportBlurb')}</p></div>
+       </div>
+       <div className="backup-schedule">
+        <div className="utility-setting">
+         <label htmlFor="backup-frequency"><CalendarClock size={17}/>{t('maintenance.schedule')}</label>
+         <Select id="backup-frequency" label={t('maintenance.schedule')} value={plan?String(plan.days):''} placeholder="—"
+          disabled={busy||!plan} onValueChange={v=>void changeSchedule(Number(v))}
+          options={[{value:'0',label:t('maintenance.off')},{value:'1',label:t('maintenance.daily')},{value:'7',label:t('maintenance.weekly')}]}/>
+        </div>
+        <p className="utility-note">{t('maintenance.keep')}</p>
+        <p className="utility-note utility-inline backup-last"><Clock3 size={15}/>{t('maintenance.last')} · {plan?.last?formatDateTime(plan.last):'—'}</p>
+       </div>
+      </section>
       <Collapsible summary={t('common.details')}><p>{t('backup.details.format')}</p></Collapsible>
      </>},
-     {value:'restore',label:t('backup.section.restore'),disabled:busy,content:<>
+     {value:'restore',label:<><ArchiveRestore size={16}/>{t('backup.section.restore')}</>,disabled:busy,content:<>
       <section>
-       {!preview&&<p className="storage-warn">{t('backup.restore.emptyOnly')}</p>}
+       {!preview&&<p className="utility-inline"><Info size={16}/>{t('backup.restore.emptyOnly')}</p>}
        <FilePicker inputRef={fileRef} file={selected} accept=".zip,application/zip" hint=".zip"
         chooseLabel={t('backup.restore.pickFile')} disabled={busy} onChange={file=>{setPreview(undefined);setSelected(file);setError('');}}/>
       </section>
-      {preview&&<section><strong>{totals(preview)}</strong>
-       {!preview.empty&&<p role="alert" className="storage-block">{t('backup.restore.emptyOnly')}</p>}
-       <Collapsible summary={t('common.details')}><ul className="storage-list">{preview.paths.map(p=><li key={p}>{p}</li>)}</ul></Collapsible>
+      {preview&&<section><strong className="utility-inline"><FileArchive size={18}/>{totals(preview)}</strong>
+       {!preview.empty&&<p role="alert" className="storage-block utility-inline"><TriangleAlert size={16}/>{t('backup.restore.emptyOnly')}</p>}
+       <Collapsible summary={t('common.details')}><ul className="storage-list archive-paths">{preview.paths.map(p=><li key={p}>{p}</li>)}</ul></Collapsible>
       </section>}
      </>},
    ]}/>
    <footer className="utility-footer">
-    {busy&&<progress aria-label={t('backup.dialog.title')} max={100} value={task==='download'?progress:undefined}/>}
+    {error&&<span className="utility-feedback storage-block" role="alert"><TriangleAlert size={16}/>{error}</span>}
+    {notice&&<span className="utility-feedback" role="status"><CircleCheck size={16}/>{notice}</span>}
+    {busy&&task!=='save'&&<progress aria-label={t('backup.dialog.title')} max={100} value={task==='download'?progress:undefined}/>}
     {tab==='export'
-     ? <Button variant="primary" disabled={busy} onClick={()=>void download()}>{task==='download'?t('backup.downloading'):t('backup.download')}</Button>
-     : <Button variant="primary" disabled={busy||!selected||preview?.empty===false} onClick={()=>preview?setConfirmFile(selected):selected&&void inspect(selected)}>{t(preview?'backup.section.restore':'storage.history.preview')}</Button>}
+     ? <Button variant="primary" disabled={busy} onClick={()=>void download()}><Download size={16}/>{task==='download'?t('backup.downloading'):t('backup.download')}</Button>
+     : <Button variant="primary" disabled={busy||!selected||preview?.empty===false} onClick={()=>preview?setConfirmFile(selected):selected&&void inspect(selected)}>{preview?<ArchiveRestore size={16}/>:<Eye size={16}/>}{t(preview?'backup.section.restore':'storage.history.preview')}</Button>}
    </footer>
   {confirmFile&&<ConfirmDialog title={t('backup.confirm.restore.title')} confirmLabel={t('backup.section.restore')} danger onCancel={()=>setConfirmFile(null)} onConfirm={()=>void restore(confirmFile)}><p>{t('backup.confirm.restore.body',{name:confirmFile.name})}</p></ConfirmDialog>}
  </div></Dialog>;

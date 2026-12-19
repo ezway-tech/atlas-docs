@@ -78,6 +78,22 @@ For Docker, run `docker exec -it CONTAINER atlas-docs secret list --project /lib
 
 ### Secret agent sessions
 
+For local agents, keep Atlas running and use the same OS account, project and registry as the CLI. A host CLI cannot use a server inside Docker. From the intended working directory, submit one request per command. Repeat `--env NAME` for additional variables. Use only names, never values.
+
+```sh
+atlas-docs secret request --project PATH --json --env GH_TOKEN -- gh repo list
+atlas-docs secret status --project PATH --json
+atlas-docs secret run REQUEST_ID --project PATH --non-interactive
+```
+
+In **Secret Manager → Agent Access**, review the executable, exact arguments and working directory. Choose a text entry for each variable of each command you trust. Skip all variables of unwanted commands. Choose one hour, four hours or until locked, then grant once. Use the returned request ID to repeat an approved command. List and search show only selected entries. Direct reads and writes are denied. Changed entries require fresh approval. Use **Revoke access** before approving a different set. End an existing terminal session before granting access.
+
+Requests contain command details in the local registry and expire after 15 minutes. Atlas removes expired requests on the next review. Keep secrets out of arguments. Any process with access to the session token can repeat approved commands. Programs, scripts, configuration and working directories must remain trusted. A program can print or transmit the secret. Avoid shells, interpreters and editable scripts.
+
+Closing the page or automatic browser lock leaves access active. Running commands does not extend the deadline. **Lock**, **Revoke access**, `atlas-docs secret lock`, credential changes or stopping the Atlas server end access. Already launched programs may have passed values to other processes.
+
+#### Interactive terminal sessions
+
 Run the first command in a separate terminal in the project. Keep it open and run the remaining commands in another terminal for the same project. You can also pass `--project PATH` before the command separator `--`.
 
 ```sh

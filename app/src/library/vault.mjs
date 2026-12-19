@@ -256,11 +256,12 @@ async function scan(root, session) {
 }
 export async function list(root, session) {
   const rows = await scan(root, session);
-  return Array.from(rows.values(), ({ record: { id, key, category, tags }, revision }) => ({
+  return Array.from(rows.values(), ({ record: { id, key, category, tags, file }, revision }) => ({
     id,
     key,
     category,
     tags,
+    ...(file ? { isFile: true } : {}),
     revision,
   }));
 }

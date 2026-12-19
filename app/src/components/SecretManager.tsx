@@ -22,6 +22,7 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { maxVaultFileBytes } from '@/library/vault-file.mjs';
+import { AgentAccess } from './AgentAccess';
 import { FilePicker } from './ui/file-picker';
 import { UtilityHeader } from './ui/utility-header';
 import { atlasFetch } from '@/lib/atlas-client';
@@ -60,7 +61,7 @@ function PasswordField({ label, ...props }: React.ComponentPropsWithRef<'input'>
   );
 }
 
-type EntrySummary = { id: string; revision?: string; key: string; category: string; tags: string };
+type EntrySummary = { isFile?: boolean; id: string; revision?: string; key: string; category: string; tags: string };
 type Entry = EntrySummary & { value: string; file?: { name: string; type: string; size: number } };
 
 function encodeFile(file: File) {
@@ -138,7 +139,7 @@ export default function SecretManager({ page }: { page: boolean }) {
       setView(null);
     }
     function leave() {
-      if (token.current) void requestVault(token.current, 'lock', {}).catch(() => {});
+      if (token.current) void requestVault(token.current, 'leave', {}).catch(() => {});
       clear();
     }
     window.addEventListener('atlas:secrets', open);
@@ -167,7 +168,7 @@ async function requestVault(token: string, op: string, body: object) {
     method: 'POST',
     headers: { 'x-atlas-vault': '1', 'x-vault-token': token },
     body: JSON.stringify({ ...body, op }),
-    keepalive: op === 'lock',
+    keepalive: op === 'lock' || op === 'leave',
   });
   const result = await response.json();
   if (!response.ok) throw Error(result.error || 'invalid');
@@ -261,10 +262,10 @@ function VaultDialog({
     const key = token.current;
     const result = await requestVault(key, op, body);
     if (!active.current || key !== token.current) {
-      if (result?.token) void requestVault(result.token, 'lock', {}).catch(() => {});
+      if (result?.token) void requestVault(result.token, 'leave', {}).catch(() => {});
       throw Error('locked');
     }
-    if (op !== 'list' && op !== 'status') last.current = Date.now();
+    if (op !== 'list' && op !== 'status' && op !== 'agentState') last.current = Date.now();
     if (typeof result?.backupFailed === 'boolean') setBackupFailed(result.backupFailed);
     return result;
   }
@@ -334,7 +335,7 @@ function VaultDialog({
       pending = true;
       try {
         if (Date.now() - last.current >= 900000) {
-          await api('lock');
+          await api('leave');
           reset();
           return;
         }
@@ -342,7 +343,7 @@ function VaultDialog({
           activity.current = false;
           await api('touch');
         }
-        if (mode === 'list' || mode === 'view' || mode === 'edit') {
+        if (mode === 'list' || mode === 'view' || mode === 'edit' || mode === 'agent') {
           const rows: EntrySummary[] = await api('list');
           setItems(rows);
           if (draft?.revision && rows.find((r) => r.id === draft.id)?.revision !== draft.revision) {
@@ -471,8 +472,8 @@ function VaultDialog({
   const passwords = ['init', 'restore', 'unlock', 'password', 'generate', 'recover', 'issued'].includes(mode);
   const unlockingReference = view.reference && mode === 'unlock';
 
-  const inline = page && mode !== 'edit' && mode !== 'view' && mode !== 'password' && mode !== 'generate';
-  const title =
+  const inline = page && mode !== 'agent' && mode !== 'edit' && mode !== 'view' && mode !== 'password' && mode !== 'generate';
+  const title = mode === 'agent' ? v('agent') :
     mode === 'edit'
       ? draft?.revision
         ? t('common.edit')
@@ -486,7 +487,7 @@ function VaultDialog({
       reset();
     });
   }
-  const actions =
+  const actions = (background = false) =>
     mode === 'view' && draft ? (
       <DropdownMenu
         align="end"
@@ -535,8 +536,13 @@ function VaultDialog({
       </DropdownMenu>
     ) : (
       <>
-        {mode === 'list' && (
+        {(mode === 'list' || background) && (
           <>
+            {page && !readonly && (
+              <Button variant="secondary" onClick={() => setMode('agent')}>
+                <ShieldCheck size={16} />{v('agent')}
+              </Button>
+            )}
             <DropdownMenu
               align="end"
               trigger={
@@ -571,7 +577,7 @@ function VaultDialog({
           </Button>
         )}
 
-        {mode === 'list' && !readonly && (
+        {(mode === 'list' || background) && !readonly && (
           <Button variant="primary" onClick={add}>
             <Plus size={16} />
             {v('add')}
@@ -614,22 +620,25 @@ function VaultDialog({
             <h1>{v('title')}</h1>
             <p>{v('description')}</p>
           </div>
-          {mode === 'list' && (
+          {(mode === 'list' || (background && mode === 'agent')) && (
             <fieldset disabled={busy} className="resource-header-actions">
-              {actions}
+              {actions(background)}
             </fieldset>
           )}
         </div>
       ) : (
         <UtilityHeader icon={KeyRound} title={title} headingRef={dialogHeading} busy={busy} onClose={dismiss}>
           <fieldset className="vault-actions" disabled={busy}>
-            {actions}
+            {actions()}
           </fieldset>
         </UtilityHeader>
       )}
       {!background && error && <p role="alert">{error}</p>}
       {!background && backupFailed && <p role="alert">{v('backupFailed')}</p>}
       <fieldset disabled={busy}>
+        {!background && mode === 'agent' && (
+          <AgentAccess items={items} api={api} run={run} busy={busy} />
+        )}
         {!background &&
           passwords &&
           (readonly && mode === 'init' ? (

@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import * as fs from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { execFileSync } from 'node:child_process';
 import { spawn } from 'node:child_process';
 import { setTimeout as delay } from 'node:timers/promises';
 import { emptyDatabase } from '../../../app/src/library/schema.mjs';
@@ -13,6 +14,7 @@ const { chromium } = appRequire('@playwright/test');
 const root = await fs.mkdtemp(path.join(tmpdir(), 'atlas-secret-ui-'));
 const backups = await fs.mkdtemp(path.join(tmpdir(), 'atlas-secret-copies-'));
 process.env.ATLAS_DOCS_VAULT_BACKUP_DIR = backups;
+process.env.ATLAS_DOCS_REGISTRY_DIR = path.join(backups, 'registry');
 const port = process.env.VAULT_TEST_PORT || '3159';
 const origin = 'http://127.0.0.1:' + port;
 let browser,
@@ -98,6 +100,68 @@ try {
     value: 'isolated-test',
   });
   await page.getByText('Second login', { exact: true }).waitFor();
+  const cli = (...args) => execFileSync(process.execPath,
+    [path.resolve('src/cli/atlas-docs.mjs'), 'secret', ...args],
+    { cwd: root, encoding: 'utf8', windowsHide: true });
+  await button('Agent Access').click();
+  await editor.getByText(/Ask your agent/).waitFor();
+  const request = JSON.parse(cli('request', '--json', '--env', 'DEMO_KEY', '--', process.execPath,
+    '-e', "if(process.env.DEMO_KEY?.length !== 13) process.exit(1)")).data;
+  const grant = button('Grant access');
+  await grant.waitFor();
+  assert.ok(await grant.isDisabled());
+  await page.getByRole('combobox', {name: 'DEMO_KEY'}).click();
+  await page.getByRole('option', {name: /Second login/}).click();
+  await page.getByRole('combobox', {name: 'Access duration'}).press('Space');
+  await page.getByRole('option', {name: '4 hours'}).press('Enter');
+  await capture('agent');
+  await page.setViewportSize({width:390, height:844});
+  await page.evaluate(() => {
+    document.documentElement.classList.add('dark');
+    document.documentElement.style.setProperty('--ui-scale','1.3');
+  });
+  assert.ok(await editor.evaluate(e => e.scrollWidth <= e.clientWidth + 1));
+  await capture('agent-mobile');
+  await grant.press('Enter');
+  await button('Revoke access').waitFor();
+  await capture('agent-active');
+  await page.keyboard.press('Escape');
+  await editor.waitFor({state:'hidden'});
+  await appRequire('@playwright/test').expect(button('Agent Access')).toBeFocused();
+  const status = () => JSON.parse(cli('status','--json')).data;
+  assert.ok(!JSON.stringify(status()).includes('isolated-test'));
+  const expires = status().expiresAt;
+  assert.ok(Date.parse(expires) > Date.now() + 3 * 3600000);
+  assert.deepEqual(JSON.parse(cli('list','--json')).data.map(r => r.id), ['demo']);
+  for (let i=0;i<2;i++) assert.equal(cli('run', request.id, '--non-interactive'), '');
+  assert.equal(status().expiresAt, expires);
+  for (const args of [['get','demo'], ['delete','demo'], ['run','wrong'],
+    ['run','--env','DEMO_KEY=demo','--',process.execPath,'--version']]) {
+    assert.throws(() => cli(...args), e => e.status === 4);
+  }
+  const localized = await browser.newPage({ locale: 'es-ES', viewport: { width: 390, height: 844 } });
+  localized.setDefaultTimeout(10000);
+  await localized.context().addCookies([{ name: 'atlas-locale', value: 'es', url: origin }]);
+  await localized.goto(origin + '/secrets', { waitUntil: 'domcontentloaded' });
+  await localized.getByLabel('Contraseña maestra', { exact: true }).fill(pass);
+  await localized.getByRole('button', { name: 'Desbloquear', exact: true }).click();
+  await localized.evaluate(() => { document.documentElement.dataset.uiSize = 'xlarge'; });
+  await localized.getByRole('button', { name: 'Acceso del agente' }).click();
+  await localized.getByRole('button', { name: 'Revocar acceso' }).waitFor();
+  assert.ok(await localized.locator('.modal.atlas-vault').evaluate(e => e.scrollWidth <= e.clientWidth + 1));
+  if (process.env.VAULT_SCREENSHOTS)
+    await localized.screenshot({ path: 'test-results/vault-agent-es.png' });
+  await localized.close();
+  await button('Agent Access').click();
+  await button('Revoke access').click();
+  await editor.getByText(/Ask your agent/).waitFor();
+  assert.equal(status().unlocked, false);
+  await page.keyboard.press('Escape');
+  await page.evaluate(() => {
+    document.documentElement.classList.remove('dark');
+    document.documentElement.style.removeProperty('--ui-scale');
+  });
+  await page.setViewportSize({width:1280, height:720});
   await manager.getByRole('textbox', { name: 'Search' }).fill('Second');
   assert.equal(await manager.locator('article').count(), 1);
   await manager.getByRole('button', { name: 'Clear search' }).click();
@@ -323,7 +387,8 @@ try {
     }
   }
   await page.locator('p .vault-link span').first().waitFor();
-  await reference.locator('..').press('Tab');
+  await reference.press('Shift+Tab');
+  await page.keyboard.press('Tab');
   assert.ok(await reference.evaluate(el => document.activeElement === el));
   await page.getByRole('tooltip', { name: 'Secret Manager' }).waitFor();
   await reference.press('Enter');
