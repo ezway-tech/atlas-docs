@@ -45,6 +45,12 @@ async function handler(req:NextRequest,c:Params){const seg=await parts(c),name=s
   // Awaiting prepare here blocked Windows CI when the first compile+lock race hung.
   return json({ok:true});
  }
+ if(name==='secrets' && seg.length===2 && seg[1]==='token'){
+  if(method!=='POST'||isManagerMode()||!assertLocalAppRequest(req,'x-atlas-token','1')||req.headers.has('origin'))return new Response(null,{status:403});
+  const project=await ensureLibraryPrepared();
+  const {tokenRequest}=await import('@/lib/vault-api');
+  return tokenRequest(req,project.root!,!!project.readOnly);
+ }
  if(name==='libraries'){
   return handleLibraryApi(req,seg,method);
  }

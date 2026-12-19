@@ -159,7 +159,7 @@ export async function startSession(root, session, permissions, approve, ttl = 90
     unlocked: true,
     project: root,
     permissions,
-    expiresAt: expires === Infinity ? null : new Date(expires).toISOString(),
+    expiresAt: new Date(expires).toISOString(),
   });
   async function close(except) {
     if (closed) return done;
@@ -181,7 +181,6 @@ export async function startSession(root, session, permissions, approve, ttl = 90
   function touch() {
     clearTimeout(timer);
     expires = Date.now() + ttl;
-    if (ttl === Infinity) return;
     timer = setTimeout(() => void close(), ttl);
   }
   async function handle(socket) {
@@ -226,7 +225,7 @@ export async function startSession(root, session, permissions, approve, ttl = 90
           if (!closed) {
             if (['add', 'edit', 'delete'].includes(req.op) && !req.dryRun)
               session.backupFailed = current.backupFailed;
-            if (!permissions.grants) touch();
+            touch();
           }
         }
       } catch (e) {

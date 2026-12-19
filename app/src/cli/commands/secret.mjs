@@ -8,23 +8,22 @@ import { Writable } from 'node:stream';
 import { inspectLibrary } from '../../library/inspect.mjs';
 import * as vault from '../../library/vault.mjs';
 import { parseArgs } from 'node:util';
-import { check, failure, success } from './secret-agent.mjs';
-import { submitRequest } from './agent-access.mjs';
+import { check, failure, success, run } from './secret-agent.mjs';
+import { libraryIdentityKey } from '../../library/user-registry.mjs';
 import { requestSession, startSession } from './secret-session.mjs';
 
 const usage = `atlas-docs secret COMMAND [--project PATH]
   unlock [--allow-read] [--allow-write]    Keep this terminal open (15 min idle timeout)
   status | lock
   list | search QUERY                    [--category NAME] [--tag TAG ...]
-  ref ID | get ID                        Use an ID or unique key. get requires --allow-read
+  ref ID | get ID                        Use an ID or unique key. get requires read access
   add --stdin                            JSON: key, value, optional category and tags
   edit ID --stdin                        JSON: revision from list and changed fields
-  delete ID                              Approve in the unlock terminal
-  request --env NAME [--env NAME ...] -- PROGRAM [ARGS...]   Ask for Agent Access in Secret Manager
-  run REQUEST_ID                         Repeat an approved request
+  delete ID                              Full access token or terminal approval
   run --env NAME=ID [--env NAME=ID ...] -- PROGRAM [ARGS...]
 Agent options: --json (except run), --non-interactive (fail if approval needed)
-Writes require --allow-write and support --dry-run. run requires approval.
+Set ATLAS_TOKEN from Secret Manager > Access Tokens for non-interactive use.
+Writes require full access or --allow-write and support --dry-run.
 Interactive: init | list | add [KEY] | edit ID | show ID | delete ID | backup PATH | restore PATH
 Use --editor with interactive add or edit.`;
 const prefix = 'atlas-secret-' + (process.getuid?.() ?? 'user') + '-';
@@ -343,7 +342,8 @@ export async function runSecret(args) {
     const { values: v, positionals, tokens } = parsed;
     json = !!v.json;
     const [op, target] = positionals;
-    const legacy =
+    const usingToken = process.env.ATLAS_TOKEN !== undefined;
+    const legacy = !usingToken &&
       ['init', 'show', 'backup', 'restore', 'add', 'edit', 'delete', 'list'].includes(op) &&
       Object.keys(v).every((k) => ['project', 'editor'].includes(k)) &&
       split < 0;
@@ -366,7 +366,6 @@ export async function runSecret(args) {
       add: ['stdin', 'dry-run'],
       edit: ['stdin', 'dry-run'],
       delete: ['dry-run'],
-      request: ['env'],
       run: ['env'],
     };
     check(Object.hasOwn(allowed, op));
@@ -376,16 +375,14 @@ export async function runSecret(args) {
       seen.add(t.name);
       check(['project', 'json', 'non-interactive', ...allowed[op]].includes(t.name));
     }
-    const shortcut = op === 'run' && split < 0;
-    check(positionals.length === (['search', 'ref', 'get', 'edit', 'delete'].includes(op) || shortcut ? 2 : 1));
-    check((target === undefined || target.trim()) && (op === 'request' || (op === 'run' && !shortcut)) === (split >= 0));
+    check(positionals.length === (['search', 'ref', 'get', 'edit', 'delete'].includes(op) ? 2 : 1));
+    check((target === undefined || target.trim()) && (op === 'run') === (split >= 0));
     check(op !== 'run' || !json);
-    if (shortcut) check(!v.env);
     if (split >= 0) check(v.env?.length && args.length > split + 1);
     check(!['add', 'edit'].includes(op) || v.stdin);
     check(v.project !== '');
     const root = await fs.realpath(v.project ?? process.cwd()).catch(() => fail('missing'));
-    if (op === 'request') return display(op, success(await submitRequest(root, v.env, args.slice(split + 1))), json);
+    if (usingToken) check(!['unlock', 'lock'].includes(op), 'denied');
     if (op === 'unlock') {
       check(!v['non-interactive'], 'denied');
       return await unlockTerminal(root, { read: !!v['allow-read'], write: !!v['allow-write'] }, json);
@@ -398,8 +395,9 @@ export async function runSecret(args) {
       dryRun: v['dry-run'],
       nonInteractive: v['non-interactive'],
     };
-    if (op === 'run' && !shortcut) Object.assign(req, { env: v.env, command: args.slice(split + 1), cwd: process.cwd() });
+    if (op === 'run') Object.assign(req, { env: v.env, command: args.slice(split + 1), cwd: process.cwd() });
     if (v.stdin) req.input = await readInput();
+    if (usingToken) return display(op, await withAccessToken(req, v.project ? root : null), json);
     let result = await requestSession(root, req);
     if (!result && legacy && process.stdin.isTTY && process.stdout.isTTY)
       return interactive([...positionals, '--project', root]);
@@ -410,4 +408,41 @@ export async function runSecret(args) {
   } catch (e) {
     display('', failure(e), json);
   }
+}
+
+async function withAccessToken(req, root) {
+  const value = process.env.ATLAS_TOKEN;
+  const { port, project, key } = vault.parseAccessToken(value);
+  key.fill(0);
+  check(!root || libraryIdentityKey(root) === project, 'auth');
+  async function send(body) {
+    try {
+      const response = await fetch('http://127.0.0.1:' + port + '/api/secrets/token', {
+        method: 'POST', redirect: 'error', signal: AbortSignal.timeout(30000),
+        headers: { 'x-atlas-token': '1', authorization: 'Bearer ' + value, 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      if (response.status === 403 && !response.headers.get('content-type')) return failure(Error('auth'));
+      const result = await response.json();
+      if (result.error?.code === 'AUTH_FAILED')
+        result.error.message = 'Invalid, expired or revoked ATLAS_TOKEN. Check the active project.';
+      return result;
+    } catch {
+      throw Error('unavailable');
+    }
+  }
+  if (req.op !== 'run') return send(req);
+  const result = await send({ op: 'list' });
+  if (!result.ok) return result;
+  return run(req, target => {
+    const rows = result.data.filter(row => row.id === target || row.key === target);
+    check(rows.length, 'missing');
+    check(rows.length === 1, 'conflict');
+    return rows[0];
+  }, async target => {
+    const response = await send({ op: 'get', target });
+    check(response.ok, 'denied');
+    return response.data;
+  }, async () => {}, ({stream, bytes}) => process[stream].write(Buffer.from(bytes, 'base64')),
+  new AbortController().signal);
 }

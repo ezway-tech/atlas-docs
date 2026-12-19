@@ -76,23 +76,15 @@ The manager refreshes every five seconds while open. Keep all `.secret.json` fil
 
 For Docker, run `docker exec -it CONTAINER atlas-docs secret list --project /libraries/PROJECT`. For a host editor, bind mount the project and run the npm CLI on the host. An editor running inside the container must be installed there.
 
-### Secret agent sessions
+### Access tokens
 
-For local agents, keep Atlas running and use the same OS account, project and registry as the CLI. A host CLI cannot use a server inside Docker. From the intended working directory, submit one request per command. Repeat `--env NAME` for additional variables. Use only names, never values.
+In Secret Manager, create one token per recipient and copy it once. Use the recipient's secret settings to set `ATLAS_TOKEN` without putting it in shell history. Keep the project running on the original local port. The CLI uses the token from any directory on the same machine. An explicit project must match. An invalid token never falls back to another session.
 
-```sh
-atlas-docs secret request --project PATH --json --env GH_TOKEN -- gh repo list
-atlas-docs secret status --project PATH --json
-atlas-docs secret run REQUEST_ID --project PATH --non-interactive
-```
+Run `atlas-docs secret status --json` or `atlas-docs secret list --json`. Read access includes search, ref, get and run. Full access also allows add, edit and delete without prompts. File contents stay in the UI. Programs run on the caller's machine with the selected values. Only use trusted programs. Tokens cannot administer the vault or issue other tokens.
 
-In **Secret Manager → Agent Access**, review the executable, exact arguments and working directory. Choose a text entry for each variable of each command you trust. Skip all variables of unwanted commands. Choose one hour, four hours or until locked, then grant once. Use the returned request ID to repeat an approved command. List and search show only selected entries. Direct reads and writes are denied. Changed entries require fresh approval. Use **Revoke access** before approving a different set. End an existing terminal session before granting access.
+Tokens survive browser locking and Atlas restarts. Expiration, revocation or a change to vault credentials invalidates access. The local registry stores metadata and a token-encrypted vault key outside the library. Protect the registry and use only trusted local machines. The CLI sends the bearer credential over loopback. Do not expose the service through a proxy or share tokens with untrusted users.
 
-Requests contain command details in the local registry and expire after 15 minutes. Atlas removes expired requests on the next review. Keep secrets out of arguments. Any process with access to the session token can repeat approved commands. Programs, scripts, configuration and working directories must remain trusted. A program can print or transmit the secret. Avoid shells, interpreters and editable scripts.
-
-Closing the page or automatic browser lock leaves access active. Running commands does not extend the deadline. **Lock**, **Revoke access**, `atlas-docs secret lock`, credential changes or stopping the Atlas server end access. Already launched programs may have passed values to other processes.
-
-#### Interactive terminal sessions
+### Interactive terminal sessions
 
 Run the first command in a separate terminal in the project. Keep it open and run the remaining commands in another terminal for the same project. You can also pass `--project PATH` before the command separator `--`.
 

@@ -22,7 +22,7 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { maxVaultFileBytes } from '@/library/vault-file.mjs';
-import { AgentAccess } from './AgentAccess';
+import { AccessTokens } from './AccessTokens';
 import { FilePicker } from './ui/file-picker';
 import { UtilityHeader } from './ui/utility-header';
 import { atlasFetch } from '@/lib/atlas-client';
@@ -61,7 +61,7 @@ function PasswordField({ label, ...props }: React.ComponentPropsWithRef<'input'>
   );
 }
 
-type EntrySummary = { isFile?: boolean; id: string; revision?: string; key: string; category: string; tags: string };
+type EntrySummary = { id: string; revision?: string; key: string; category: string; tags: string };
 type Entry = EntrySummary & { value: string; file?: { name: string; type: string; size: number } };
 
 function encodeFile(file: File) {
@@ -265,7 +265,7 @@ function VaultDialog({
       if (result?.token) void requestVault(result.token, 'leave', {}).catch(() => {});
       throw Error('locked');
     }
-    if (op !== 'list' && op !== 'status' && op !== 'agentState') last.current = Date.now();
+    if (op !== 'list' && op !== 'status' && op !== 'tokens') last.current = Date.now();
     if (typeof result?.backupFailed === 'boolean') setBackupFailed(result.backupFailed);
     return result;
   }
@@ -343,7 +343,7 @@ function VaultDialog({
           activity.current = false;
           await api('touch');
         }
-        if (mode === 'list' || mode === 'view' || mode === 'edit' || mode === 'agent') {
+        if (mode === 'list' || mode === 'view' || mode === 'edit' || mode === 'tokens') {
           const rows: EntrySummary[] = await api('list');
           setItems(rows);
           if (draft?.revision && rows.find((r) => r.id === draft.id)?.revision !== draft.revision) {
@@ -472,8 +472,8 @@ function VaultDialog({
   const passwords = ['init', 'restore', 'unlock', 'password', 'generate', 'recover', 'issued'].includes(mode);
   const unlockingReference = view.reference && mode === 'unlock';
 
-  const inline = page && mode !== 'agent' && mode !== 'edit' && mode !== 'view' && mode !== 'password' && mode !== 'generate';
-  const title = mode === 'agent' ? v('agent') :
+  const inline = page && mode !== 'tokens' && mode !== 'edit' && mode !== 'view' && mode !== 'password' && mode !== 'generate';
+  const title = mode === 'tokens' ? v('tokens') :
     mode === 'edit'
       ? draft?.revision
         ? t('common.edit')
@@ -539,8 +539,8 @@ function VaultDialog({
         {(mode === 'list' || background) && (
           <>
             {page && !readonly && (
-              <Button variant="secondary" onClick={() => setMode('agent')}>
-                <ShieldCheck size={16} />{v('agent')}
+              <Button variant="secondary" onClick={() => setMode('tokens')}>
+                <ShieldCheck size={16} />{v('tokens')}
               </Button>
             )}
             <DropdownMenu
@@ -603,7 +603,7 @@ function VaultDialog({
           : 'modal utility-modal atlas-vault' +
             (unlockingReference
               ? ' utility-compact vault-unlock'
-              : passwords
+              : (passwords || mode === 'tokens')
                 ? ' utility-compact vault-auth'
                 : mode === 'view'
                   ? ' utility-compact vault-detail'
@@ -620,7 +620,7 @@ function VaultDialog({
             <h1>{v('title')}</h1>
             <p>{v('description')}</p>
           </div>
-          {(mode === 'list' || (background && mode === 'agent')) && (
+          {(mode === 'list' || (background && mode === 'tokens')) && (
             <fieldset disabled={busy} className="resource-header-actions">
               {actions(background)}
             </fieldset>
@@ -636,8 +636,8 @@ function VaultDialog({
       {!background && error && <p role="alert">{error}</p>}
       {!background && backupFailed && <p role="alert">{v('backupFailed')}</p>}
       <fieldset disabled={busy}>
-        {!background && mode === 'agent' && (
-          <AgentAccess items={items} api={api} run={run} busy={busy} />
+        {!background && mode === 'tokens' && (
+          <AccessTokens api={api} run={run} busy={busy} />
         )}
         {!background &&
           passwords &&

@@ -8,12 +8,13 @@ import { inspectLibrary } from '../../library/inspect.mjs';
 
 const errors = {
   invalid: [2, 'INVALID_INPUT', 'Invalid arguments or record. See atlas-docs secret --help.'],
-  locked: [3, 'VAULT_LOCKED', 'Use Secret Manager > Agent Access or run atlas-docs secret unlock.'],
+  locked: [3, 'VAULT_LOCKED', 'Use Secret Manager > Access Tokens or run atlas-docs secret unlock.'],
   denied: [4, 'ACCESS_DENIED', 'Permission or interactive approval required.'],
   auth: [4, 'AUTH_FAILED', 'Unable to unlock vault.'],
   readonly: [4, 'READ_ONLY', 'Project is read-only.'],
   missing: [5, 'NOT_FOUND', 'Project or entry not found.'],
   conflict: [6, 'CONFLICT', 'Session exists, key is ambiguous or revision changed.'],
+  unavailable: [1, 'UNAVAILABLE', 'Open the token project in Atlas on the original port.'],
   failed: [1, 'FAILED', 'Secret operation failed.'],
 };
 export function failure(error) {
@@ -42,7 +43,7 @@ const visible = (s) =>
     (c) => '\\u' + c.charCodeAt(0).toString(16),
   );
 
-export async function executable(name) {
+async function executable(name) {
   check(typeof name === 'string' && name && !name.includes('\0'));
   const windows = process.platform === 'win32';
   const paths = path.isAbsolute(name)
@@ -60,7 +61,7 @@ export async function executable(name) {
   throw Error('missing');
 }
 
-async function run(req, find, read, approve, output, signal) {
+export async function run(req, find, read, approve, output, signal) {
   const { command, env, cwd } = req;
   check(
     Array.isArray(command) &&
@@ -131,9 +132,7 @@ export async function operate(root, session, permissions, req, { approve, output
   if (op === 'get') check(permissions.read, 'denied');
   const { state } = await inspectLibrary(root);
   check(state === 'ready' || (!write && state === 'folder-readonly'), 'readonly');
-  const grants = permissions.grants;
-  const rows = (await vault.list(root, session)).filter(row =>
-    !grants || grants.some(g => g.bindings.some(b => b.id === row.id && b.revision === row.revision)));
+  const rows = await vault.list(root, session);
   const find = (key) => {
     check(typeof key === 'string' && key.length);
     const matches = rows.filter((r) => r.id === key || r.key === key);
@@ -147,12 +146,6 @@ export async function operate(root, session, permissions, req, { approve, output
     check(await approve(label, signal), 'denied');
     check(!signal.aborted, 'locked');
   };
-  if (grants && op === 'run') {
-    const grant = grants.find(g => g.id === target);
-    check(grant && !req.command && !req.env && !req.cwd, 'denied');
-    check(await executable(grant.file) === grant.file && await fs.realpath(grant.cwd) === grant.cwd, 'denied');
-    return launch(grant, read, output, signal);
-  }
   if (op === 'run') return run(req, find, read, confirm, output, signal);
   if (op === 'list' || op === 'search') {
     const query = op === 'search' ? fold(target) : '';
@@ -173,13 +166,13 @@ export async function operate(root, session, permissions, req, { approve, output
   if (op === 'get') {
     const record = await read(row.id);
     check(!record.file);
-    return success({ id: record.id, value: record.value }, session);
+    return success({ id: record.id, value: record.value, ...(permissions.token ? { revision: record.revision } : {}) }, session);
   }
   const remove = op === 'delete';
   let record;
   if (remove) {
     record = row;
-    if (!dryRun) await confirm('Delete ' + visible({ id: row.id, key: row.key }));
+    if (!dryRun && !permissions.token) await confirm('Delete ' + visible({ id: row.id, key: row.key }));
   } else {
     check(input && typeof input === 'object' && !Array.isArray(input));
     const fields = row

@@ -100,68 +100,88 @@ try {
     value: 'isolated-test',
   });
   await page.getByText('Second login', { exact: true }).waitFor();
-  const cli = (...args) => execFileSync(process.execPath,
-    [path.resolve('src/cli/atlas-docs.mjs'), 'secret', ...args],
-    { cwd: root, encoding: 'utf8', windowsHide: true });
-  await button('Agent Access').click();
-  await editor.getByText(/Ask your agent/).waitFor();
-  const request = JSON.parse(cli('request', '--json', '--env', 'DEMO_KEY', '--', process.execPath,
-    '-e', "if(process.env.DEMO_KEY?.length !== 13) process.exit(1)")).data;
-  const grant = button('Grant access');
-  await grant.waitFor();
-  assert.ok(await grant.isDisabled());
-  await page.getByRole('combobox', {name: 'DEMO_KEY'}).click();
-  await page.getByRole('option', {name: /Second login/}).click();
-  await page.getByRole('combobox', {name: 'Access duration'}).press('Space');
-  await page.getByRole('option', {name: '4 hours'}).press('Enter');
-  await capture('agent');
-  await page.setViewportSize({width:390, height:844});
+  const cli = (token, args, input) => execFileSync(process.execPath,
+    [path.resolve('src/cli/atlas-docs.mjs'), 'secret', ...args], {
+      cwd: backups, env:{...process.env, ATLAS_TOKEN:token}, input, encoding:'utf8',
+      windowsHide:true, stdio:['pipe','pipe','pipe']
+    });
+  await button('Access Tokens').click();
+  const create = button('Create token');
+  await create.waitFor();
+  assert.ok(await create.isDisabled());
+  await editor.getByLabel('Token name').fill('Reader');
+  await editor.getByRole('combobox',{name:'Expires in'}).press('Space');
+  await page.getByRole('option',{name:'Custom'}).press('Enter');
+  await editor.locator('input[type=datetime-local]').fill('2001-01-01T00:00');
+  assert.ok(await create.isDisabled());
+  await editor.getByRole('combobox',{name:'Expires in'}).click();
+  await page.getByRole('option',{name:'30 days'}).click();
+  await capture('tokens');
+  await create.press('Enter');
+  const field = editor.getByLabel('ATLAS_TOKEN',{exact:true});
+  const reader = await field.inputValue();
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: {
+      writeText: async value => { window.copiedToken = value; }
+    } });
+  });
+  await editor.getByRole('button',{name:'Copy',exact:true}).click();
+  await editor.getByText('Copied to clipboard').waitFor();
+  assert.ok(await page.evaluate(() => {
+    const ok = window.copiedToken === document.querySelector('input[aria-label="ATLAS_TOKEN"]').value;
+    delete window.copiedToken;
+    delete navigator.clipboard;
+    return ok;
+  }));
+  assert.equal(cli(reader,['get','demo']), 'isolated-test');
+  assert.throws(() => cli(reader,['delete','demo']), e => e.status === 4);
+  assert.throws(() => cli(reader,['status','--project',backups]), e => e.status === 4);
+  await button('Done').click();
+  await page.setViewportSize({width:390,height:844});
   await page.evaluate(() => {
     document.documentElement.classList.add('dark');
     document.documentElement.style.setProperty('--ui-scale','1.3');
   });
+  await editor.getByLabel('Token name').fill('Writer');
+  await editor.getByRole('combobox',{name:'Permissions'}).click();
+  await page.getByRole('option',{name:'Full access'}).click();
   assert.ok(await editor.evaluate(e => e.scrollWidth <= e.clientWidth + 1));
-  await capture('agent-mobile');
-  await grant.press('Enter');
-  await button('Revoke access').waitFor();
-  await capture('agent-active');
-  await page.keyboard.press('Escape');
-  await editor.waitFor({state:'hidden'});
-  await appRequire('@playwright/test').expect(button('Agent Access')).toBeFocused();
-  const status = () => JSON.parse(cli('status','--json')).data;
-  assert.ok(!JSON.stringify(status()).includes('isolated-test'));
-  const expires = status().expiresAt;
-  assert.ok(Date.parse(expires) > Date.now() + 3 * 3600000);
-  assert.deepEqual(JSON.parse(cli('list','--json')).data.map(r => r.id), ['demo']);
-  for (let i=0;i<2;i++) assert.equal(cli('run', request.id, '--non-interactive'), '');
-  assert.equal(status().expiresAt, expires);
-  for (const args of [['get','demo'], ['delete','demo'], ['run','wrong'],
-    ['run','--env','DEMO_KEY=demo','--',process.execPath,'--version']]) {
-    assert.throws(() => cli(...args), e => e.status === 4);
-  }
-  const localized = await browser.newPage({ locale: 'es-ES', viewport: { width: 390, height: 844 } });
+  await capture('tokens-mobile');
+  await create.click();
+  const writer = await field.inputValue();
+  await button('Done').click();
+  const add = JSON.parse(cli(writer,['add','--stdin','--json'],JSON.stringify({key:'Extra',value:'one'})));
+  const id = add.data.id;
+  const {revision} = JSON.parse(cli(writer,['list','--json'])).data.find(r => r.id === id);
+  cli(writer,['edit',id,'--stdin'],JSON.stringify({revision,value:'two'}));
+  assert.equal(cli(reader,['get',id]),'two');
+  cli(reader,['run','--env','TEST_VALUE='+id,'--',process.execPath,'-e',
+    "if(process.env.TEST_VALUE!=='two'||process.env.ATLAS_TOKEN)process.exit(1)"]);
+  cli(writer,['delete',id,'--non-interactive']);
+  const localized = await browser.newPage({ locale:'es-ES', viewport:{width:390,height:844} });
   localized.setDefaultTimeout(10000);
-  await localized.context().addCookies([{ name: 'atlas-locale', value: 'es', url: origin }]);
-  await localized.goto(origin + '/secrets', { waitUntil: 'domcontentloaded' });
-  await localized.getByLabel('Contraseña maestra', { exact: true }).fill(pass);
-  await localized.getByRole('button', { name: 'Desbloquear', exact: true }).click();
-  await localized.evaluate(() => { document.documentElement.dataset.uiSize = 'xlarge'; });
-  await localized.getByRole('button', { name: 'Acceso del agente' }).click();
-  await localized.getByRole('button', { name: 'Revocar acceso' }).waitFor();
-  assert.ok(await localized.locator('.modal.atlas-vault').evaluate(e => e.scrollWidth <= e.clientWidth + 1));
-  if (process.env.VAULT_SCREENSHOTS)
-    await localized.screenshot({ path: 'test-results/vault-agent-es.png' });
+  await localized.context().addCookies([{ name:'atlas-locale', value:'es', url:origin }]);
+  await localized.goto(origin + '/secrets', { waitUntil:'domcontentloaded' });
+  await localized.getByLabel('Contraseña maestra',{exact:true}).fill(pass);
+  await localized.getByRole('button',{name:'Desbloquear',exact:true}).click();
+  await localized.evaluate(() => { document.documentElement.dataset.uiSize='xlarge'; });
+  await localized.getByRole('button',{name:'Tokens de acceso'}).click();
+  await localized.getByText('Reader',{exact:true}).waitFor();
+  assert.ok(await localized.locator('.modal.atlas-vault').evaluate(e => e.scrollWidth <= e.clientWidth+1));
+  if (process.env.VAULT_SCREENSHOTS) await localized.screenshot({path:'test-results/vault-tokens-es.png'});
   await localized.close();
-  await button('Agent Access').click();
-  await button('Revoke access').click();
-  await editor.getByText(/Ask your agent/).waitFor();
-  assert.equal(status().unlocked, false);
+  await editor.getByText('Reader',{exact:true}).locator('../..').getByRole('button',{name:'Revoke'}).click();
+  await page.locator('.ui-confirm').getByRole('button',{name:'Revoke'}).click();
+  await editor.getByText('Reader',{exact:true}).waitFor({state:'hidden'});
+  assert.throws(() => cli(reader,['list']), e => e.status === 4);
+  assert.equal(cli(writer,['get','demo']), 'isolated-test');
   await page.keyboard.press('Escape');
+  await appRequire('@playwright/test').expect(button('Access Tokens')).toBeFocused();
   await page.evaluate(() => {
     document.documentElement.classList.remove('dark');
     document.documentElement.style.removeProperty('--ui-scale');
   });
-  await page.setViewportSize({width:1280, height:720});
+  await page.setViewportSize({width:1280,height:720});
   await manager.getByRole('textbox', { name: 'Search' }).fill('Second');
   assert.equal(await manager.locator('article').count(), 1);
   await manager.getByRole('button', { name: 'Clear search' }).click();

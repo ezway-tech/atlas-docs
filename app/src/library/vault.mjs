@@ -256,12 +256,11 @@ async function scan(root, session) {
 }
 export async function list(root, session) {
   const rows = await scan(root, session);
-  return Array.from(rows.values(), ({ record: { id, key, category, tags, file }, revision }) => ({
+  return Array.from(rows.values(), ({ record: { id, key, category, tags }, revision }) => ({
     id,
     key,
     category,
     tags,
-    ...(file ? { isFile: true } : {}),
     revision,
   }));
 }
@@ -367,5 +366,79 @@ export async function restore(root, password, { config, archive }) {
   } catch (e) {
     session.key.fill(0);
     throw e;
+  }
+}
+
+// Each token wraps a project-specific key. Keep its envelope outside the
+// library and its backups. No bearer credential is stored on disk.
+async function tokenDirectory(root) {
+  const dir = path.join(resolveRegistryDir(), 'access-tokens', libraryIdentityKey(root));
+  check(!pathIsWithinRoot(dir, root));
+  await fs.mkdir(dir, { recursive: true, mode: 0o700 });
+  await directory(dir);
+  check(!pathIsWithinRoot(await fs.realpath(dir), root));
+  return dir;
+}
+
+export function parseAccessToken(value) {
+  const match = /^atlas_v1_([1-9]\d{0,4})_([0-9a-f]{24})_([0-9a-f]{64})$/.exec(value);
+  if (!match || Number(match[1]) > 65535) fail('auth');
+  return { port: Number(match[1]), project: match[2], id: digest(value), key: Buffer.from(match[3], 'hex') };
+}
+
+export async function issueAccessToken(root, session, port, { name, minutes, scope }) {
+  check(typeof name === 'string' && name.trim() && name.length <= 80 && !/[\p{Cc}\p{Cf}]/u.test(name));
+  check(Number.isSafeInteger(minutes) && minutes > 0 && Number.isSafeInteger(Date.now() + minutes * 60000));
+  check(['read', 'full'].includes(scope));
+  await current(root, session);
+  const value = 'atlas_v1_' + port + '_' + libraryIdentityKey(root) + '_' + randomBytes(32).toString('hex');
+  const { id, key } = parseAccessToken(value);
+  try {
+    const meta = { id, name: name.trim(), scope, expiresAt: new Date(Date.now() + minutes * 60000).toISOString() };
+    const version = session.version;
+    const wrapped = seal(key, session.key.toString('base64'), 'access/' + version + JSON.stringify(meta));
+    await atomic(path.join(await tokenDirectory(root), id), JSON.stringify({ meta, version, wrapped }));
+    return { value, meta };
+  } finally {
+    key.fill(0);
+  }
+}
+
+export async function listAccessTokens(root, session) {
+  await current(root, session);
+  const dir = await tokenDirectory(root);
+  const rows = [];
+  for (const id of await fs.readdir(dir)) {
+    if (!/^[a-f0-9]{64}$/.test(id)) continue;
+    try {
+      const { meta, version } = JSON.parse(await regular(path.join(dir, id), 4096));
+      if (meta.id === id && version === session.version && Date.parse(meta.expiresAt) > Date.now())
+        rows.push(meta);
+    } catch (e) {
+      if (e.code !== 'ENOENT') throw e;
+    }
+  }
+  return rows.sort((a, b) => a.expiresAt.localeCompare(b.expiresAt));
+}
+
+export async function revokeAccessToken(root, session, id) {
+  check(typeof id === 'string' && /^[a-f0-9]{64}$/.test(id));
+  await current(root, session);
+  await fs.rm(path.join(await tokenDirectory(root), id), { force: true });
+}
+
+export async function authenticateAccessToken(root, value) {
+  const { project, id, key } = parseAccessToken(value);
+  try {
+    check(project === libraryIdentityKey(root));
+    const { meta, version, wrapped } = JSON.parse(await regular(path.join(await tokenDirectory(root), id), 4096));
+    check(meta.id === id && Date.parse(meta.expiresAt) > Date.now());
+    await current(root, { version });
+    const raw = open(key, wrapped, 'access/' + version + JSON.stringify(meta));
+    return { key: Buffer.from(raw, 'base64'), version, meta };
+  } catch {
+    fail('auth');
+  } finally {
+    key.fill(0);
   }
 }
