@@ -14,6 +14,12 @@ Atlas Docs turns local Markdown, API definitions, and structured files into a br
 
 *The Example project (Little Café content). Managed installs open Example or a recent project; new user projects start empty.*
 
+## What's new in 6.7.1
+
+- Choose **Save** to save a document and return to reading. Press **Ctrl+S** to save and keep editing.
+- If a save fails or you type more while Atlas saves, the editor stays open with your draft.
+- To add a **Smart Table**, use the button next to **Insert resource** in the Markdown formatting toolbar.
+
 ## What's new in 6.7.0
 
 - Schedule daily or weekly backups in **Backup & restore**. Atlas checks while the project is open and keeps the last seven scheduled ZIPs. Preview a ZIP before restoring it into an empty library.
@@ -208,7 +214,7 @@ npx atlas-docs@latest --data-dir "/absolute/path/to/library"
 Pin a version when you need to stay on a known release:
 
 ```sh
-npx atlas-docs@6.7.0 --data-dir "/absolute/path/to/library"
+npx atlas-docs@6.7.1 --data-dir "/absolute/path/to/library"
 ```
 
 ### Global install

@@ -14,6 +14,12 @@ Atlas Docs turns local Markdown, API definitions, and structured files into a br
 
 *The Example project (Little Café content). Managed source opens Example or a recent project; new user projects start empty.*
 
+## What's new in 6.7.1
+
+- Choose **Save** to save a document and return to reading. Press **Ctrl+S** to save and keep editing.
+- If a save fails or you type more while Atlas saves, the editor stays open with your draft.
+- To add a **Smart Table**, use the button next to **Insert resource** in the Markdown formatting toolbar.
+
 ## What's new in 6.7.0
 
 - Schedule daily or weekly backups in **Backup & restore**. Atlas checks while the project is open and keeps the last seven scheduled ZIPs. Preview a ZIP before restoring it into an empty library.

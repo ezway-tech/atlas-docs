@@ -1,5 +1,11 @@
 # Changelog
 
+## 6.7.1 — 2026-12-20
+
+- Choose **Save** to save a document and return to reading. Press **Ctrl+S** to save and keep editing.
+- If a save fails or you type more while Atlas saves, the editor stays open with your draft.
+- To add a **Smart Table**, use the button next to **Insert resource** in the Markdown formatting toolbar.
+
 ## 6.7.0 — 2026-12-20
 
 - Schedule daily or weekly backups in **Backup & restore**. Atlas checks while the project is open and keeps the last seven scheduled ZIPs. Preview a ZIP before restoring it into an empty library.
