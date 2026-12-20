@@ -186,7 +186,7 @@ Atlas keeps your place as you move between reading, editing and previewing a doc
 
 For SQL tables and columns, OpenAPI operations and Mermaid flowchart nodes, select an item and use **Go to source**. In Split you can click a SQL entry or a flowchart node directly. Controls that expand an API operation keep their normal action. When a precise location is unavailable, use the source button to reach the enclosing block.
 
-Use **Save** to persist your changes. Before closing an edited document, resolve any unsaved-change prompt deliberately.
+Choose **Save** to save and return to reading. Press **Ctrl+S** to save and keep editing. Before closing an edited document, resolve any unsaved-change prompt deliberately.
 
 Visual mode is unavailable for content that may lose syntax during conversion, including detected tables, checklists, Mermaid, SQL/YAML/JSON code blocks, and other complex constructs. Use Source, Split, or Preview for these documents. Switching to a different mode is not a reason to remove useful content.
 
@@ -206,7 +206,7 @@ Write a fenced `d2` block in a Markdown page and choose **Edit → Split**. Atla
 
 ### Smart Table
 
-Open **Example → Start here → Smart Table** for thirteen working views. In a Markdown document, use **Edit → Smart Table**, then save and close the editor. Choose the table pencil to start editing. In Grid, double-click a cell or focus it and press Enter. Press Enter to apply the cell to the draft or Escape to cancel the cell edit. Use the row pencil to edit a whole row. Check rows to duplicate or delete them. Drag the six dots on a column or an unsorted row to move it. Undo reverses the last draft change. Choose **Save** on the table to write all changes or **Cancel** to discard the draft. Finish one table before editing another in the same document. Use Columns to hide, pin or resize fields. Shift-click headings to sort by several fields.
+Open **Example → Start here → Smart Table** for thirteen working views. In a Markdown document, choose **Edit**, then **Smart Table** in the formatting toolbar. Save the table settings, then choose **Save** in the document header. Choose the table pencil to start editing. In Grid, double-click a cell or focus it and press Enter. Press Enter to apply the cell to the draft or Escape to cancel the cell edit. Use the row pencil to edit a whole row. Check rows to duplicate or delete them. Drag the six dots on a column or an unsorted row to move it. Undo reverses the last draft change. Choose **Save** on the table to write all changes or **Cancel** to discard the draft. Finish one table before editing another in the same document. Use Columns to hide, pin or resize fields. Shift-click headings to sort by several fields.
 
 Use Search & filter to add conditions and combine them with AND or OR. Use the three-dot menu beside the table tools to copy rows, export CSV or manage saved views. In paginated views with more than 25 results, choose the page size below the table. In edit mode you can also paste data or import CSV or TSV. Saved views stay in the current browser and project. Switch between Grid, Expandable, Read by row, Swap rows and columns, Tree, Grouped, Kanban, Gallery, Calendar, Timeline, Chart, Pivot and Matrix. In Tree, match the parent field to a name in the first column. In Matrix, use checkbox fields for permission examples. A permission example does not control actual access.
 
@@ -218,7 +218,7 @@ For a CSV, TSV or XLSX attachment, open **Smart Table** on the file preview. Sav
 
 Open **Example → Start here → Expandable Table** to try the three sample tables. Select a row to show its details. Search across fields or select one column to filter. Select a heading to sort, reverse the order, then restore the original order. Secrets are excluded from search and sorting.
 
-In a Markdown document, choose **Edit → Smart Table** in the toolbar. Name the table, add columns, and choose **Main** or **Details** for each field. Keep at least one main column. Use full HTTP or HTTPS links. Save the configuration to append the table to the document, then save and close the document editor.
+In a Markdown document, choose **Edit → Smart Table** in the formatting toolbar. Name the table, add columns, and choose **Main** or **Details** for each field. Keep at least one main column. Use full HTTP or HTTPS links. Save the configuration to append the table to the document, then choose **Save** in the document header.
 
 In reading mode, choose **Add row**, expand a row and choose **Edit** or **Delete**, or use **Edit rows** to work on all rows together. Save to update the document and its history. Use **Configure table** to rename or reorder columns. Clear a column before changing its type. Use a **Secret Manager** field for passwords. Choosing an entry saves only its reference. Ordinary text fields are public document content.
 

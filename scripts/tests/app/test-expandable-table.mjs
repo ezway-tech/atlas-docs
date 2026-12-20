@@ -295,10 +295,13 @@ try {
   await save();
   await page.locator('.st-end-actions').first().getByRole('button', {name:'Edit table'}).waitFor();
   await click(page, 'Edit');
-  await click(page, 'Smart Table');
+  assert.equal(await page.locator('.breadcrumbs [aria-label="Smart Table"]').count(), 0);
+  await click(page.locator('.format-bar'), 'Smart Table');
   await modal.getByLabel('Smart Table', { exact: true }).fill('Created table');
   await click(modal, 'Save');
   await page.locator('#save-button').click();
+  await page.locator('.editor-top').waitFor({ state: 'hidden' });
+  await page.locator('.breadcrumbs').getByRole('button',{name:'Edit',exact:true}).waitFor();
   await appRequire('@playwright/test')
     .expect.poll(() => fs.readFile(file, 'utf8'))
     .toContain('Created table');

@@ -154,7 +154,16 @@ try {
   await page.keyboard.type(' Visual media session check.');
   // Image must still be present in the editor after the text edit.
   await assertMediaImgs(page, '.tiptap-content img[src*="/api/media/"]');
+  await expect(page.locator('.visual-editor .format-bar [aria-label="Smart Table"]')).toBeVisible();
+  const shortcutSave = page.waitForResponse(r => r.request().method() === 'PUT' && r.url().includes('/api/docs/'));
+  await page.keyboard.press('Control+s');
+  assert.equal((await shortcutSave).status(), 200);
+  await expect(page.locator('#save-button')).toBeDisabled();
+  await expect(page.locator('.tiptap-content')).toBeVisible();
+  await page.keyboard.type(' Still editing.');
   await page.getByRole('button', {name: 'Save', exact: true}).click();
+  await expect(page.locator('.editor-top')).toBeHidden();
+  await expect(page.locator('.markdown-body')).toContainText('Still editing.');
   await expect.poll(async () => {
     const raw = await readFile(path.join(root, 'docs', 'menu', 'latte.md'), 'utf8');
     return raw.includes('Visual media session check');
