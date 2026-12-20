@@ -14,6 +14,13 @@ Atlas Docs turns local Markdown, API definitions, and structured files into a br
 
 *The Example project (Little Café content). Managed installs open Example or a recent project; new user projects start empty.*
 
+## What's new in 6.7.0
+
+- Schedule daily or weekly backups in **Backup & restore**. Atlas checks while the project is open and keeps the last seven scheduled ZIPs. Preview a ZIP before restoring it into an empty library.
+- In traditional libraries, open **Storage & cleanup → Trash** to recover deleted documents, empty folders and attachments within 30 days. Scan for duplicate files and possible broken links before cleanup.
+- Pin important revisions in document history to keep them when Atlas trims older versions.
+- In Smart Tables, choose a page size for long results. Use the three-dot menu to manage views and export CSV.
+
 ## What's new in 6.6.1
 
 - Select the magnifying glass beside **Topics** to search the project in the same dialog as the top bar. The sidebar no longer opens a separate filter field.
@@ -201,7 +208,7 @@ npx atlas-docs@latest --data-dir "/absolute/path/to/library"
 Pin a version when you need to stay on a known release:
 
 ```sh
-npx atlas-docs@6.6.1 --data-dir "/absolute/path/to/library"
+npx atlas-docs@6.7.0 --data-dir "/absolute/path/to/library"
 ```
 
 ### Global install

@@ -10,6 +10,13 @@ Atlas Docs is a local documentation library for browsing, editing, and searching
 
 *The Example project (Little Café content). First launch prepares one durable Example project in Projects.*
 
+## What's new in 6.7.0
+
+- Schedule daily or weekly backups in **Backup & restore**. Atlas checks while the project is open and keeps the last seven scheduled ZIPs. Preview a ZIP before restoring it into an empty library.
+- In traditional libraries, open **Storage & cleanup → Trash** to recover deleted documents, empty folders and attachments within 30 days. Scan for duplicate files and possible broken links before cleanup.
+- Pin important revisions in document history to keep them when Atlas trims older versions.
+- In Smart Tables, choose a page size for long results. Use the three-dot menu to manage views and export CSV.
+
 ## What's new in 6.6.1
 
 - Select the magnifying glass beside **Topics** to search the project in the same dialog as the top bar. The sidebar no longer opens a separate filter field.
@@ -61,7 +68,7 @@ Save the following as `compose.yaml` (or copy [`docker-compose.hub.yml`](https:/
 ```yaml
 services:
   atlas-docs:
-    image: ezwaytechvn/atlas-docs:${ATLAS_DOCS_VERSION:-6.6.1}
+    image: ezwaytechvn/atlas-docs:${ATLAS_DOCS_VERSION:-6.7.0}
     ports:
       - "127.0.0.1:${ATLAS_DOCS_PORT:-17430}:3000"
     environment:
@@ -151,7 +158,7 @@ docker compose pull
 docker compose up -d
 ```
 
-Use a version tag such as `6.6.1` for predictable updates, or `latest` to follow the latest published image.
+Use a version tag such as `6.7.0` for predictable updates, or `latest` to follow the latest published image.
 
 An older image may not support a library upgraded by a newer release. If the library schema changed, rolling back also requires a compatible backup.
 

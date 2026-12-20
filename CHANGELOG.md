@@ -1,5 +1,12 @@
 # Changelog
 
+## 6.7.0 — 2026-12-20
+
+- Schedule daily or weekly backups in **Backup & restore**. Atlas checks while the project is open and keeps the last seven scheduled ZIPs. Preview a ZIP before restoring it into an empty library.
+- In traditional libraries, open **Storage & cleanup → Trash** to recover deleted documents, empty folders and attachments within 30 days. Scan for duplicate files and possible broken links before cleanup.
+- Pin important revisions in document history to keep them when Atlas trims older versions.
+- In Smart Tables, choose a page size for long results. Use the three-dot menu to manage views and export CSV.
+
 ## 6.6.1 — 2026-12-19
 
 - Select the magnifying glass beside **Topics** to search the project in the same dialog as the top bar. The sidebar no longer opens a separate filter field.
