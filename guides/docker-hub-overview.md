@@ -10,6 +10,14 @@ Atlas Docs is a local documentation library for browsing, editing, and searching
 
 *The Example project (Little Café content). First launch prepares one durable Example project in Projects.*
 
+## What's new in 6.8.0
+
+- Edit every Markdown document in Source, Visual, Split Source, or Split Visual. The split preview keeps its scroll position while you type. Open a wider Edit block dialog when a block needs source edits.
+- Manage secrets in Secret Manager. The Access Tokens screen shows permissions and expiry, with search and revocation. Viewing a secret opens a wider dialog.
+- When Check for updates needs a manual step, copy the npm or Docker command directly from the update dialog.
+- On Docker and WSL, automatic vault backup can use the existing registry volume when the backup mount is read-only. The original backup files stay in place. Keep the same Compose project and volumes when you recreate the container.
+- Storage & cleanup reports duplicate or unresolved database references and protects attachments used by recoverable Trash entries. Atlas removes repeated navigation preferences on write and retains existing history copies.
+
 ## What's new in 6.7.1
 
 - Choose **Save** to save a document and return to reading. Press **Ctrl+S** to save and keep editing.
@@ -74,7 +82,7 @@ Save the following as `compose.yaml` (or copy [`docker-compose.hub.yml`](https:/
 ```yaml
 services:
   atlas-docs:
-    image: &atlas-image ezwaytechvn/atlas-docs:${ATLAS_DOCS_VERSION:-6.7.1}
+    image: &atlas-image ezwaytechvn/atlas-docs:${ATLAS_DOCS_VERSION:-6.8.0}
     depends_on:
       vault-setup:
         condition: service_completed_successfully
@@ -215,7 +223,7 @@ docker compose pull
 docker compose up -d
 ```
 
-Use a version tag such as `6.7.1` for predictable updates, or `latest` to follow the latest published image.
+Use a version tag such as `6.8.0` for predictable updates, or `latest` to follow the latest published image.
 
 An older image may not support a library upgraded by a newer release. If the library schema changed, rolling back also requires a compatible backup.
 

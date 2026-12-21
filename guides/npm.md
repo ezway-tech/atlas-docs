@@ -14,6 +14,14 @@ Atlas Docs turns local Markdown, API definitions, and structured files into a br
 
 *The Example project (Little Café content). Managed installs open Example or a recent project; new user projects start empty.*
 
+## What's new in 6.8.0
+
+- Edit every Markdown document in Source, Visual, Split Source, or Split Visual. The split preview keeps its scroll position while you type. Open a wider Edit block dialog when a block needs source edits.
+- Manage secrets in Secret Manager. The Access Tokens screen shows permissions and expiry, with search and revocation. Viewing a secret opens a wider dialog.
+- When Check for updates needs a manual step, copy the npm or Docker command directly from the update dialog.
+- On Docker and WSL, automatic vault backup can use the existing registry volume when the backup mount is read-only. The original backup files stay in place. Keep the same Compose project and volumes when you recreate the container.
+- Storage & cleanup reports duplicate or unresolved database references and protects attachments used by recoverable Trash entries. Atlas removes repeated navigation preferences on write and retains existing history copies.
+
 ## What's new in 6.7.1
 
 - Choose **Save** to save a document and return to reading. Press **Ctrl+S** to save and keep editing.
@@ -214,7 +222,7 @@ npx atlas-docs@latest --data-dir "/absolute/path/to/library"
 Pin a version when you need to stay on a known release:
 
 ```sh
-npx atlas-docs@6.7.1 --data-dir "/absolute/path/to/library"
+npx atlas-docs@6.8.0 --data-dir "/absolute/path/to/library"
 ```
 
 ### Global install
