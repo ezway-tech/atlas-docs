@@ -48,7 +48,13 @@ Atlas keeps the ten most recent encrypted vault snapshots per project path. A wr
 
 For npm, the default is `vault-backups` under the registry directory (`%LOCALAPPDATA%\atlas-docs` on Windows, `$XDG_CONFIG_HOME/atlas-docs` or `~/.config/atlas-docs` elsewhere). Set `ATLAS_DOCS_VAULT_BACKUP_DIR` to an absolute directory outside the project to use another disk. Use the same setting for the server and CLI.
 
-Both Compose files mount `./.atlas-vault-backups` on the host at `/vault-backups`. Set `ATLAS_DOCS_VAULT_BACKUP_HOST` to change the host directory. On Linux, create it before startup and grant UID 1000 write access. Use an image that includes automatic backups. Mounting a directory alone does not add the feature to older images.
+Both Compose files use the named volume `atlas-docs-vault-backups` at `/vault-backups`. The setup container sets permissions on this volume, then runs as UID 1000 to copy old encrypted snapshots. Atlas continues to run as the unprivileged node user.
+
+**Existing installations can keep their Compose file.** Update the image and recreate the container with the same project name and volumes. If the image tag is pinned, set `ATLAS_DOCS_VERSION` to a release that includes the fallback. Atlas keeps using a writable `/vault-backups`. If access is denied or the mount is read-only, Atlas uses `/atlas-registry/vault-backups` on the existing registry volume. The server logs the switch. Readable old snapshots are copied into its `legacy` folder outside the ten rotating copies. Originals are untouched. Incomplete imports are retried at startup. Keep both storage locations, including after a permissions change.
+
+If you choose to adopt the new Compose file, keep the same project name, volumes and old host path (`ATLAS_DOCS_VAULT_BACKUP_HOST`, default `./.atlas-vault-backups`). Setup mounts that folder read-only and copies missing snapshots to `/vault-backups/legacy`. Earlier registry backups stay on the registry volume.
+
+Run `docker compose cp atlas-docs:/vault-backups ./vault-export` to copy the primary folder. For fallback copies, also run `docker compose cp atlas-docs:/atlas-registry/vault-backups ./registry-vault-export`. Include these folders in off-device backups. Project ZIPs omit secrets. Never use `docker compose down -v` to upgrade.
 
 Look for the project name followed by a path ID. Pick the newest `atlas-vault-*.backup.json` and use **Restore vault** in an initialized project without a vault. If automatic backup fails, the edit stays saved. Export an encrypted backup manually, fix the destination and unlock again. Keep a copy on another device to survive disk loss.
 
@@ -120,7 +126,7 @@ docker compose -f docker-compose.hub.yml up -d
 
 Open http://127.0.0.1:17430. The default image is `ezwaytechvn/atlas-docs:6.7.1`; override with `ATLAS_DOCS_VERSION`. Override the host port with `ATLAS_DOCS_PORT`. Keep the localhost binding: there is no login on the write API.
 
-Projects is the only Docker mode. The standard Compose persists three named volumes: `/libraries` for individual projects (including Example), `/atlas-registry` for the project list and Example identity, and `/upgrade-backups` for schema backups. Preserve all three when recreating or upgrading the container. Never run `docker compose down -v` to update.
+Projects is the only Docker mode. The standard Compose persists four named volumes: `/libraries` for individual projects (including Example), `/atlas-registry` for the project list and Example identity, `/upgrade-backups` for schema backups, and `/vault-backups` for encrypted vault backups. Preserve all four when recreating or upgrading the container. Never run `docker compose down -v` to update.
 
 Use a host bind mount instead of the libraries named volume when a host agent needs direct file access. Container paths and host paths are different; the UI only browses mounted allowed roots. On Linux, writable folders must be accessible to UID 1000. `ATLAS_OPEN_LIBRARY=/libraries/my-project` optionally selects an existing project, without disabling switching. Docker installs the versioned agent guide into a library when it prepares that library.
 
@@ -154,7 +160,7 @@ Merge this with the standard Compose; retain its three persistent mounts. Docker
 docker compose up -d --build
 ```
 
-Open http://127.0.0.1:3000. Source Compose persists `./libraries`, `./atlas-registry`, and `./.atlas-docs-upgrade-backups`. It uses the same Projects workflow as npm and the published Docker image.
+Open http://127.0.0.1:3000. Source Compose persists `./libraries`, `./atlas-registry`, `./.atlas-docs-upgrade-backups`, and the `atlas-docs-vault-backups` volume. It uses the same Projects workflow as npm and the published Docker image.
 
 ### Publish to Docker Hub locally
 
@@ -328,7 +334,7 @@ Open **Help → Version & updates** to see the running version and installation-
 | --- | --- |
 | Library looks empty | Check the selected project path and Docker volume. Do not seed or import until you have confirmed the intended library. |
 | A file does not appear | Check the supported extension, lowercase filename, folder depth, and required parent folder in the [agent guide](agent-guide.md). Reload the browser after external edits. |
-| Visual mode is unavailable | Complex Markdown requires Source, Split, or Preview; see the [user guide](user-guide.md). |
+| A block cannot be typed in directly | Choose **Edit block** to edit its Markdown. See the [user guide](user-guide.md#write-and-edit). |
 | Import is refused | Use an empty library and check the archive limits. Never erase a working library to make import succeed. |
 | Backup exceeds limits | Review storage and cleanup previews. Export again only after the library fits the configured limits. |
 | Cleanup cannot determine usage | Resolve unreadable files or unknown media links; do not interpret an incomplete scan as permission to delete. |

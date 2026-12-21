@@ -54,27 +54,30 @@ Back up your project before updating. Managed startup checks registered projects
 
 ## Features
 
-- Read and write Markdown with Visual, Source, Split, and Preview modes
+- Read and write Markdown with Source, Visual, Split Source, and Split Visual modes
 - Live D2 and Mermaid diagrams, plus OpenAPI and SQL viewers
 - Preview Draw.io, spreadsheets, notebooks, maps, and 3D models from attachments
 - Search documents and comments, browse folders, pin favorites, and use a table of contents
 - Comments, attachments, and revision history saved through the app
 - Light and dark themes, customizable keyboard shortcuts, and UI languages: English, Vietnamese, Simplified Chinese, Spanish, and Japanese
 
-![Atlas Docs visual editor with formatting tools and Visual, Source, Split, and Preview modes](https://raw.githubusercontent.com/ezway-tech/atlas-docs/main/guides/assets/originals/editing.png)
+![Atlas Docs visual editor with formatting tools and Source, Visual, Split Source, and Split Visual modes](https://raw.githubusercontent.com/ezway-tech/atlas-docs/main/guides/assets/originals/editing.png)
 
 ## Get started
 
 No source checkout or local Node.js install is required. You only need Docker with Docker Compose.
 
-On Linux, create `./.atlas-vault-backups` first and give UID 1000 write access. When upgrading an existing Compose file, keep the original volumes and add the backup environment variable and bind mount shown below.
+Upgrading an existing installation? Read **Updating** before replacing your Compose file.
 
 Save the following as `compose.yaml` (or copy [`docker-compose.hub.yml`](https://github.com/ezway-tech/atlas-docs/blob/main/docker-compose.hub.yml) from the repository):
 
 ```yaml
 services:
   atlas-docs:
-    image: ezwaytechvn/atlas-docs:${ATLAS_DOCS_VERSION:-6.7.1}
+    image: &atlas-image ezwaytechvn/atlas-docs:${ATLAS_DOCS_VERSION:-6.7.1}
+    depends_on:
+      vault-setup:
+        condition: service_completed_successfully
     ports:
       - "127.0.0.1:${ATLAS_DOCS_PORT:-17430}:3000"
     environment:
@@ -86,13 +89,52 @@ services:
       ATLAS_DOCS_VAULT_BACKUP_DIR: /vault-backups
       NODE_ENV: production
     volumes:
-      - ${ATLAS_DOCS_VAULT_BACKUP_HOST:-./.atlas-vault-backups}:/vault-backups
+      - atlas-docs-vault-backups:/vault-backups
       - atlas-docs-libraries:/libraries
       - atlas-docs-registry:/atlas-registry
       - atlas-docs-upgrade-backups:/upgrade-backups
     restart: unless-stopped
 
+  vault-setup:
+    image: *atlas-image
+    user: "0:0"
+    network_mode: none
+    volumes:
+      - atlas-docs-vault-backups:/vault-backups
+      - ${ATLAS_DOCS_VAULT_BACKUP_HOST:-./.atlas-vault-backups}:/legacy:ro
+    entrypoint:
+      - node
+      - -e
+      - |
+        const fs = require('node:fs');
+        const dest = '/vault-backups';
+        fs.chownSync(dest, 1000, 1000);
+        fs.chmodSync(dest, 0o700);
+        process.setgroups([]);
+        process.setgid(1000);
+        process.setuid(1000);
+        // Keep imports outside the ten rotating copies. Never replace a previous import.
+        for (const dir of fs.readdirSync('/legacy', { withFileTypes: true })) {
+          if (!dir.isDirectory() || !/^[a-zA-Z0-9_-]+-[a-f0-9]{24}$/.test(dir.name)) continue;
+          const source = '/legacy/' + dir.name;
+          const archive = dest + '/legacy/' + dir.name;
+          fs.mkdirSync(archive, { recursive: true, mode: 0o700 });
+          for (const file of fs.readdirSync(source, { withFileTypes: true })) {
+            if (!file.isFile() || !/^atlas-vault-[0-9]{13}-[a-f0-9]{64}\.backup\.json$/.test(file.name)) continue;
+            const target = archive + '/' + file.name;
+            if (fs.existsSync(target)) continue;
+            const tmp = dest + '/.import-' + require('node:crypto').randomUUID();
+            try {
+              fs.copyFileSync(source + '/' + file.name, tmp, fs.constants.COPYFILE_EXCL);
+              fs.linkSync(tmp, target);
+            } finally {
+              fs.rmSync(tmp, { force: true });
+            }
+          }
+        }
+
 volumes:
+  atlas-docs-vault-backups:
   atlas-docs-libraries:
   atlas-docs-registry:
   atlas-docs-upgrade-backups:
@@ -149,15 +191,24 @@ Write supported files under `docs/<folder>/` (at most ten folder levels). Atlas 
 - **`/libraries`** stores individual projects with documents, attachments, comments, settings, and revision history.
 - **`/atlas-registry`** stores the project list and Example identity.
 - **`/upgrade-backups`** stores full library backups created during schema upgrades.
+- **`/vault-backups`** stores encrypted vault backups.
 - ZIP export and restore are available in the app under **Utilities → Backup & restore**. Restore requires an empty target library.
 
-Keep all three volumes when replacing or updating the container. Do not run `docker compose down -v` unless you intend to delete the library volumes.
+Keep all four volumes when replacing or updating the container. Do not run `docker compose down -v` unless you intend to delete the library volumes.
 
 On Linux bind mounts, if the app cannot write, `chown` host directories to UID **1000** (the image `node` user).
 
 ## Updating
 
-Back up volumes or export a ZIP first. Change the image tag to the release you want (or set `ATLAS_DOCS_VERSION`), then:
+This Compose file uses the named volume `atlas-docs-vault-backups` at `/vault-backups`. The setup container sets permissions on this volume, then runs as UID 1000 to copy old encrypted snapshots. Atlas continues to run as the unprivileged node user.
+
+**Existing installations can keep their Compose file.** Update the image and recreate the container with the same project name and volumes. If the image tag is pinned, set `ATLAS_DOCS_VERSION` to a release that includes the fallback. Atlas keeps using a writable `/vault-backups`. If access is denied or the mount is read-only, Atlas uses `/atlas-registry/vault-backups` on the existing registry volume. The server logs the switch. Readable old snapshots are copied into its `legacy` folder outside the ten rotating copies. Originals are untouched. Incomplete imports are retried at startup. Keep both storage locations, including after a permissions change.
+
+If you choose to adopt the new Compose file, keep the same project name, volumes and old host path (`ATLAS_DOCS_VAULT_BACKUP_HOST`, default `./.atlas-vault-backups`). Setup mounts that folder read-only and copies missing snapshots to `/vault-backups/legacy`. Earlier registry backups stay on the registry volume.
+
+Run `docker compose cp atlas-docs:/vault-backups ./vault-export` to copy the primary folder. For fallback copies, also run `docker compose cp atlas-docs:/atlas-registry/vault-backups ./registry-vault-export`. Include these folders in off-device backups. Project ZIPs omit secrets. Never use `docker compose down -v` to upgrade.
+
+Back up all volumes first. Change the image tag to the release you want (or set `ATLAS_DOCS_VERSION`), then:
 
 ```sh
 docker compose pull

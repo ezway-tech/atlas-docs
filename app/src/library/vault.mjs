@@ -197,7 +197,7 @@ export async function changePassword(root, session, oldPassword, password) {
   try {
     if (!session.key.equals(verified.key) || verified.version !== session.version) fail('locked');
     await replaceHeader(root, verified, await wrap(password, verified.key));
-    session.backupFailed = verified.backupFailed;
+    Object.assign(session, backupStatus(verified));
   } finally {
     verified.key.fill(0);
   }
@@ -211,7 +211,7 @@ export async function createRecoveryCode(root, session, password) {
     const code = randomBytes(32).toString('base64url');
     const recovery = await wrap(code, verified.key, 'recovery');
     await replaceHeader(root, verified, JSON.stringify({ ...JSON.parse(raw), recovery }));
-    return { code, backupFailed: verified.backupFailed };
+    return { code, ...backupStatus(verified) };
   } finally {
     verified.key.fill(0);
   }
@@ -226,7 +226,7 @@ export async function recoverPassword(root, code, password) {
     // Check the full header under the writer lock so only one reset can consume this code.
     verified.version = digest(raw);
     await replaceHeader(root, verified, await wrap(password, verified.key));
-    return { backupFailed: verified.backupFailed };
+    return backupStatus(verified);
   } finally {
     verified.key.fill(0);
   }
@@ -308,6 +308,10 @@ export async function backup(root, session) {
   return exclusive(root, async () => pack(session, await contents(root, session)));
 }
 
+export function backupStatus(session) {
+  return { backupFailed: session.backupFailed, backupAccessDenied: session.backupAccessDenied };
+}
+
 // Called under the project lock. A failed copy must not turn a committed edit into a retry.
 async function snapshot(root, session) {
   try {
@@ -336,7 +340,9 @@ async function snapshot(root, session) {
     }
     for (const old of files.slice(10)) await fs.unlink(path.join(dir, old));
     session.backupFailed = false;
-  } catch {
+    session.backupAccessDenied = false;
+  } catch (error) {
+    session.backupAccessDenied = ['EACCES', 'EPERM', 'EROFS'].includes(error.code);
     session.backupFailed = true;
   }
 }

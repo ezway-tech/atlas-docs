@@ -9,7 +9,9 @@ import {Bold,Italic,Strikethrough,List,ListOrdered,Quote,Code,Code2,Link2,Minus,
 import HeadingSelect from './HeadingSelect';
 import {headingSelector} from '@/lib/headings';
 import {MediaImage} from '@/lib/media-image';
-import {stripMediaSession, stripMediaSessionsInMarkdown} from '@/lib/media-url';
+import {VisualDocument} from './visual-document';
+import {VisualBlock,VisualContext} from './VisualBlock';
+import {stripMediaSession} from '@/lib/media-url';
 import {LinkDialog} from './ui/link-dialog';
 import {Tooltip} from './Tooltip';
 import {CommandTip} from './Keys';
@@ -18,11 +20,19 @@ import {useLocale} from './LocaleProvider';
 
 function clipboardImage(data:DataTransfer|null){if(!data)return null;const file=[...data.files].find(item=>item.type.startsWith('image/'));if(file)return file;return [...data.items].find(item=>item.kind==='file'&&item.type.startsWith('image/'))?.getAsFile()??null;}
 export type VisualEditorRef={jumpToBlock:(index:number)=>void;jumpToHeading:(index:number)=>void};
-export default function VisualEditor({insertTable,content,onChange,onImage,onImagePaste,apiRef}:{insertTable:React.ReactNode;content:string;onChange:(v:string)=>void;onImage:()=>void;onImagePaste?:ImagePaste;apiRef?:React.MutableRefObject<VisualEditorRef|null>}){
+export default function VisualEditor({docId,dark,insertTable,content,onChange,onImage,onImagePaste,apiRef}:{docId:string;dark:boolean;insertTable:React.ReactNode;content:string;onChange:(v:string)=>void;onImage:()=>void;onImagePaste?:ImagePaste;apiRef?:React.MutableRefObject<VisualEditorRef|null>}){
  const {t}=useLocale();
  const pasteRef=useRef(onImagePaste),editorHold=useRef<ReturnType<typeof useEditor>>(null);pasteRef.current=onImagePaste;
- const editor=useEditor({immediatelyRender:false,shouldRerenderOnTransaction:true,extensions:[StarterKit.configure({link:{openOnClick:false}}),Markdown,MediaImage],content,contentType:'markdown',onCreate:({editor:created})=>{editorHold.current=created;},onUpdate:({editor:e})=>onChange(stripMediaSessionsInMarkdown((e as typeof e & {getMarkdown:()=>string}).getMarkdown())),editorProps:{attributes:{class:'tiptap-content'},handlePaste(view,event){const file=clipboardImage(event.clipboardData);if(!file||!pasteRef.current)return false;const pos=view.state.selection.from;pasteRef.current(file,markdown=>{const match=markdown.match(/!\[([^\]]*)\]\(([^)]+)\)/),current=editorHold.current;if(!current||!match)return;current.chain().focus().setTextSelection(pos).setImage({alt:match[1],src:stripMediaSession(match[2])}).run();});return true;}}});
- useEffect(()=>{if(editor&&stripMediaSessionsInMarkdown((editor as typeof editor & {getMarkdown:()=>string}).getMarkdown())!==content)editor.commands.setContent(content,{contentType:'markdown',emitUpdate:false});},[editor,content]);
+ const [draft]=useState(()=>new VisualDocument());
+ const context=useMemo(()=>({docId,dark}),[docId,dark]);
+ const editor=useEditor({immediatelyRender:false,shouldRerenderOnTransaction:true,extensions:[StarterKit.configure({link:{openOnClick:false},trailingNode:false}),Markdown,MediaImage,VisualBlock],
+  onBeforeCreate:({editor:e})=>{e.options.content=draft.load(e,content);},
+  onCreate:({editor:created})=>{editorHold.current=created;},
+  onUpdate:({editor:e,transaction})=>onChange(draft.write(e,transaction.before)),
+  editorProps:{attributes:{class:'tiptap-content'},handlePaste(view,event){const file=clipboardImage(event.clipboardData);if(!file||!pasteRef.current)return false;const pos=view.state.selection.from;pasteRef.current(file,markdown=>{const match=markdown.match(/!\[([^\]]*)\]\(([^)]+)\)/),current=editorHold.current;if(!current||!match)return;current.chain().focus().setTextSelection(pos).setImage({alt:match[1],src:stripMediaSession(match[2])}).run();});return true;}}});
+ useEffect(()=>{
+  if(editor&&draft.source!==content)editor.commands.setContent(draft.load(editor,content),{emitUpdate:false});
+ },[editor,content,draft]);
  useEffect(()=>{
   if(!apiRef||!editor)return;
   apiRef.current={jumpToBlock:index=>{
@@ -30,7 +40,8 @@ export default function VisualEditor({insertTable,content,onChange,onImage,onIma
    if(!el)return;
    let at=0;
    for(let i=0;i<index;i++)at+=editor.state.doc.child(i).nodeSize;
-   editor.commands.setTextSelection(at+1);
+   if(editor.state.doc.child(index).isAtom)editor.commands.setNodeSelection(at);
+   else editor.commands.setTextSelection(at+1);
    el.scrollIntoView({block:'center'});
   },jumpToHeading:index=>{
    let count=0,target:number|undefined;
@@ -57,5 +68,5 @@ export default function VisualEditor({insertTable,content,onChange,onImage,onIma
   {name:t('imageEditor.redo'),icon:<Redo2/>,run:()=>editor?.chain().focus().redo().run()},
  ],[t,editor]);
  if(!editor)return <div className="empty">{t('editor.loading.visual')}</div>;
- return <div className="visual-editor"><div className="format-bar"><HeadingSelect level={editor.isActive('heading')?Number(editor.getAttributes('heading').level):0} onChange={level=>{editor.view.dispatch(closeHistory(editor.state.tr));if(level)editor.chain().focus().setHeading({level:level as 1|2|3|4|5|6}).run();else editor.chain().focus().setParagraph().run();editor.view.dispatch(closeHistory(editor.state.tr));}}/>{actions.map(a=><Tooltip key={a.id??a.name} content={a.name}><UiButton type="button" aria-label={a.name} onMouseDown={e=>e.preventDefault()} onClick={a.run}>{a.icon}</UiButton></Tooltip>)}{insertTable}<CommandTip id="insert.asset" label={t('editor.insertAsset')}><UiButton type="button" aria-label={t('editor.insertAsset')} onClick={onImage}><ImagePlus size={17}/></UiButton></CommandTip></div><EditorContent editor={editor}/>{linkOpen&&<LinkDialog editor={editor} onClose={()=>setLinkOpen(false)}/>}</div>;
+ return <div className="visual-editor"><div className="format-bar"><HeadingSelect level={editor.isActive('heading')?Number(editor.getAttributes('heading').level):0} onChange={level=>{editor.view.dispatch(closeHistory(editor.state.tr));if(level)editor.chain().focus().setHeading({level:level as 1|2|3|4|5|6}).run();else editor.chain().focus().setParagraph().run();editor.view.dispatch(closeHistory(editor.state.tr));}}/>{actions.map(a=><Tooltip key={a.id??a.name} content={a.name}><UiButton type="button" aria-label={a.name} onMouseDown={e=>e.preventDefault()} onClick={a.run}>{a.icon}</UiButton></Tooltip>)}{insertTable}<CommandTip id="insert.asset" label={t('editor.insertAsset')}><UiButton type="button" aria-label={t('editor.insertAsset')} onClick={onImage}><ImagePlus size={17}/></UiButton></CommandTip></div><VisualContext.Provider value={context}><EditorContent editor={editor}/></VisualContext.Provider>{linkOpen&&<LinkDialog editor={editor} onClose={()=>setLinkOpen(false)}/>}</div>;
 }

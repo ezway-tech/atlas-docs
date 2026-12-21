@@ -132,7 +132,7 @@ test('TOC range, keyboard collapse, persistence and narrow themes',async({page})
   await page.screenshot({path:`test-results/headings-${dark?'dark':'light'}.png`});
  }
 });
-test('source H1–H6, undo and live navigation in Source/Split/Preview',async({page})=>{
+test('source H1–H6, undo and live navigation in both split editors',async({page})=>{
  await setup(page);await page.getByRole('button',{name:'Sửa',exact:true}).click();await page.getByRole('radio',{name:'Source',exact:true}).click();
  await expect(page.locator('.monaco-editor').first()).toBeVisible();
  await page.locator('.toc-tree a').first().click();
@@ -150,7 +150,7 @@ test('source H1–H6, undo and live navigation in Source/Split/Preview',async({p
  await page.evaluate(()=>{const ed=(window as any).monaco.editor.getEditors()[0],model=ed.getModel();ed.executeEdits('test',[{range:{startLineNumber:4,startColumn:1,endLineNumber:4,endColumn:model.getLineMaxColumn(4)},text:'# Mới chưa lưu'}]);});
  await expect(page.locator('.toc-tree a').filter({hasText:'Mới chưa lưu'})).toHaveCount(1);
  await choose(page,'Đến cấp','H6');
- for(const mode of ['Split','Preview']){
+ for(const mode of ['Split Source','Split Visual']){
   await page.getByRole('radio',{name:mode,exact:true}).click();await page.locator('.toc-tree a[href="#cài-đặt-1"]').click();
   await expect(page.locator('.preview [id="cài-đặt-1"]')).toBeInViewport();
   const ids=await page.locator('.preview .markdown-body').locator('h1,h2,h3,h4,h5,h6').evaluateAll(nodes=>nodes.map(n=>n.id));
@@ -237,7 +237,8 @@ test('split syncs clicks, TOC, scroll and mode changes without moving the caret 
  const body=Array.from({length:75},(_,i)=>'## Heading '+i+'\n\nParagraph '+i+' here.').join('\n\n');
  await setup(page,'---\ntitle: Demo\n---\n'+body);
  await page.getByRole('button',{name:'Sửa',exact:true}).click();
- await page.getByRole('radio',{name:'Split',exact:true}).click();
+ await page.getByRole('radio',{name:'Source',exact:true}).click();
+ await page.getByRole('radio',{name:'Split Source',exact:true}).click();
  const preview=page.locator('.editor-box .preview');
  const line=()=>page.evaluate(()=>(window as any).monaco?.editor.getEditors()[0]?.getPosition().lineNumber);
  await expect.poll(line).toBeTruthy();
@@ -257,9 +258,9 @@ test('split syncs clicks, TOC, scroll and mode changes without moving the caret 
  await page.locator('.monaco-editor .view-line').filter({hasText:'Paragraph 1 here.'}).first().click({position:{x:20,y:7}});
  await expect(preview.getByText('Paragraph 1 here.',{exact:true})).toBeInViewport();
  await preview.getByText('Paragraph 18 here.',{exact:true}).click();
- await page.getByRole('radio',{name:'Preview',exact:true}).click();
+ await page.getByRole('radio',{name:'Split Visual',exact:true}).click();
  await expect(preview.getByText('Paragraph 18 here.',{exact:true})).toBeInViewport();
- await page.getByRole('radio',{name:'Split',exact:true}).click();
+ await page.getByRole('radio',{name:'Split Source',exact:true}).click();
  await expect.poll(line).toBe(78);
  await expect(toggle).toHaveAttribute('aria-pressed','false');
 });
@@ -268,7 +269,7 @@ test('embedded table rows, search, SQL and Mermaid jump to original source lines
  const fixture=['# Example','','| Name | Owner |','| --- | --- |','| Zulu | One |','| Alpha | Two |','','Needle phrase','','~~~sql','CREATE TABLE accounts (',' id INT,',' owner TEXT',');','~~~','','~~~mermaid','flowchart LR','  A[Hello] --> B[World]','~~~'].join('\n');
  await setup(page,fixture);
  await page.getByRole('button',{name:'Sửa',exact:true}).click();
- await page.getByRole('radio',{name:'Split',exact:true}).click();
+ await page.getByRole('radio',{name:'Split Source',exact:true}).click();
  const preview=page.locator('.editor-box .preview');
  const line=()=>page.evaluate(()=>(window as any).monaco?.editor.getEditors()[0]?.getPosition().lineNumber);
  await expect.poll(line).toBeTruthy();
@@ -378,7 +379,8 @@ test('reader position survives Visual, Split and closing the editor',async({page
  await inReader.click();
  await page.getByRole('button',{name:'Sửa',exact:true}).click();
  await expect(page.locator('.tiptap-content').getByText(text,{exact:true})).toBeInViewport();
- await page.getByRole('radio',{name:'Split',exact:true}).click();
+ await page.getByRole('radio',{name:'Source',exact:true}).click();
+ await page.getByRole('radio',{name:'Split Source',exact:true}).click();
  await expect.poll(()=>page.evaluate(()=>(window as any).monaco?.editor.getEditors()[0]?.getPosition().lineNumber),{timeout:15000}).toBe(115);
  await page.locator('.editor-box .preview').getByText('Details for item 6.',{exact:true}).click();
  await page.locator('.breadcrumbs').getByRole('button',{name:'Đóng',exact:true}).click();
@@ -405,7 +407,8 @@ test('comment jump in Split keeps the matching paragraph visible at large scale'
  await page.route('**/api/comments?**',r=>r.fulfill({json:[{id:'1',docId:'test/heading',blockId:'missing',quote:'Cấp sáu',content:'Check details',createdAt:'2026-11-03T00:00:00Z'}]}));
  await page.reload();
  await page.getByRole('button',{name:'Sửa',exact:true}).click();
- await page.getByRole('radio',{name:'Split',exact:true}).click();
+ await page.getByRole('radio',{name:'Source',exact:true}).click();
+ await page.getByRole('radio',{name:'Split Source',exact:true}).click();
  await expect(page.locator('.monaco-editor').first()).toBeVisible();
  await page.evaluate(()=>{document.documentElement.classList.add('dark');document.documentElement.dataset.uiSize='xlarge'});
  await page.getByRole('tab',{name:'Bình luận (1)'}).click();
@@ -424,4 +427,158 @@ test('comment jump in Split keeps the matching paragraph visible at large scale'
  expect(await page.locator('.editor-scroll').evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
  await page.locator('.source-actions').scrollIntoViewIfNeeded();
  await page.locator('.editor-label').first().screenshot({path:'test-results/sync-narrow.png',animations:'disabled'});
+});
+
+for (const editor of ['Visual','Source']) test('stable Split preview while typing in '+editor,async({page})=>{
+ const body=Array.from({length:60},(_,i)=>'## Section '+i+'\n\nText number '+i+'.').join('\n\n');
+ await setup(page,'---\ntitle: Demo\n---\n'+body);
+ const mode=(name:string)=>page.getByRole('radio',{name,exact:true});
+ await page.getByRole('button',{name:'Sửa',exact:true}).click();
+ await mode(editor).click();
+ await mode('Split '+editor).click();
+ const preview=page.locator('.editor-box .preview');
+ await expect(preview.locator('h2')).toHaveCount(60);
+ const visual=page.locator('.tiptap-content');
+ if(editor==='Visual'){
+  await visual.getByText('Text number 24.',{exact:true}).click();
+  await page.keyboard.press('End');
+  await visual.evaluate(el=>el.scrollTop=el.scrollHeight/3);
+  await expect.poll(()=>preview.evaluate(el=>el.scrollTop)).toBeGreaterThan(200);
+  await preview.evaluate(el=>el.scrollTop=el.scrollHeight/2);
+  await expect.poll(()=>visual.evaluate(el=>el.scrollTop/el.scrollHeight)).toBeGreaterThan(0.42);
+  await preview.getByText('Text number 24.',{exact:true}).click();
+  await expect(visual.getByText('Text number 24.',{exact:true})).toBeInViewport();
+  await visual.getByText('Text number 24.',{exact:true}).click();
+  await page.keyboard.press('End');
+ }else{
+  await expect(page.locator('.monaco-editor').first()).toBeVisible();
+  await page.evaluate(()=>{
+   const ed=(window as any).monaco.editor.getEditors()[0];
+   ed.setPosition({lineNumber:102,column:16});ed.revealLineInCenter(102,1);ed.focus();
+  });
+ }
+ await page.waitForTimeout(450);
+ const start=await preview.evaluate(el=>{
+  const state=(window as any).previewCheck={node:el.querySelector('#section-22'),moves:[] as number[]};
+  el.addEventListener('scroll',()=>state.moves.push(el.scrollTop));
+  return el.scrollTop;
+ });
+ expect(start).toBeGreaterThan(100);
+ await page.keyboard.type('stable123',{delay:32});
+ expect(await preview.textContent()).not.toContain('stable123');
+ await expect(preview).toContainText('stable123');
+ await page.waitForTimeout(300);
+ const result=await preview.evaluate(el=>{
+  const state=(window as any).previewCheck;
+  return {same:state.node===el.querySelector('#section-22'),scroll:el.scrollTop,moves:state.moves};
+ });
+ expect(result).toEqual({same:true,scroll:start,moves:[]});
+ await page.screenshot({path:'test-results/split-'+editor+'.png'});
+ // Keep writing until the editor has to move the caret into view.
+ const leftTop=()=>page.evaluate(()=>
+   document.querySelector('.tiptap-content')?.scrollTop ?? (window as any).monaco.editor.getEditors()[0].getScrollTop());
+ const before=await leftTop();
+ for(let i=0;i<21;i++){
+  await page.keyboard.press('Enter');
+  await page.keyboard.insertText('Next paragraph '+i);
+ }
+ await expect(preview).toContainText('Next paragraph 20');
+ expect(await leftTop()).toBeGreaterThan(before);
+ expect(await preview.evaluate(el=>el.scrollTop)).toBe(start);
+ expect(await preview.evaluate(()=>(window as any).previewCheck.moves)).toEqual([]);
+ if(editor==='Visual'){
+  const toggle=page.getByRole('button',{name:'Đồng bộ cuộn'});
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-pressed','false');
+  await visual.evaluate(el=>el.scrollTop=0);
+  await page.waitForTimeout(100);
+  expect(await preview.evaluate(el=>el.scrollTop)).toBe(start);
+  await toggle.click();
+ }
+ await mode(editor==='Visual'?'Split Source':'Split Visual').click();
+ await expect(preview).toContainText('stable123');
+ await mode('Split '+editor).click();
+ await page.setViewportSize({width:390,height:844});
+ await page.evaluate(()=>{document.documentElement.dataset.uiPalette='atlas-navy';document.documentElement.style.setProperty('--ui-scale','1.3');});
+ await expect(mode('Split '+editor)).toHaveAttribute('aria-checked','true');
+ await expect(page.locator('.editor-modes')).toBeVisible();
+ expect(await page.locator('.editor-modes').evaluate(el=>el.scrollWidth<=el.clientWidth && el.getBoundingClientRect().right<=innerWidth)).toBe(true);
+ await page.screenshot({path:'test-results/split-mobile-'+editor+'.png'});
+ await page.reload();
+ await page.getByRole('button',{name:'Sửa',exact:true}).click();
+ await expect(mode('Split '+editor)).toHaveAttribute('aria-checked','true');
+});
+
+test('Split keeps the same Mermaid SVG when source lines above it change',async({page})=>{
+ await setup(page,'# Topic\n\nDraft\n\n~~~mermaid\nflowchart LR\n  A[Hello] --> B[World]\n~~~');
+ await page.getByRole('button',{name:'Sửa',exact:true}).click();
+ await expect(page.getByRole('radio',{name:'Visual',exact:true})).toBeEnabled();
+ await page.getByRole('radio',{name:'Split Source',exact:true}).click();
+ const diagram=page.locator('.preview .diagram svg').first();
+ await expect(diagram).toBeVisible({timeout:15000});
+ await diagram.evaluate(el=>{(window as any).originalChart=el;});
+ await expect(page.locator('.monaco-editor').first()).toBeVisible({timeout:15000});
+ await page.evaluate(()=>{
+  const ed=(window as any).monaco.editor.getEditors()[0];
+  ed.setPosition({lineNumber:3,column:6});ed.focus();
+ });
+ await page.keyboard.press('Enter');
+ await page.keyboard.type('More text');
+ await expect(page.locator('.preview')).toContainText('More text');
+ await expect(diagram.locator('g.node').filter({hasText:'World'})).toHaveAttribute('data-source-line','8');
+ expect(await diagram.evaluate(el=>el===(window as any).originalChart)).toBe(true);
+});
+
+test('mixed Markdown preserves untouched bytes when switching and editing blocks',async({page})=>{
+ const raw=['---','title: Keep   me','---','# Mixed','','Intro text.','','','An _emphasis_ and **bold**.  ','Line two','','| Key | Value |','| --- | :---: |','| A | 001 |','','- [x] Done','- [ ] Todo','','~~~mermaid','flowchart LR','  A --> B','~~~','','<!-- keep:  09 -->','','$$','a + b','$$','','[[secret:example]]','','[example]: https://example.org',''].join('\r\n');
+ await setup(page,raw);
+ await page.getByRole('button',{name:'Sửa',exact:true}).click();
+ const mode=(name:string)=>page.getByRole('radio',{name,exact:true});
+ const visual=page.locator('.tiptap-content');
+ await expect(page.locator('.mode-tabs [role=radio]')).toHaveText(['Source','Visual','Split Source','Split Visual']);
+ const read=async()=>{
+  await mode('Source').click();
+  await expect(page.locator('.editor-box .monaco-editor').first()).toBeVisible({timeout:15000});
+  return page.evaluate(()=>(window as any).monaco.editor.getEditors().find((e:any)=>e.getDomNode()?.closest('.editor-box')).getValue());
+ };
+ await expect(visual.locator('table').first()).toBeVisible({timeout:25000});
+ await mode('Split Visual').click();
+ await expect(page.locator('.preview .diagram svg').first()).toBeVisible({timeout:20000});
+ expect(await read()).toBe(raw);
+ await mode('Visual').click();
+ await visual.getByText('Intro text.',{exact:true}).click();
+ await page.keyboard.press('End');
+ await page.keyboard.type(' Added');
+ const edited=raw.replace('Intro text.','Intro text. Added');
+ expect(await read()).toBe(edited);
+ await mode('Split Visual').click();
+ const block=visual.locator('.visual-block').filter({hasText:'Todo'}).first();
+ const edit=block.getByRole('button',{name:'Sửa khối'});
+ await edit.click();
+ const dialog=page.getByRole('dialog');
+ await dialog.locator('textarea').fill('- [x] Done\n- [x] Todo');
+ expect(await dialog.evaluate(el=>el.clientWidth)).toBeGreaterThan(900);
+ await page.screenshot({path:'test-results/visual-block-wide.png',animations:'disabled'});
+ await page.keyboard.press('Escape');
+ await expect(edit).toBeFocused();
+ await edit.press('Enter');
+ await expect(dialog.locator('textarea')).toHaveValue('- [x] Done\n- [ ] Todo');
+ await dialog.locator('textarea').fill('- [x] Done\n- [x] Todo');
+ await dialog.getByRole('button',{name:'Áp dụng'}).click();
+ await page.screenshot({path:'test-results/visual-mixed.png'});
+ expect(await read()).toBe(edited.replace('[ ] Todo','[x] Todo'));
+ const updated=edited.replace('[ ] Todo','[x] Todo').replace('001 |','002 |')+
+   '\r\n:::note\r\nA note\r\n\r\nSecond line\r\n:::\r\n\r\n~~~json\r\n{"x":  12}\r\n~~~\r\n';
+ await page.evaluate(text=>(window as any).monaco.editor.getEditors()[0].setValue(text),updated);
+ await mode('Split Visual').click();
+ await expect(visual.locator('table').first()).toContainText('002');
+ await page.setViewportSize({width:390,height:844});
+ await page.evaluate(()=>{document.documentElement.dataset.uiPalette='atlas-navy';document.documentElement.style.setProperty('--ui-scale','1.3');});
+ await edit.click();
+ await expect(dialog.locator('textarea')).toBeFocused();
+ expect(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth&&el.getBoundingClientRect().right<=innerWidth)).toBe(true);
+ await page.screenshot({path:'test-results/visual-block-mobile.png',animations:'disabled'});
+ await dialog.getByRole('button',{name:'Hủy'}).click();
+ await mode('Visual').click();
+ expect(await read()).toBe(updated);
 });

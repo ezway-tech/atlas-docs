@@ -24,9 +24,11 @@ export function failure(error) {
 export function check(condition, reason = 'invalid') {
   if (!condition) throw Error(reason);
 }
-export const warning = 'Automatic vault backup failed. Export an encrypted backup manually.';
+export const backupWarning = (session) => session.backupAccessDenied
+  ? 'Cannot write to the vault backup folder. Check permissions and export an encrypted backup manually.'
+  : 'Automatic vault backup failed. Export an encrypted backup manually.';
 export function success(data, session) {
-  return { ok: true, data, warnings: session?.backupFailed ? [warning] : [] };
+  return { ok: true, data, warnings: session?.backupFailed ? [backupWarning(session)] : [] };
 }
 const fold = (s) => s.trim().toLowerCase();
 const meta = ({ id, key, category, tags, revision }) => ({

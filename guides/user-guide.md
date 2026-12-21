@@ -106,7 +106,7 @@ The Atlas Docs logo opens the [project website](https://atlasdocs.ezway.tech/). 
 
 The running version appears next to the Atlas Docs brand. When a newer stable version is available, that chip highlights lightly. Open it (or **Help → Version & updates**) to update, open **What's new** on GitHub for the latest release notes, or choose **Skip this version** to hide the highlight until a newer release appears. Local **Help → Release notes** shows the changelog bundled with the version you already run. Development mode shows **Development** and does not check for updates. A failed check is shown as unavailable, not as up to date.
 
-A verified global npm installation started by the Atlas Docs CLI can use **Update and restart**. Save or discard drafts first, confirm the restart, and wait for the page to reconnect. Other installation methods show a command or the relevant [update instructions](operations.md#update-an-installation).
+A verified global npm installation started by the Atlas Docs CLI can use **Update and restart**. Save or discard drafts first, confirm the restart, and wait for the page to reconnect. If automatic installation is unavailable or fails, use **Copy** beside the manual update command. The recovery command restores the previous version. For Docker, select your Compose file or source build. For the standard Docker Hub setup, set the displayed version in the original `.env` file, then run the Compose command in the same folder. Keep all volumes. See [update instructions](operations.md#update-an-installation).
 
 Open a document from the library tree. Use **Contents** to jump to headings. **Contents settings** controls the **From level** and **To level** range. The default is H1–H3; select H6 as the upper level to include deeply nested sections. Raising the upper level opens branches containing newly included headings. Saved preferences may change the range.
 
@@ -139,7 +139,7 @@ While unlocked, choose **Vault options → Create recovery code** and confirm yo
 
 Choose **Forgot password?** to enter your code and set a new password. Unlock again and create a new code. Changing or resetting the password invalidates the code for the current vault. If you have no code, you can restore an encrypted backup in another project without a vault if you remember its original password. This only restores entries saved in that backup.
 
-Open **Vault options (⋯) → Access Tokens**, name the token, choose read only or full access and set an expiration. Choose **Create token** and copy it now. Share it through a secure channel. The recipient sets `ATLAS_TOKEN` on this machine. Keep the project running in Atlas. Locking the UI leaves tokens active. Use **Revoke** to stop access. See [access tokens](operations.md#access-tokens).
+Open **Vault options (⋯) → Access Tokens**, name the token, choose read only or full access and set an expiration. Choose **Create token** and copy it now. Share it through a secure channel. The recipient sets `ATLAS_TOKEN` on this machine. Keep the project running in Atlas. Locking the UI leaves tokens active. Search the **Active tokens** table by name. Check the permissions and expiration before choosing **Revoke** to stop access. Choose **All entries** to return to Secret Manager. See [access tokens](operations.md#access-tokens).
 
 On the Secret Manager page, search by key or open **Filters**. Search for one category and select any number of tags. Entries must match every selected tag. Use **Clear filters** to keep your search and remove the selections. Select a card to view an entry. Use the pencil to edit it or the trash icon to delete it.
 
@@ -167,28 +167,22 @@ Default library search is Ctrl+K on Windows/Linux or Command+K on macOS. Shortcu
 
 ![Visual editor showing the mode selector and editable content](assets/editing.png)
 
-1. Select Visual, Source, Split, or Preview.
-2. Edit the content, then use Save in the top toolbar.
+Choose **Edit**. Each Markdown document remembers its last mode.
 
+- **Source** edits the Markdown text.
+- **Visual** edits text and formatting directly. For tables, diagrams, checklists, code and other special blocks, choose **Edit block** to change the original Markdown. Choose **Apply** to update the draft or **Cancel** to discard that block edit.
+- **Split Source** shows the Markdown and a live preview.
+- **Split Visual** shows the visual editor and a live preview.
 
-Choose **Edit**, then a mode:
+Both split modes refresh the preview 300 ms after you pause typing. Switching modes does not rewrite the document. Changes to a block leave the source of other blocks intact.
 
-| Mode | Use it for |
-| --- | --- |
-| Visual | Simple prose and supported formatting without editing Markdown syntax |
-| Source | Direct Markdown or structured-file editing |
-| Split | Source and rendered content together |
-| Preview | Inspecting the rendered draft |
-
-In Split, click a paragraph, heading or table row to find its source. Click a source line to find the matching preview block. **Sync scrolling** links the two panes by default. Turn it off to scroll separately. Clicks still work. The browser remembers this choice. Use the search button in Split to locate text in both panes. The contents panel and comments can also take you to a passage.
+In either split mode, click a preview paragraph or heading to find its place in the editor. In Split Source, you can also click a preview table row to find its source or click a source line to find the matching preview block. **Sync scrolling** links the two panes by default. Turn it off to scroll separately. Clicks still work. The browser remembers this choice. Use the search button in Split to locate text in both panes. The contents panel and comments can also take you to a passage.
 
 Atlas keeps your place as you move between reading, editing and previewing a document. Visual mode follows the nearest top-level block. History follows the corresponding line or change when you switch views.
 
-For SQL tables and columns, OpenAPI operations and Mermaid flowchart nodes, select an item and use **Go to source**. In Split you can click a SQL entry or a flowchart node directly. Controls that expand an API operation keep their normal action. When a precise location is unavailable, use the source button to reach the enclosing block.
+For SQL tables and columns, OpenAPI operations and Mermaid flowchart nodes, select an item and use **Go to source**. In Split Source you can click a SQL entry or a flowchart node directly. Controls that expand an API operation keep their normal action. When a precise location is unavailable, use the source button to reach the enclosing block.
 
 Choose **Save** to save and return to reading. Press **Ctrl+S** to save and keep editing. Before closing an edited document, resolve any unsaved-change prompt deliberately.
-
-Visual mode is unavailable for content that may lose syntax during conversion, including detected tables, checklists, Mermaid, SQL/YAML/JSON code blocks, and other complex constructs. Use Source, Split, or Preview for these documents. Switching to a different mode is not a reason to remove useful content.
 
 Use relative links such as `[System overview](../architecture/system-overview.md)` for another document that exists. Use **Insert resource** for registered attachments. The [agent guide](agent-guide.md) explains file-level conventions if you edit outside the app.
 

@@ -1,6 +1,7 @@
 'use client';
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  ArrowLeft,
   KeyRound,
   FileText,
   Type,
@@ -212,7 +213,7 @@ function VaultDialog({
     [visible, setVisible] = useState(false),
     [confirm, setConfirm] = useState<EntrySummary | null>(null);
   const [readonly, setReadonly] = useState(false);
-  const [backupFailed, setBackupFailed] = useState(false);
+  const [backupWarning, setBackupWarning] = useState('');
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [password, setPassword] = useState(''),
     [repeat, setRepeat] = useState(''),
@@ -267,7 +268,8 @@ function VaultDialog({
       throw Error('locked');
     }
     if (op !== 'list' && op !== 'status' && op !== 'tokens') last.current = Date.now();
-    if (typeof result?.backupFailed === 'boolean') setBackupFailed(result.backupFailed);
+    if (typeof result?.backupFailed === 'boolean')
+      setBackupWarning(result.backupFailed ? (result.backupAccessDenied ? 'backupDenied' : 'backupFailed') : '');
     return result;
   }
   function report(e: unknown) {
@@ -474,7 +476,8 @@ function VaultDialog({
   const passwords = ['init', 'restore', 'unlock', 'password', 'generate', 'recover', 'issued'].includes(mode);
   const unlockingReference = view.reference && mode === 'unlock';
 
-  const inline = page && mode !== 'tokens' && mode !== 'edit' && mode !== 'view' && mode !== 'password' && mode !== 'generate';
+  const inline = page && mode !== 'edit' && mode !== 'view' && mode !== 'password' && mode !== 'generate';
+  const tokenPage = page && mode === 'tokens';
   const title = mode === 'tokens' ? v('tokens') :
     mode === 'edit'
       ? draft?.revision
@@ -538,6 +541,7 @@ function VaultDialog({
       </DropdownMenu>
     ) : (
       <>
+        {tokenPage && <Button variant="secondary" onClick={back}><ArrowLeft size={16}/>{v('back')}</Button>}
         {(mode === 'list' || background) && (
           <>
             <DropdownMenu
@@ -605,11 +609,11 @@ function VaultDialog({
           ? 'resource-library atlas-vault vault-page'
           : 'modal utility-modal atlas-vault' +
             (unlockingReference
-              ? ' utility-compact vault-unlock'
-              : (passwords || mode === 'tokens')
+              ? ' vault-unlock'
+              : passwords
                 ? ' utility-compact vault-auth'
                 : mode === 'view'
-                  ? ' utility-compact vault-detail'
+                  ? ' vault-detail'
                   : '')
       }
       data-ui-block-shortcuts=""
@@ -619,11 +623,11 @@ function VaultDialog({
       {inline || background ? (
         <div className="resource-header">
           <div>
-            <span className="resource-eyebrow">{t('utilities.menu.label').toUpperCase()}</span>
-            <h1>{v('title')}</h1>
-            <p>{v('description')}</p>
+            <span className="resource-eyebrow">{tokenPage ? v('title') : t('utilities.menu.label').toUpperCase()}</span>
+            <h1>{tokenPage ? v('tokens') : v('title')}</h1>
+            <p>{tokenPage ? v('tokenDescription') : v('description')}</p>
           </div>
-          {(mode === 'list' || (background && mode === 'tokens')) && (
+          {(mode === 'list' || tokenPage) && (
             <fieldset disabled={busy} className="resource-header-actions">
               {actions(background)}
             </fieldset>
@@ -637,10 +641,10 @@ function VaultDialog({
         </UtilityHeader>
       )}
       {!background && error && <p role="alert">{error}</p>}
-      {!background && backupFailed && <p role="alert">{v('backupFailed')}</p>}
+      {!background && backupWarning && <p role="alert">{v(backupWarning)}</p>}
       <fieldset disabled={busy}>
         {!background && mode === 'tokens' && (
-          <AccessTokens api={api} run={run} busy={busy} />
+          <AccessTokens api={api} run={run} busy={busy} onBack={back} />
         )}
         {!background &&
           passwords &&
@@ -1040,7 +1044,7 @@ function VaultDialog({
   );
   return (
     <>
-      {page && <div className="scroll">{content(!inline)}</div>}
+      {page && <div key={tokenPage ? 'tokens' : 'entries'} className="scroll">{content(!inline)}</div>}
       {!inline && (mode !== 'loading' || error) && (
         <Dialog
           overlayClassName="vault-overlay"

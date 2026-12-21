@@ -110,11 +110,11 @@ For web-only agents, the [public agent guide](https://github.com/ezway-tech/atla
 ## What you get
 
 - Browse folders, search documents and comments, pin destinations, and follow a table of contents.
-- Edit Markdown in Visual, Source, Split, or Preview mode. Render D2 and Mermaid diagrams and explore OpenAPI and SQL definitions.
+- Edit Markdown in Source, Visual, Split Source, or Split Visual mode. Render D2 and Mermaid diagrams and explore OpenAPI and SQL definitions.
 - Open **Example → File viewers** for Draw.io, notebooks, spreadsheets, maps, and 3D previews. The packaged agent guide includes copyable examples and helps agents choose a format.
 - Attachments, comments, and revision history saved through the app.
 
-![Atlas Docs visual editor with formatting tools and Visual, Source, Split, and Preview modes](https://raw.githubusercontent.com/ezway-tech/atlas-docs/main/guides/assets/originals/editing.png)
+![Atlas Docs visual editor with formatting tools and Source, Visual, Split Source, and Split Visual modes](https://raw.githubusercontent.com/ezway-tech/atlas-docs/main/guides/assets/originals/editing.png)
 
 *Editing a document in the Little Café sample library.*
 

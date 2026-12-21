@@ -80,13 +80,13 @@ Write explanations with Markdown tables, images, and D2 or Mermaid diagrams. Bro
 
 ### Write in the mode that fits
 
-Use **Visual** for simple prose, **Source** for direct Markdown editing, **Split** to write beside the rendered result, or **Preview** to inspect your draft.
+Use **Source** or **Visual** to edit Markdown. Choose **Split Source** or **Split Visual** to see the rendered draft beside the editor.
 
-![Atlas Docs visual editor with formatting tools and Visual, Source, Split, and Preview modes](https://raw.githubusercontent.com/ezway-tech/atlas-docs/main/guides/assets/originals/editing.png)
+![Atlas Docs visual editor with formatting tools and Source, Visual, Split Source, and Split Visual modes](https://raw.githubusercontent.com/ezway-tech/atlas-docs/main/guides/assets/originals/editing.png)
 
 *Editing a document in the Little Café sample library.*
 
-For complex Markdown, such as tables or diagrams, Visual mode is disabled to protect the syntax. Use Source, Split, or Preview instead. Structured files use source editing and their corresponding view.
+Visual keeps complex Markdown such as tables and diagrams in separate blocks. Use **Edit block** to change the original syntax. Structured files use source editing and their corresponding view.
 
 ### Keep supporting material close
 
@@ -133,7 +133,7 @@ Or build from source with Docker:
 docker compose up -d --build
 ```
 
-Source Compose persists `./libraries`, `./atlas-registry`, and `./.atlas-docs-upgrade-backups`, and exposes http://127.0.0.1:3000.
+Source Compose persists `./libraries`, `./atlas-registry`, `./.atlas-docs-upgrade-backups`, and the `atlas-docs-vault-backups` volume, and exposes http://127.0.0.1:3000.
 
 **Run locally:** there is no login on the write API; keep the application local.
 
@@ -171,7 +171,7 @@ Write project documents under `data/docs/`, not `guides/`. Follow the [agent gui
 Each library folder holds `docs/`, `uploads/`, `history/`, and `db.json`.
 
 - **Managed source / npm multi-project:** Example and new projects live under the machine application-data libraries directory (override with `ATLAS_DOCS_LIBRARIES_DIR`). Recent entries use a separate registry (`ATLAS_DOCS_REGISTRY_DIR`). An existing repository `data/` library, if present, remains listed.
-- **Docker:** individual projects live under `/libraries`; persist `/atlas-registry` and `/upgrade-backups` as well. Fixed mode is removed in version 6; see the [migration instructions](guides/operations.md#upgrade-from-the-old-fixed-data-layout).
+- **Docker:** individual projects live under `/libraries`; persist `/atlas-registry`, `/upgrade-backups`, and `/vault-backups` as well. Fixed mode is removed in version 6; see the [migration instructions](guides/operations.md#upgrade-from-the-old-fixed-data-layout).
 
 See [operations](guides/operations.md) for a separate documentation repository and full backup instructions.
 

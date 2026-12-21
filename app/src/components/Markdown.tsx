@@ -77,12 +77,19 @@ function Diagram({code,dark}:{code:string;dark:boolean}){
   const {t}=useLocale();
   const {paletteId}=useUiAppearance();
   const ref=useRef<HTMLDivElement>(null),[error,setError]=useState('');
+  const base=useRef(jump.base);
+  React.useLayoutEffect(()=>{
+    base.current=jump.base;
+    ref.current?.querySelectorAll('g.node').forEach(node=>{
+      const n=mermaidLine(code,node);
+      if(n)node.setAttribute('data-source-line',String(jump.base+n));
+    });
+  },[jump.base,code]);
   useEffect(()=>{
     let cancelled=false;
     (async()=>{
       try{
         setError('');
-        if(ref.current)ref.current.innerHTML='';
         const mermaid=(await import('mermaid')).default;
         mermaid.initialize({
           startOnLoad:false,
@@ -98,7 +105,7 @@ function Diagram({code,dark}:{code:string;dark:boolean}){
           const svg=ref.current.querySelector('svg');
           svg?.querySelectorAll('g.node').forEach(node=>{
            const n=mermaidLine(code,node);
-           if(n)node.setAttribute('data-source-line',String(jump.base+n));
+           if(n)node.setAttribute('data-source-line',String(base.current+n));
           });
           const vb=svg?.viewBox.baseVal;
           if(svg&&vb?.width&&vb?.height){
@@ -110,7 +117,7 @@ function Diagram({code,dark}:{code:string;dark:boolean}){
       }
     })();
     return()=>{cancelled=true;};
-  },[code,dark,paletteId,jump.base]);
+  },[code,dark,paletteId]);
   const [fit,setFit]=useViewState('fit',false);
   const [overlay,setOverlay]=useState<{svg:string;mode:ZoomMode}|null>(null);
   const zoom=usePreviewZoom();
@@ -224,6 +231,23 @@ function annotated(tag:'p'|'h1'|'h2'|'h3'|'h4'|'h5'|'h6'|'li'|'blockquote'){
   };
 }
 
+// React Markdown uses component identity to reconcile each tag. Keep the types
+// stable while passing document-specific render functions through context.
+type RenderTag='table'|'pre'|'a'|'img'|'code';
+const RenderContext=React.createContext<Record<RenderTag,(props:any)=>React.ReactNode>|null>(null);
+function renderer(tag:RenderTag){
+  return function Render(props:any){
+    const render=React.useContext(RenderContext)!;
+    return render[tag](props);
+  };
+}
+const markdownComponents={
+  p:annotated('p'),h1:annotated('h1'),h2:annotated('h2'),h3:annotated('h3'),
+  h4:annotated('h4'),h5:annotated('h5'),h6:annotated('h6'),li:annotated('li'),
+  blockquote:annotated('blockquote'),table:renderer('table'),pre:renderer('pre'),
+  a:renderer('a'),img:renderer('img'),code:renderer('code'),
+};
+
 export default function Markdown({saveTable,content,docId,viewScope,comments=[],activeId,onComment,findBlock,dark=false }:{saveTable?:(content:string)=>Promise<void>;content:string;docId:string;viewScope?:string;comments?:Comment[];activeId?:string|null;onComment?:(id:string)=>void;findBlock?:string;dark?:boolean}){
   const {t}=useLocale();
   const annotations=React.useMemo(()=>({comments,activeId,onComment,findBlock}),[comments,activeId,onComment,findBlock]);
@@ -261,12 +285,6 @@ export default function Markdown({saveTable,content,docId,viewScope,comments=[],
       }:undefined}/>;
     }
     const components={
-      p:annotated('p'),
-      h1:annotated('h1'),
-      h2:annotated('h2'),
-      h3:annotated('h3'),h4:annotated('h4'),h5:annotated('h5'),h6:annotated('h6'),
-      li:annotated('li'),
-      blockquote:annotated('blockquote'),
       table:remember(({children,node})=>smart(node?.position?.start.line,children)??<ReadingTable>{children}</ReadingTable>),
       pre:remember(({children,node})=>{
         const code=children as React.ReactElement<{children:React.ReactNode;className?:string}>;
@@ -307,7 +325,7 @@ export default function Markdown({saveTable,content,docId,viewScope,comments=[],
      return pos<b.start?raw:raw.slice(0,pos)+raw.slice(pos,b.end).replace(/[^\r\n]/g,'')+raw.slice(b.end);
     },content);
     const wiki=markdownWiki(cleaned);
-    return <ReactMarkdown remarkPlugins={[remarkGfm]} rehypePlugins={[rehypeSlug,indexPreviews(blocks),secretReferences]} components={components}>{wiki}</ReactMarkdown>;
+    return <RenderContext.Provider value={components}><ReactMarkdown remarkPlugins={[remarkGfm]} rehypePlugins={[rehypeSlug,indexPreviews(blocks),secretReferences]} components={markdownComponents}>{wiki}</ReactMarkdown></RenderContext.Provider>;
   },[blocks,content,docId,dark,t,saveTable]);
   return <article className="markdown-body"><ViewDocument scope={viewScope} doc={docId} blocks={blocks}>
     <AnnotationContext.Provider value={annotations}><TableDraftScope>{tree}</TableDraftScope></AnnotationContext.Provider>

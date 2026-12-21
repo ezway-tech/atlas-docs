@@ -62,6 +62,11 @@ try {
   const pass = 'example password';
   await page.getByLabel('Master password', { exact: true }).fill(pass);
   await page.getByLabel('Repeat password', { exact: true }).fill(pass);
+  await page.route('**/api/secrets', async route => {
+    if (route.request().postDataJSON().op !== 'init') return route.continue();
+    const response = await route.fetch();
+    await route.fulfill({ response, json: { ...await response.json(), backupFailed: true, backupAccessDenied: true } });
+  });
   await button('Create vault').click();
   await page.waitForURL('**/secrets');
   const manager = page.locator('.vault-page');
@@ -70,7 +75,23 @@ try {
     if (process.env.VAULT_SCREENSHOTS)
       await page.screenshot({ animations: 'disabled', path: 'test-results/vault-' + name + '.png' });
   };
-  await capture('empty');
+  await page.unroute('**/api/secrets');
+  const denied = manager.getByRole('alert').filter({ hasText: 'Check write permissions' });
+  await denied.waitFor();
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.evaluate(narrow => {
+      document.documentElement.style.setProperty('--ui-scale', narrow ? '1.3' : '1');
+      if (narrow) document.documentElement.dataset.uiPalette = 'atlas-navy';
+    }, width === 390);
+    assert.ok(await denied.evaluate(el => el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().right <= innerWidth));
+    await capture('denied-' + width);
+  }
+  await page.evaluate(() => {
+    document.documentElement.style.removeProperty('--ui-scale');
+    delete document.documentElement.dataset.uiPalette;
+  });
+  await page.setViewportSize({width:1280,height:720});
   await button('Vault options').click();
   await page.getByRole('menuitem', { name: 'Export encrypted vault' }).waitFor();
   await page.getByRole('menuitem', { name: 'Change master password' }).click();
@@ -87,6 +108,7 @@ try {
   await capture('editor');
   await button('Save').click();
   await page.getByText('First login', { exact: true }).waitFor();
+  assert.equal(await denied.count(), 0);
   let session = await vault.unlock(root, pass);
   const [item] = await vault.list(root, session);
   assert.equal(item.key, 'First login');
@@ -108,27 +130,30 @@ try {
   assert.equal(await button('Access Tokens').count(), 0);
   await button('Vault options').press('Enter');
   await page.getByRole('menuitem', { name: 'Access Tokens' }).press('Enter');
+  const tokens = page.locator('.vault-tokens');
+  await page.getByRole('heading',{level:1,name:'Access Tokens'}).waitFor();
+  assert.equal(await page.getByRole('dialog').count(),0);
   const create = button('Create token');
   await create.waitFor();
   assert.ok(await create.isDisabled());
-  await editor.getByLabel('Token name').fill('Reader');
-  await editor.getByRole('combobox',{name:'Expires in'}).press('Space');
+  await tokens.getByLabel('Token name').fill('Reader');
+  await tokens.getByRole('combobox',{name:'Expires in'}).press('Space');
   await page.getByRole('option',{name:'Custom'}).press('Enter');
-  await editor.locator('input[type=datetime-local]').fill('2001-01-01T00:00');
+  await tokens.locator('input[type=datetime-local]').fill('2001-01-01T00:00');
   assert.ok(await create.isDisabled());
-  await editor.getByRole('combobox',{name:'Expires in'}).click();
+  await tokens.getByRole('combobox',{name:'Expires in'}).click();
   await page.getByRole('option',{name:'30 days'}).click();
   await capture('tokens');
   await create.press('Enter');
-  const field = editor.getByLabel('ATLAS_TOKEN',{exact:true});
+  const field = tokens.getByLabel('ATLAS_TOKEN',{exact:true});
   const reader = await field.inputValue();
   await page.evaluate(() => {
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: {
       writeText: async value => { window.copiedToken = value; }
     } });
   });
-  await editor.getByRole('button',{name:'Copy',exact:true}).click();
-  await editor.getByText('Copied to clipboard').waitFor();
+  await tokens.getByRole('button',{name:'Copy',exact:true}).click();
+  await tokens.getByText('Copied to clipboard').waitFor();
   assert.ok(await page.evaluate(() => {
     const ok = window.copiedToken === document.querySelector('input[aria-label="ATLAS_TOKEN"]').value;
     delete window.copiedToken;
@@ -139,19 +164,37 @@ try {
   assert.throws(() => cli(reader,['delete','demo']), e => e.status === 4);
   assert.throws(() => cli(reader,['status','--project',backups]), e => e.status === 4);
   await button('Done').click();
+  await tokens.getByRole('rowheader',{name:'Reader'}).waitFor();
+  assert.equal(await tokens.getByRole('columnheader').count(),4);
+  const controls = await tokens.locator('.token-fields input, .token-fields [role=combobox]').evaluateAll(
+    elements => elements.map(el => Math.round(el.getBoundingClientRect().top)));
+  assert.equal(controls.length,3);
+  assert.equal(new Set(controls).size,1);
+  await capture('tokens-table');
+  await button('All entries').click();
+  await button('Vault options').click();
+  await page.getByRole('menuitem',{name:'Access Tokens'}).click();
   await page.setViewportSize({width:390,height:844});
   await page.evaluate(() => {
     document.documentElement.classList.add('dark');
     document.documentElement.style.setProperty('--ui-scale','1.3');
   });
-  await editor.getByLabel('Token name').fill('Writer');
-  await editor.getByRole('combobox',{name:'Permissions'}).click();
+  await tokens.getByLabel('Token name').fill('Writer');
+  await tokens.getByRole('combobox',{name:'Permissions'}).click();
   await page.getByRole('option',{name:'Full access'}).click();
-  assert.ok(await editor.evaluate(e => e.scrollWidth <= e.clientWidth + 1));
+  assert.ok(await tokens.evaluate(e => e.scrollWidth <= e.clientWidth + 1));
   await capture('tokens-mobile');
   await create.click();
   const writer = await field.inputValue();
   await button('Done').click();
+  await tokens.getByText('Writer',{exact:true}).waitFor();
+  assert.equal(await field.count(),0);
+  await tokens.locator('.token-table-wrap').scrollIntoViewIfNeeded();
+  await capture('tokens-table-mobile');
+  await tokens.locator('.resource-search input').fill('wri');
+  assert.equal(await tokens.getByText('Reader',{exact:true}).count(),0);
+  await button('Clear search').click();
+  await tokens.getByText('Reader',{exact:true}).waitFor();
   const add = JSON.parse(cli(writer,['add','--stdin','--json'],JSON.stringify({key:'Extra',value:'one'})));
   const id = add.data.id;
   const {revision} = JSON.parse(cli(writer,['list','--json'])).data.find(r => r.id === id);
@@ -171,12 +214,12 @@ try {
   if (process.env.VAULT_SCREENSHOTS) await localized.screenshot({animations:'disabled',path:'test-results/vault-options-es.png'});
   await localized.getByRole('menuitem',{name:'Tokens de acceso'}).click();
   await localized.getByText('Reader',{exact:true}).waitFor();
-  assert.ok(await localized.locator('.modal.atlas-vault').evaluate(e => e.scrollWidth <= e.clientWidth+1));
+  assert.ok(await localized.locator('.vault-tokens').evaluate(e => e.scrollWidth <= e.clientWidth+1));
   if (process.env.VAULT_SCREENSHOTS) await localized.screenshot({path:'test-results/vault-tokens-es.png'});
   await localized.close();
-  await editor.getByText('Reader',{exact:true}).locator('../..').getByRole('button',{name:'Revoke'}).click();
+  await tokens.getByRole('row').filter({hasText:'Reader'}).getByRole('button',{name:'Revoke'}).click();
   await page.locator('.ui-confirm').getByRole('button',{name:'Revoke'}).click();
-  await editor.getByText('Reader',{exact:true}).waitFor({state:'hidden'});
+  await tokens.getByText('Reader',{exact:true}).waitFor({state:'hidden'});
   assert.throws(() => cli(reader,['list']), e => e.status === 4);
   assert.equal(cli(writer,['get','demo']), 'isolated-test');
   await page.keyboard.press('Escape');
@@ -418,7 +461,7 @@ try {
   await reference.press('Enter');
   await button('Unlock').waitFor();
   const unlockWidth = await editor.evaluate((el) => el.offsetWidth);
-  assert.equal(unlockWidth, 580);
+  assert.equal(unlockWidth, 800);
   assert.ok(await editor.locator('input[type=password]').evaluate((el) => el === document.activeElement));
   const master = editor.getByLabel('Master password', { exact: true });
   await button('Forgot password?').click();
@@ -452,6 +495,9 @@ try {
   await button('Reveal').waitFor();
   assert.deepEqual(await page.evaluate(() => window.vaultScreens), ['unlock', 'other', 'unlock', 'detail']);
   assert.equal(await editor.evaluate((el) => el.offsetWidth), unlockWidth);
+  const bounds = await editor.boundingBox();
+  assert.ok(bounds.y + bounds.height / 2 < 350);
+  await capture('detail-wide');
   assert.deepEqual(
     await editor.evaluate((el) => [el, el.parentElement].map((node) => getComputedStyle(node).animationName)),
     ['none', 'none'],

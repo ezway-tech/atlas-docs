@@ -45,9 +45,31 @@ export function headingTree(headings:Heading[],min=1,max=6){
  });}
  return filter(roots);
 }
+// Both the editor and scroll mapping need exactly the same top-level blocks.
+export function visualBlocks(body:string){
+ const blocks:{type:string;start:number;end:number;line:number;endLine:number}[]=[];
+ let closing:RegExp|undefined;
+ for(const node of parser.parse(body).children){
+  const {start,end}=node.position!;
+  const text=body.slice(start.offset,end.offset);
+  const last=blocks.at(-1);
+  if(last&&(closing||(last.type==='table'&&node.type==='html'&&text.startsWith('<!--atlas-table:1 ')))){
+   last.end=end.offset!;
+   last.endLine=end.line;
+   if(closing?.test(text))closing=undefined;
+   continue;
+  }
+  if(node.type==='paragraph'){
+   if(/^:::\S/.test(text)&&!/^:::\s*$/m.test(text))closing=/^:::\s*$/m;
+   if(/^\$\$/.test(text)&&!text.slice(2).includes('$$'))closing=/\$\$/;
+  }
+  blocks.push({type:node.type,start:start.offset!,end:end.offset!,line:start.line,endLine:end.line});
+ }
+ return blocks;
+}
 export function visualRanges(raw:string){
  const {meta,body}=splitMarkdown(raw),offset=meta.split('\n').length-1;
- return parser.parse(body).children.filter(n=>n.type!=='definition').map(n=>({line:(n.position?.start.line||1)+offset,endLine:(n.position?.end.line||1)+offset}));
+ return visualBlocks(body).map(n=>({line:n.line+offset,endLine:n.endLine+offset}));
 }
 // A single range replacement keeps heading changes in one undo step.
 export function headingEdit(raw:string,startLine:number,endLine:number,level:number){

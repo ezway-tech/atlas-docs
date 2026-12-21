@@ -115,7 +115,7 @@ try{
  await page.locator('.right-panel').getByRole('button',{name:'Mở tất cả',exact:true}).click();
  await expect(page.locator('.toc-tree a[href="#shift-handover-note"]')).toBeVisible();
  await page.getByRole('button',{name:'Sửa',exact:true}).click();
- for(const mode of ['Visual','Source','Split','Preview']){
+ for(const mode of ['Visual','Source','Split Source','Split Visual']){
   await page.getByRole('radio',{name:mode,exact:true}).click();
   if(mode==='Visual')await expect(page.locator('.tiptap-content h6')).toHaveText('Shift handover note');
   else if(mode==='Source')await expect(page.locator('.monaco-editor').first()).toBeVisible();
@@ -128,8 +128,8 @@ try{
  await page.screenshot({path:'test-results/little-cafe-embedded.png'});
  await page.locator('article a[href="/docs/menu/latte"]').click();await expect(page).toHaveURL(origin+'/docs/menu/latte');
  await page.goto(origin+'/docs/ordering/overview');await page.getByRole('button',{name:'Sửa',exact:true}).click();
- await expect(page.getByRole('radio',{name:'Visual',exact:true})).toBeDisabled();
- for(const mode of ['Source','Split','Preview']){
+ await expect(page.getByRole('radio',{name:'Visual',exact:true})).toBeEnabled();
+ for(const mode of ['Source','Split Source','Split Visual']){
   await page.getByRole('radio',{name:mode,exact:true}).click();
   if(mode==='Source')await expect(page.locator('.monaco-editor').first()).toBeVisible();
   else await expect(page.locator('.preview .swagger-ui')).toBeVisible();

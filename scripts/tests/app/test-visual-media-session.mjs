@@ -177,6 +177,31 @@ try {
     'saved markdown must keep media links; got:\n' + saved,
   );
 
+  const menuPath = path.join(root, 'docs', 'menu', 'menu.md');
+  const originalMenu = await readFile(menuPath, 'utf8');
+  const expectedMenu = originalMenu.replace('before ordering.', 'before ordering. Updated.');
+  assert.notEqual(originalMenu, expectedMenu);
+  await page.goto(origin+'/docs/menu/menu');
+  await page.getByRole('button',{name:'Edit',exact:true}).click();
+  const mode = name => page.getByRole('radio',{name,exact:true});
+  const paragraph = page.locator('.tiptap-content > p').filter({hasText:'Oat milk is available'});
+  await expect(page.locator('.visual-block table').first()).toBeVisible();
+  await assertMediaImgs(page, '.tiptap-content img[src*="/api/media/"]');
+  await paragraph.click();
+  await expect(page.locator('.tiptap-content')).toBeFocused();
+  assert.ok(await paragraph.evaluate(p=>p.contains(window.getSelection()?.anchorNode)));
+  await page.keyboard.press('End');
+  await page.keyboard.type(' Updated.');
+  await expect(paragraph).toContainText('before ordering. Updated.');
+  await page.getByRole('button',{name:'Undo',exact:true}).click();
+  await expect(paragraph).not.toContainText('Updated.');
+  await page.getByRole('button',{name:'Redo',exact:true}).click();
+  await expect(paragraph).toContainText('Updated.');
+  for (const name of ['Split Visual','Visual','Split Visual']) await mode(name).click();
+  await expect(page.locator('.editor-box .preview')).toContainText('before ordering. Updated.');
+  await page.getByRole('button',{name:'Save',exact:true}).click();
+  await expect(page.locator('.editor-top')).toBeHidden();
+  assert.equal(await readFile(menuPath,'utf8'), expectedMenu);
   await browser.close();
   browser = undefined;
   await stopServer(server);
@@ -240,6 +265,11 @@ try {
   const diskAgain = await readFile(path.join(root, 'docs', 'menu', 'latte.md'), 'utf8');
   assert.ok(!/[?&]rt=/.test(diskAgain));
   assert.ok(!/[?&]lib=/.test(diskAgain));
+  await page2.goto(origin+'/docs/menu/menu');
+  await page2.getByRole('button',{name:'Edit',exact:true}).click();
+  await expect(page2.locator('.tiptap-content > p').filter({hasText:'before ordering. Updated.'})).toBeVisible();
+  await expect(page2.locator('.visual-block table').first()).toBeVisible();
+  assert.equal(await readFile(menuPath,'utf8'),expectedMenu);
 
   console.log('PASS: visual editor media session stamp; markdown stays bare across restart');
 } catch (e) {

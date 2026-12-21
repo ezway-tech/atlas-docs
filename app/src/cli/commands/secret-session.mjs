@@ -6,7 +6,7 @@ import * as fs from 'node:fs/promises';
 import path from 'node:path';
 import { libraryIdentityKey, resolveRegistryDir } from '../../library/user-registry.mjs';
 import { pathIsWithinRoot } from '../../library/paths.mjs';
-import { verifySession } from '../../library/vault.mjs';
+import { backupStatus, verifySession } from '../../library/vault.mjs';
 import { operate, check, failure, success } from './secret-agent.mjs';
 
 const windows = process.platform === 'win32';
@@ -224,7 +224,7 @@ export async function startSession(root, session, permissions, approve, ttl = 90
           });
           if (!closed) {
             if (['add', 'edit', 'delete'].includes(req.op) && !req.dryRun)
-              session.backupFailed = current.backupFailed;
+              Object.assign(session, backupStatus(current));
             touch();
           }
         }

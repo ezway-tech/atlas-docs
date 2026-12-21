@@ -1,6 +1,9 @@
 services:
   atlas-docs:
-    image: ezwaytechvn/atlas-docs:${ATLAS_DOCS_VERSION:-6.7.1}
+    image: &atlas-image ezwaytechvn/atlas-docs:${ATLAS_DOCS_VERSION:-6.7.1}
+    depends_on:
+      vault-setup:
+        condition: service_completed_successfully
     ports:
       - "127.0.0.1:${ATLAS_DOCS_PORT:-17430}:3000"
     environment:
@@ -12,13 +15,52 @@ services:
       ATLAS_DOCS_VAULT_BACKUP_DIR: /vault-backups
       NODE_ENV: production
     volumes:
-      - ${ATLAS_DOCS_VAULT_BACKUP_HOST:-./.atlas-vault-backups}:/vault-backups
+      - atlas-docs-vault-backups:/vault-backups
       - atlas-docs-libraries:/libraries
       - atlas-docs-registry:/atlas-registry
       - atlas-docs-upgrade-backups:/upgrade-backups
     restart: unless-stopped
 
+  vault-setup:
+    image: *atlas-image
+    user: "0:0"
+    network_mode: none
+    volumes:
+      - atlas-docs-vault-backups:/vault-backups
+      - ${ATLAS_DOCS_VAULT_BACKUP_HOST:-./.atlas-vault-backups}:/legacy:ro
+    entrypoint:
+      - node
+      - -e
+      - |
+        const fs = require('node:fs');
+        const dest = '/vault-backups';
+        fs.chownSync(dest, 1000, 1000);
+        fs.chmodSync(dest, 0o700);
+        process.setgroups([]);
+        process.setgid(1000);
+        process.setuid(1000);
+        // Keep imports outside the ten rotating copies. Never replace a previous import.
+        for (const dir of fs.readdirSync('/legacy', { withFileTypes: true })) {
+          if (!dir.isDirectory() || !/^[a-zA-Z0-9_-]+-[a-f0-9]{24}$/.test(dir.name)) continue;
+          const source = '/legacy/' + dir.name;
+          const archive = dest + '/legacy/' + dir.name;
+          fs.mkdirSync(archive, { recursive: true, mode: 0o700 });
+          for (const file of fs.readdirSync(source, { withFileTypes: true })) {
+            if (!file.isFile() || !/^atlas-vault-[0-9]{13}-[a-f0-9]{64}\.backup\.json$/.test(file.name)) continue;
+            const target = archive + '/' + file.name;
+            if (fs.existsSync(target)) continue;
+            const tmp = dest + '/.import-' + require('node:crypto').randomUUID();
+            try {
+              fs.copyFileSync(source + '/' + file.name, tmp, fs.constants.COPYFILE_EXCL);
+              fs.linkSync(tmp, target);
+            } finally {
+              fs.rmSync(tmp, { force: true });
+            }
+          }
+        }
+
 volumes:
+  atlas-docs-vault-backups:
   atlas-docs-libraries:
   atlas-docs-registry:
   atlas-docs-upgrade-backups:

@@ -8,7 +8,7 @@ import { Writable } from 'node:stream';
 import { inspectLibrary } from '../../library/inspect.mjs';
 import * as vault from '../../library/vault.mjs';
 import { parseArgs } from 'node:util';
-import { check, failure, success, run } from './secret-agent.mjs';
+import { backupWarning, check, failure, success, run } from './secret-agent.mjs';
 import { libraryIdentityKey } from '../../library/user-registry.mjs';
 import { requestSession, startSession } from './secret-session.mjs';
 
@@ -237,7 +237,7 @@ async function interactive(args) {
   } finally {
     session.key.fill(0);
     if (session.backupFailed)
-      console.error('Automatic vault backup failed. Export an encrypted backup manually.');
+      console.error(backupWarning(session));
   }
 }
 

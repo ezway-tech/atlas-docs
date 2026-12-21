@@ -7,6 +7,7 @@ import {randomUUID} from 'node:crypto';
 import path from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
 import {setTimeout as delay} from 'node:timers/promises';
+import {configureVaultBackups} from './docker-vault-backups.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const appRoot = path.resolve(here, '..');
@@ -28,6 +29,7 @@ for (const candidate of coreCandidates) {
 if (!core) throw new Error('Atlas Docs core not found for Docker entrypoint');
 
 if (process.env.DATA_DIR || process.env.ATLAS_LIBRARY_MODE === 'fixed') throw Error('Atlas Docs 6 uses Projects. Remove DATA_DIR / ATLAS_LIBRARY_MODE=fixed. Mount existing data under /libraries/<project> and open it from Projects. No data was changed.');
+await configureVaultBackups();
 const port = process.env.PORT || '3000';
 const host = process.env.HOSTNAME || '0.0.0.0';
 

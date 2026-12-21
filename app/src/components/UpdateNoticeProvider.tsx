@@ -2,6 +2,7 @@
 
 import {createContext,useCallback,useContext,useEffect,useMemo,useRef,useState,type MutableRefObject,type ReactNode} from 'react';
 import {Download,ExternalLink,X} from 'lucide-react';
+import {Select} from './ui/select';
 import {Button} from './ui/controls';
 import {Dialog,ConfirmDialog} from './ui/dialog';
 import {Tooltip} from './Tooltip';
@@ -17,6 +18,7 @@ export type UpdateStatus={
   updateAvailable:boolean;
   canAutoUpdate:boolean;
   status:string;
+  method?:string;
   command?:string;
   guide?:string;
   nodeRequirement?:string;
@@ -49,6 +51,60 @@ export function useUpdateNoticeOptional(){
   return useContext(UpdateNoticeContext);
 }
 
+function UpdateCommand({value}:{value:string}){
+  const {t}=useLocale();
+  const [feedback,setFeedback]=useState('');
+  useEffect(()=>{
+    if(!feedback)return;
+    const timer=setTimeout(()=>setFeedback(''),2000);
+    return ()=>clearTimeout(timer);
+  },[feedback]);
+  async function copy(){
+    try{await navigator.clipboard.writeText(value);setFeedback('copied');}
+    catch{setFeedback('error');}
+  }
+  return <div className="help-update-command">
+    <code>{value}</code>
+    <Button variant="ghost" onClick={copy}>{feedback==='copied'?t('common.copied'):t('common.copy')}</Button>
+    {feedback==='error'&&<span role="alert">{t('help.update.copyFailed')}</span>}
+  </div>;
+}
+
+function ManualUpdate({status}:{status:UpdateStatus}){
+  const {t}=useLocale();
+  const [file,setFile]=useState('default');
+  const version=status.latestVersion||'';
+  const docker=status.method==='docker';
+  const fromSource=file==='source';
+  const command=fromSource?'docker compose up -d --build':
+    'docker compose '+(file==='hub'?'-f docker-compose.hub.yml ':'')+'up -d --pull always';
+  const npmMethod=status.method==='npm-global'?'global':status.method==='npm-package'?'package':
+    status.method==='project'?'project':status.method==='npx'?'npx':null;
+  const npmCommand=status.command||(npmMethod==='project'?'npm install atlas-docs@'+version:
+    npmMethod==='package'?'npm install -g atlas-docs@'+version:null);
+  return <div className="help-update-manual">
+    <p>{t('help.update.manual')} <a href={status.guide||'/help/npm#updates'} target="_blank" rel="noopener noreferrer">{t('help.update.instructions')}</a></p>
+    {docker?<>
+      <p>{t('help.update.dockerFolder')}</p>
+      <Select label={t('help.update.dockerFile')} value={file} onValueChange={setFile} options={[
+        {value:'default',label:t('help.update.dockerDefault')},
+        {value:'hub',label:'docker-compose.hub.yml'},
+        {value:'source',label:t('help.update.dockerSource')},
+      ]}/>
+      {!fromSource&&<>
+        <p>{t('help.update.dockerPin',{version})}</p>
+        <UpdateCommand value={'ATLAS_DOCS_VERSION='+version}/>
+      </>}
+      <p>{fromSource?t('help.update.dockerBuild',{version}):t('help.update.dockerRun')}</p>
+      <UpdateCommand key={file} value={command}/>
+    </>:<>
+      {status.nodeRequirement&&<p>{t('help.update.node',{version:status.nodeRequirement})}</p>}
+      {npmMethod&&npmCommand&&<p>{t('help.update.'+npmMethod)}</p>}
+      {npmCommand&&<UpdateCommand value={npmCommand}/>}
+    </>}
+  </div>;
+}
+
 function VersionDialogs({
   status,setStatus,open,setOpen,dirtyRef,noticeActive,skipped,setSkipped,
 }:{
@@ -62,12 +118,11 @@ function VersionDialogs({
   setSkipped:(v:string|null)=>void;
 }){
   const {t}=useLocale();
-  const [confirm,setConfirm]=useState(false),[checking,setChecking]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(''),[copied,setCopied]=useState(false),[phase,setPhase]=useState('');
+  const [confirm,setConfirm]=useState(false),[checking,setChecking]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(''),[failed,setFailed]=useState(false),[phase,setPhase]=useState('');
   const running=useRef(false),alive=useRef(true);
   useEffect(()=>{alive.current=true;return()=>{alive.current=false;};},[]);
 
-  const check=async()=>{setChecking(true);setError('');try{setStatus(await readStatus(true));}catch{setError(t('help.update.unavailable'));}finally{setChecking(false);}};
-  const copy=async(value:string)=>{try{await navigator.clipboard.writeText(value);setCopied(true);setTimeout(()=>setCopied(false),1500);}catch{setError(t('help.update.copyFailed'));}};
+  const check=async()=>{setChecking(true);setFailed(false);setError('');try{setStatus(await readStatus(true));}catch{setError(t('help.update.unavailable'));}finally{setChecking(false);}};
   const skip=()=>{
     if(!status?.latestVersion)return;
     writeSkippedUpdate(status.latestVersion);
@@ -77,7 +132,7 @@ function VersionDialogs({
     setConfirm(false);
     if(dirtyRef.current){setError(t('help.update.dirty'));return;}
     if(running.current)return;
-    running.current=true;setBusy(true);setError('');setPhase('checking');
+    setFailed(false);running.current=true;setBusy(true);setError('');setPhase('checking');
     try{
       const response=await fetch('/api/update',{method:'POST',headers:{'X-Atlas-Update':'1'}});
       const data=await response.json();
@@ -96,7 +151,7 @@ function VersionDialogs({
         if(next.operation.phase==='succeeded'){window.location.reload();return;}
       }
       throw Error(t('help.update.timeout'));
-    }catch(e){if(alive.current)setError((e as Error).message);}
+    }catch(e){if(alive.current){setFailed(true);setError((e as Error).message);}}
     finally{running.current=false;if(alive.current)setBusy(false);}
   };
 
@@ -117,12 +172,15 @@ function VersionDialogs({
       {!status?.development&&<>
         <p>{t('help.update.dataNote')}</p>
         {status?.updateAvailable&&<p><a className="help-update-whats-new" href={PRODUCT_CHANGELOG} target="_blank" rel="noopener noreferrer">{t('help.update.whatsNew',{version:status.latestVersion||''})} <ExternalLink size={14} aria-hidden="true"/></a></p>}
-        {status?.updateAvailable&&!status.canAutoUpdate&&<p>{t('help.update.manual')} <a href={status.guide||'/help/npm#updates'} target="_blank" rel="noopener noreferrer">{t('help.update.instructions')}</a>{status.nodeRequirement&&<> · {t('help.update.node',{version:status.nodeRequirement})}</>}</p>}
-        {status?.command&&!status.canAutoUpdate&&status.updateAvailable&&<div className="help-update-command"><code>{status.command}</code><Button variant="ghost" onClick={()=>void copy(status.command!)}>{copied?t('common.copied'):t('common.copy')}</Button></div>}
       </>}
       {busy&&<p role="status">{t('help.update.progress')} {t('help.update.phase.'+phase)}</p>}
       {error&&<p role="alert" className="help-update-error">{error}</p>}
-      {error&&status?.operation?.recoveryCommand&&<div className="help-update-command"><code>{status.operation.recoveryCommand}</code><Button variant="ghost" onClick={()=>void copy(status.operation!.recoveryCommand!)}>{t('common.copy')}</Button></div>}
+      {!busy&&status?.updateAvailable&&(!status.canAutoUpdate||failed||status.operation?.phase==='error')&&
+        <ManualUpdate key={status.method+':'+status.latestVersion} status={status}/>}
+      {!busy&&status?.operation?.phase==='error'&&status.operation.recoveryCommand&&<>
+        <p>{t('help.update.restore')}</p>
+        <UpdateCommand value={status.operation.recoveryCommand}/>
+      </>}
       <div className="modal-actions">
         {!status?.development&&<Button variant="ghost" disabled={checking||busy} onClick={()=>void check()}>{t('help.update.check')}</Button>}
         {status?.updateAvailable&&noticeActive&&<Button variant="ghost" disabled={checking||busy} onClick={skip}>{t('help.update.skip')}</Button>}

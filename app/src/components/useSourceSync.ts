@@ -43,6 +43,8 @@ export function useSourceSync(
   const clear = useRef(() => {});
   const offset = markdown ? splitMarkdown(raw).meta.split('\n').length - 1 : 0;
   const split = mode === 'split';
+  const visualSplit = mode === 'visual-split';
+  const visualPane = () => visualSplit ? area.current?.querySelector<HTMLElement>('.tiptap-content') : null;
   const root = () =>
     mode === 'read' ? reader.current : area.current?.querySelector<HTMLElement>('.preview');
   const source = () => ((mode === 'source' || split) && editor?.getModel() ? editor : null);
@@ -74,6 +76,11 @@ export function useSourceSync(
       pane = root();
     const hit = pane && closestBlock(pane, line - offset);
     remember(line, column, hit || undefined);
+    if (visualSplit && from !== 'source') {
+      const index = visualRanges(raw).findLastIndex(range => range.line <= line);
+      visual.current?.jumpToBlock(Math.max(0, index));
+      ignored.current.source = visualPane()?.scrollTop ?? -1;
+    }
     clearTimeout(timer.current);
     clear.current();
     if (hit && pane) {
@@ -150,13 +157,17 @@ export function useSourceSync(
     let id = 0,
       tries = 0;
     const restore = () => {
-      if (mode === 'visual') {
+      if (mode === 'visual' || visualSplit) {
         if (!visual.current && tries++ < 90) {
           id = requestAnimationFrame(restore);
           return;
         }
         const index = visualRanges(now.current.raw).findLastIndex((r) => r.line <= pos.line);
         visual.current?.jumpToBlock(Math.max(0, index));
+        if (visualSplit) {
+          ignored.current.source = visualPane()?.scrollTop ?? -1;
+          now.current.move(pos.line, pos.column, false, 'source');
+        }
       } else {
         const matches = pos.block
           ? Array.from(root()?.querySelectorAll<HTMLElement>('[data-block]') || []).filter(
@@ -179,7 +190,7 @@ export function useSourceSync(
     [docId, mode],
   );
   useEffect(() => {
-    if (mode !== 'visual') return;
+    if (mode !== 'visual' && !visualSplit) return;
     const box = area.current;
     let cached = '',
       ranges: ReturnType<typeof visualRanges> = [];
@@ -202,24 +213,36 @@ export function useSourceSync(
   useEffect(() => {
     const pane = root(),
       ed = source();
+    const box = area.current;
     let frame = 0,
       anchors: number[][] | null = null;
     let reading: HTMLElement[] | null = null;
     function measure() {
-      if (!pane || !ed) return [];
+      const left = visualPane();
+      if (!pane || (!ed && !left)) return [];
       const maxY = pane.scrollHeight - pane.clientHeight,
-        maxX = ed.getScrollHeight() - ed.getLayoutInfo().height;
+        maxX = left ? left.scrollHeight-left.clientHeight : ed!.getScrollHeight() - ed!.getLayoutInfo().height;
       if (maxX <= 0 || maxY <= 0) return [];
       const points = [[0, 0]],
         top = pane.getBoundingClientRect().top - pane.scrollTop;
+      const visualTops = new Map<number,number>();
+      if (left) {
+        const origin = left.getBoundingClientRect().top - left.scrollTop;
+        visualRanges(now.current.raw).forEach((range,index)=>{
+          const child = left.children[index];
+          if (child) visualTops.set(range.line, child.getBoundingClientRect().top-origin);
+        });
+      }
       for (const el of pane.querySelectorAll<HTMLElement>('[data-source-line]')) {
         if (
           el.closest('.sql-canvas,.diagram') ||
           (el.closest('.source-embed') && !el.matches('.source-embed'))
         )
           continue;
-        const x = ed.getTopForLineNumber(lineOf(el) + now.current.offset),
+        const line = lineOf(el) + now.current.offset;
+        const x = left ? visualTops.get(line) : ed!.getTopForLineNumber(line),
           y = el.getBoundingClientRect().top - top;
+        if (x === undefined) continue;
         const prev = points[points.length - 1];
         if (x > prev[0] && y > prev[1] && x < maxX && y < maxY) points.push([x, y]);
       }
@@ -235,8 +258,19 @@ export function useSourceSync(
     if (pane) resize.observe(pane);
     const mutation = new MutationObserver(invalidate);
     if (pane) mutation.observe(pane, { childList: true, subtree: true, characterData: true });
+    // Editors scroll the caret into view while typing. That is not a request
+    // to reposition the other pane. Explicit scrolling takes priority.
+    let typingUntil = 0;
+    function typing() {
+      cancelAnimationFrame(frame);
+      typingUntil = performance.now()+400;
+      invalidate();
+    }
+    function userScroll() { typingUntil = 0; }
     function sync(side: 'source' | 'preview') {
-      const value = side === 'source' ? ed?.getScrollTop() : pane?.scrollTop;
+      if (side === 'source' && performance.now()<typingUntil) return;
+      const left = visualPane();
+      const value = side === 'source' ? left?.scrollTop ?? ed?.getScrollTop() : pane?.scrollTop;
       if (value === undefined || value === ignored.current[side]) return;
       ignored.current[side] = -1;
       cancelAnimationFrame(frame);
@@ -258,13 +292,16 @@ export function useSourceSync(
           const el = reading[Math.max(0, lo - 1)];
           if (el) now.current.remember(lineOf(el) + now.current.offset, 1, el);
         } else if (ed) now.current.remember(ed.getVisibleRanges()[0]?.startLineNumber || 1);
-        if (!split || !now.current.enabled || !ed?.getModel() || !pane) return;
+        if (!now.current.enabled || !pane || !(left || (split && ed?.getModel()))) return;
         anchors ??= measure();
         if (!anchors.length) return;
         if (side === 'source') {
           pane.scrollTop = interpolate(anchors, value, 0);
           ignored.current.preview = pane.scrollTop;
-        } else {
+        } else if (left) {
+          left.scrollTop = interpolate(anchors,value,1);
+          ignored.current.source = left.scrollTop;
+        } else if (ed) {
           writing.current = true;
           ed.setScrollTop(interpolate(anchors, value, 1), 1);
           ignored.current.source = ed.getScrollTop();
@@ -285,17 +322,22 @@ export function useSourceSync(
       cancelAnimationFrame(frame);
       ignored.current.preview = pane?.scrollTop ?? -1;
       const n = lineOf(el) + now.current.offset;
-      if (split) now.current.move(n, 1, true, 'preview');
+      if (split || visualSplit) now.current.move(n, 1, true, 'preview');
       else now.current.remember(n, 1, el);
     }
     const scroll = () => sync('preview');
+    const visualScroll = (e: Event) => { if (e.target === visualPane()) sync('source'); };
+    if (visualSplit) box?.addEventListener('scroll', visualScroll, true);
+    box?.addEventListener('beforeinput', typing, true);
+    box?.addEventListener('wheel', userScroll, true);
+    box?.addEventListener('pointerdown', userScroll, true);
     pane?.addEventListener('scroll', scroll);
     pane?.addEventListener('click', click);
     const subs = ed
       ? [
           ed.onDidContentSizeChange(invalidate),
           ed.onDidLayoutChange(invalidate),
-          ed.onDidChangeModelContent(invalidate),
+          ed.onDidChangeModelContent(typing),
           ed.onDidScrollChange((e) => {
             if (e.scrollTopChanged && !writing.current) sync('source');
           }),
@@ -321,6 +363,10 @@ export function useSourceSync(
       cancelAnimationFrame(frame);
       resize.disconnect();
       mutation.disconnect();
+      box?.removeEventListener('scroll', visualScroll, true);
+      box?.removeEventListener('beforeinput', typing, true);
+      box?.removeEventListener('wheel', userScroll, true);
+      box?.removeEventListener('pointerdown', userScroll, true);
       pane?.removeEventListener('scroll', scroll);
       pane?.removeEventListener('click', click);
       subs.forEach((s) => s.dispose());

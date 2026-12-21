@@ -37,15 +37,16 @@ COPY --from=build /app/public ./public
 COPY --from=build /scripts/setup/bootstrap.mjs ./scripts/bootstrap.mjs
 COPY --from=build /scripts/setup/seed-demo.mjs ./scripts/seed-demo.mjs
 COPY --from=build /scripts/setup/docker-entrypoint.mjs ./scripts/docker-entrypoint.mjs
+COPY --from=build /scripts/setup/docker-vault-backups.mjs ./scripts/docker-vault-backups.mjs
 COPY --from=build /core ./core
 COPY --from=build /app/src/cli/commands/secret*.mjs ./cli/commands/
-RUN ln -s /app/core /app/library && printf '%s\n' '#!/usr/bin/env node' 'if(process.argv[2]!=="secret")throw Error("Use atlas-docs secret --help");' 'import("/app/cli/commands/secret.mjs").then(m=>m.runSecret(process.argv.slice(3))).catch(e=>{console.error(e.message);process.exitCode=1})' > /usr/local/bin/atlas-docs && chmod +x /usr/local/bin/atlas-docs
+RUN ln -s /app/core /app/library && printf '%s\n' '#!/usr/bin/env node' 'if(process.argv[2]!=="secret")throw Error("Use atlas-docs secret --help");' 'import("/app/scripts/docker-vault-backups.mjs").then(m=>m.configureVaultBackups({migrate:false})).then(()=>import("/app/cli/commands/secret.mjs")).then(m=>m.runSecret(process.argv.slice(3))).catch(e=>{console.error(e.message);process.exitCode=1})' > /usr/local/bin/atlas-docs && chmod +x /usr/local/bin/atlas-docs
 COPY --from=build /agent-kit ./agent-kit
 COPY examples/little-cafe /examples/little-cafe
 # IPC graceful stop: app drain hook preferred; fallback exit if hook never loaded.
 RUN node -e "const fs=require('fs');const p='server.js';const s=fs.readFileSync(p,'utf8');if(!s.includes('atlas:shutdown'))fs.writeFileSync(p,\"if(process.send){process.on('disconnect',()=>process.exit(0));process.on('message',m=>{if(m==='atlas:shutdown')setTimeout(()=>process.exit(1),10000).unref?.();})}\\n\"+s);"
-RUN mkdir -p /upgrade-backups /libraries /atlas-registry \
-  && chown -R node:node /upgrade-backups /libraries /atlas-registry /app /examples/little-cafe
+RUN mkdir -p /vault-backups /upgrade-backups /libraries /atlas-registry \
+  && chown -R node:node /vault-backups /upgrade-backups /libraries /atlas-registry /app /examples/little-cafe
 USER node
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \

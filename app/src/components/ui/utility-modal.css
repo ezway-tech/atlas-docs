@@ -19,6 +19,13 @@
 .ui-dialog-overlay > .modal.utility-modal.utility-compact {
   --utility-width: 580px;
 }
+@media (min-width:701px) and (min-height:560px) {
+  .ui-dialog-overlay.vault-overlay > .modal.utility-modal:is(.vault-unlock,.vault-detail) {
+    --utility-width: 800px;
+    margin-bottom: 8dvh;
+    max-height: calc(92dvh - var(--utility-gutter));
+  }
+}
 .ui-dialog-overlay > .modal.utility-modal.utility-tabbed {
   display: flex;
   flex-direction: column;
