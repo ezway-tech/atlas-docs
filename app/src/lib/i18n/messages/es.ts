@@ -22,6 +22,7 @@ const messages:Messages={
  "maintenance.none":"Papelera vacía.",
  "maintenance.draft":"Guarda el borrador primero.",
  "maintenance.recent":"Protección durante 24 horas tras subir o al editar borradores.",
+ "maintenance.metadata":"Referencias de db.json para revisar (sin cambios al analizar)",
  "maintenance.broken":"Revisar enlaces y tamaños",
  "maintenance.duplicates":"Adjuntos idénticos",
  "maintenance.empty":"Carpetas vacías",

@@ -17,7 +17,7 @@ import {atlasJson} from '@/lib/atlas-client';
 type Group={bytes:number;files:number};
 type Stats={scannedAt:string;totalBytes:number;totalFiles:number;complete:boolean;documents:Group;history:Group;historyMeta:Group;observed:Group;attachments:Group;database:Group;unusual:{path:string;bytes:number}[];errors:{path:string;message:string}[];warnings:{level:'warn'|'block';key:string;params:Record<string,string|number>}[]};
 type Candidate={id:string;kind:'asset'|'temp';group:'history'|'unreferenced'|'temp';size:number;reason:string;filename?:string;recent?:boolean};
-type Scan={largest:{name:string;size:number}[];duplicates:string[][];broken:string[];empty:string[];scannedAt:string;uncertain:boolean;candidates:Candidate[];orphans:{name:string;bytes:number}[];missing:{id:string;filename:string}[]};
+type Scan={metadata:string[];largest:{name:string;size:number}[];duplicates:string[][];broken:string[];empty:string[];scannedAt:string;uncertain:boolean;candidates:Candidate[];orphans:{name:string;bytes:number}[];missing:{id:string;filename:string}[]};
 type Usage={folders:{title:string}[];docs:{title:string}[];comments:{docId:string}[];history:{docId:string;version:string}[];uncertain:boolean};
 type HistoryRow={remove:number;removeBytes:number;overBytes:number};
 type CleanupResult={deleted:string[];skipped:{id:string;reason:string}[];failed:{id:string;error:string}[];freedBytes:number};
@@ -219,7 +219,7 @@ export default function StorageDialog({onClose,draft,onRestored}:{onClose:()=>vo
      {draft&&<p role="alert">{t('maintenance.draft')}</p>}
      {scan.candidates.some(row=>row.recent)&&<p className="storage-meta">{t('maintenance.recent')}</p>}
      <div className="scan-findings">{[
-      ['maintenance.broken',scan.broken],['maintenance.duplicates',scan.duplicates.map(group=>group.join(' · '))],
+      ['maintenance.metadata',scan.metadata],['maintenance.broken',scan.broken],['maintenance.duplicates',scan.duplicates.map(group=>group.join(' · '))],
       ['maintenance.empty',scan.empty],['maintenance.largest',scan.largest.map(item=>item.name+' · '+formatBytes(item.size))]
      ].map(([key,rows])=>Array.isArray(rows)&&!!rows.length&&<Collapsible className="scan-group" key={String(key)} summary={<>{t(String(key))}<span className="scan-count">{rows.length}</span></>}><ul className="storage-list">{rows.map((row,i)=><li key={i}>{row}</li>)}</ul></Collapsible>)}</div>
      {scan.uncertain&&<p className="storage-warn" role="alert">{t('storage.scan.uncertain')}</p>}

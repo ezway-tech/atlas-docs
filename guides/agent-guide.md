@@ -50,7 +50,7 @@ An Atlas Docs library is a complete data directory, not just a tree of Markdown 
 <library>/
   db.json                   # Required; Atlas creates and manages this file
   uploads/                  # Atlas-managed attachment bytes
-  history/                  # Atlas-managed revisions and observed copies
+  history/                  # Atlas-managed revisions and legacy observed copies
   docs/                     # Agent-authored content
     overview/
       getting-started.md

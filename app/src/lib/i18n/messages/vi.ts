@@ -22,6 +22,7 @@ const messages:Messages={
  "maintenance.none":"Thùng rác trống.",
  "maintenance.draft":"Hãy lưu bản nháp trước.",
  "maintenance.recent":"Bảo vệ tệp mới tải lên trong 24 giờ và tệp trong bản nháp đang sửa.",
+ "maintenance.metadata":"Tham chiếu trong db.json cần kiểm tra (giữ nguyên khi quét)",
  "maintenance.broken":"Kiểm tra liên kết và kích thước tệp",
  "maintenance.duplicates":"Tệp đính kèm trùng nội dung",
  "maintenance.empty":"Thư mục trống",

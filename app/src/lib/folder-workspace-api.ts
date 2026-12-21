@@ -1,3 +1,4 @@
+import {detachNode} from './database-references';
 import {jsonRename} from '@/lib/document-label';
 import {viewerFor} from './viewer-registry';
 import {projectIgnore} from '../library/project-ignore.mjs';
@@ -134,7 +135,7 @@ export async function folderWorkspaceRequest(root:string,readOnly:boolean,seg:st
     if(method==='DELETE'){
       if((await document(id)).artifact)return response({error:'Preview only.'},405);
       await unlink(path.join(root,filePath(id)));
-      await writeDB(db=>{if(db.docTitles)delete db.docTitles[id];db.settings.pinnedFolders=db.settings.pinnedFolders.filter(key=>key!=='doc:'+id);for(const list of Object.values(db.navigationOrder)){const i=list.indexOf('doc:'+id);if(i>=0)list.splice(i,1);}});
+      await writeDB(db=>{if(db.docTitles)delete db.docTitles[id];detachNode(db,'doc',id);});
       return response({ok:true});
     }
     if(method==='PUT'){

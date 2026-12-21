@@ -195,7 +195,7 @@ Verify https://hub.docker.com/r/ezwaytechvn/atlas-docs shows the new Overview an
 
 ## Where data lives
 
-The library is the selected project folder shown in Projects. It holds `db.json`, `docs/`, `uploads/`, and `history/`. `history/<doc-id>/<timestamp>_<uuid>.md` is one revision; the matching `.json` file is its metadata. `history/observed/` is a copy of current document content written on save. Nothing reads that copy, and version cleanup does not delete it.
+The library is the selected project folder shown in Projects. It holds `db.json`, `docs/`, `uploads/`, and `history/`. `history/<doc-id>/<timestamp>_<uuid>.md` is one revision; the matching `.json` file is its metadata. `history/observed/` contains legacy copies created on save. New saves no longer create these copies. Atlas keeps existing copies during upgrades.
 
 ## History
 
@@ -221,13 +221,13 @@ If import stops after it has started replacing files, the next open reads `.impo
 
 **Utilities → Storage & cleanup** shows the library total, then documents, history, and attachments. History metadata, `history/observed`, and `db.json` stay in the technical details. Temporary files, dotfiles, and other paths outside those groups are listed separately and are not part of the backup total. Symbolic links are recorded and not followed. A directory that cannot be read is an error, not zero bytes. The screen also shows the active backup limits, an upper estimate of ZIP size (backup bytes plus 128 bytes per data file), a warning at 80% of a finite limit, and a block when the library is over the current backup limit. Use **Refresh** to bypass the short cache.
 
-Scan checks documents, retained revisions, comments and folder covers. It reports missing uploads, orphan files, duplicate attachment content, empty folders, possible broken links and large files. Results are suggestions. Review each item before moving it to Trash. The server checks again and protects history references, uploads less than 24 hours old and active draft references reported by open editors. Save all drafts first because disconnected clients cannot report changes.
+Scan checks documents, retained revisions, comments, dictionary entries, folder covers and recoverable documents in Trash. It also reports duplicate identifiers and unresolved references in db.json. A missing target may be in Trash or temporarily unavailable. Scanning makes no changes. On the next metadata write Atlas removes repeated pins, repeated hidden folder entries and redundant navigation positions, keeping the displayed order. It leaves unknown fields and unresolved references in place. It reports missing uploads, orphan files, duplicate attachment content, empty folders, possible broken links and large files. Results are suggestions. Review each item before moving it to Trash. The server checks again and protects history references, uploads less than 24 hours old and active draft references reported by open editors. Save all drafts first because disconnected clients cannot report changes.
 
 In traditional libraries, deleted documents, empty folders, attachments and cleaned temporary files stay in Trash for 30 days. Restore parent folders first. A name conflict blocks restore. Disk space is reclaimed on a maintenance check after expiration. Comments deleted separately and automatic revision pruning do not use Trash.
 
 ### Limits that remain
 
-The browser download reads the finished ZIP into a blob, so the browser holds the compressed archive. The upload is a raw body, but the Next.js server may still buffer that body before the app writes it to disk. New exports are stored in 64 KiB chunks. An older ZIP that uses deflate can still allocate one entry's output in a single buffer while it is inflated. `history/observed` is still written and is not removed.
+The browser download reads the finished ZIP into a blob, so the browser holds the compressed archive. The upload is a raw body, but the Next.js server may still buffer that body before the app writes it to disk. New exports are stored in 64 KiB chunks. An older ZIP that uses deflate can still allocate one entry's output in a single buffer while it is inflated. `history/observed` is included if present.
 
 Existing local data is preserved when it stops being tracked by Git. Older commits are not rewritten. Back up your data before updating an older checkout; Git updates that remove previously tracked files may remove unchanged copies in other checkouts.
 

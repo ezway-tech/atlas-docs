@@ -71,13 +71,13 @@ Each child runtime receives the selected project root as internal `DATA_DIR`. Pu
 | `docs/` | User Markdown, YAML, SQL, and JSON files, grouped in folders |
 | `db.json` | `schemaVersion`, assets, folders, comments, navigation order, and settings |
 | `uploads/` | Attachment bytes referenced by asset IDs |
-| `history/` | Revision content and metadata; also the observed-content copies |
+| `history/` | Revision content and metadata; legacy observed-content copies, if present |
 
 ## Request and save flow
 
 1. The workspace requests documents, folders, settings, and other library data through `/api/` routes.
 2. The API validates inputs and delegates to storage or feature modules. Viewers render the resulting document according to its format.
-3. Saving changed content through the app captures the previous content as a revision, writes the replacement through a temporary file, updates the observed copy, applies history limits, and invalidates the catalog entry. Saving identical content creates no revision.
+3. Saving changed content through the app captures the previous content as a revision, writes the replacement through a temporary file, applies history limits, and invalidates the catalog entry. Saving identical content creates no revision.
 4. Direct filesystem edits are found by later scans but bypass revision creation and server write coordination. Reload the browser to request fresh data.
 
 Metadata writes also use in-process queues inside one server. Cross-process exclusivity for open/migrate is the file lock above.

@@ -70,6 +70,15 @@ try{
 
  await store.createFolder('','Notes',null);
  await store.createDoc('notes','Hello');
+ // Old copies can differ from the current document. Keep them byte for byte.
+ const observed=path.join(root,'history','observed','notes','hello.md');
+ await mkdir(path.dirname(observed),{recursive:true});
+ await writeFile(observed,'older content\r\n');
+ await store.writeDB(data=>{
+  data.settings.pinnedFolders=['doc:notes/hello','doc:notes/hello'];
+  data.docTitles={'notes/offline':'Preserved'};
+  data.extensionData={legacy:[1,2,3]};
+ });
  await store.saveDoc('notes/hello','---\ntitle: "Hello"\n---\n\n# Hello\n');
  // Office and XMind are nested ZIP containers. Their internal names are opaque upload bytes.
  const demo=path.resolve(app,'../examples/little-cafe');
@@ -95,6 +104,11 @@ try{
  await exported.cleanup();
  const imported=childImport(other,zipCopy,huge);
  assert.equal(imported.ok,true);
+ assert.equal(await readFile(observed,'utf8'),'older content\r\n');
+ const restored=JSON.parse(await readFile(path.join(other,'db.json'),'utf8'));
+ assert.deepEqual(restored.settings.pinnedFolders,['doc:notes/hello']);
+ assert.equal(restored.docTitles['notes/offline'],'Preserved');
+ assert.deepEqual(restored.extensionData,{legacy:[1,2,3]});
  assert.deepEqual(await snapshot(other),await snapshot(root));
  const opened=unzipSync(await readFile(zipCopy));
  assert.equal(Object.keys(opened).filter(name=>name.endsWith('/')).length,0);

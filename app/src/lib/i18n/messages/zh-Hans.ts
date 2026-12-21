@@ -22,6 +22,7 @@ const messages:Messages={
  "maintenance.none":"回收站为空。",
  "maintenance.draft":"请先保存草稿。",
  "maintenance.recent":"上传后 24 小时内或编辑草稿时受保护。",
+ "maintenance.metadata":"需要检查的 db.json 引用（扫描不会修改数据）",
  "maintenance.broken":"检查链接和文件大小",
  "maintenance.duplicates":"重复附件",
  "maintenance.empty":"空文件夹",

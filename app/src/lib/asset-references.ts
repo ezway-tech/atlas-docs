@@ -1,4 +1,5 @@
-import {trashTemp,trashAsset} from './trash';
+import {trashTemp,trashAsset,visitTrashReferences} from './trash';
+import {auditReferences} from './database-references';
 import {lstat,readdir,readFile} from 'node:fs/promises';
 import {projectIgnore} from '../library/project-ignore.mjs';
 import path from 'node:path';
@@ -14,7 +15,7 @@ const READS=8;
 
 export type MediaUsage={folders:{path:string;title:string}[];docs:{id:string;title:string}[];comments:{id:string;docId:string}[];history:{docId:string;version:string}[];uncertain:boolean};
 export type CleanupCandidate={id:string;kind:'asset'|'temp';group:'history'|'unreferenced'|'temp';size:number;mtimeMs:number;reason:string;filename?:string;recent?:boolean};
-export type CleanupReport={duplicates:string[][];empty:string[];broken:string[];largest:{name:string;size:number}[];scannedAt:string;uncertain:boolean;candidates:CleanupCandidate[];orphans:{name:string;bytes:number}[];missing:{id:string;filename:string}[]};
+export type CleanupReport={metadata:string[];duplicates:string[][];empty:string[];broken:string[];largest:{name:string;size:number}[];scannedAt:string;uncertain:boolean;candidates:CleanupCandidate[];orphans:{name:string;bytes:number}[];missing:{id:string;filename:string}[]};
 
 type Found={current:Set<string>;history:Map<string,{docId:string;version:string}[]>;uncertain:boolean};
 
@@ -52,7 +53,14 @@ export async function collectReferences():Promise<Found>{
  const found:Found={current:new Set(),history:new Map(),uncertain:false};
  const [lib,db]=await Promise.all([readLibrary(),readDB()]);
  for(const doc of lib.docs)note(doc.raw||doc.content||'',found,id=>found.current.add(id));
- for(const comment of db.comments)note(comment.content||'',found,id=>found.current.add(id));
+ const protect=(id:string)=>found.current.add(id.toLowerCase());
+ const scanText=(value:string)=>note(value,found,protect);
+ for(const comment of db.comments){scanText(comment.content);if(comment.quote)scanText(comment.quote);}
+ for(const term of db.terms??[]){scanText(term.definition);if(term.example)scanText(term.example);}
+ // Ambiguous IDs or shared files make removing one record unsafe.
+ if(new Set(db.assets.map(a=>a.id.toLowerCase())).size!==db.assets.length||
+    new Set(db.assets.map(a=>a.storedName.toLowerCase())).size!==db.assets.length)found.uncertain=true;
+ try{await visitTrashReferences(scanText,protect);}catch{found.uncertain=true;}
  for(const folder of db.folders)if(folder.imageId)found.current.add(folder.imageId.toLowerCase());
  let failed=false;
  const rules=await projectIgnore(ROOT);
@@ -111,7 +119,9 @@ async function diagnostics(found:Found){
   }
  }
  const empty:string[]=[];
- for(const f of await listFolders()){
+ const folders=await listFolders();
+ const metadata=auditReferences(db,ids,new Set(folders.map(f=>f.path)),!lib.skipped&&!found.uncertain);
+ for(const f of folders){
   const dir=path.join(docsRoot,f.path);
   if(!(await lstat(dir)).isSymbolicLink()&&!(await readdir(dir)).length)empty.push(f.path);
  }
@@ -133,7 +143,7 @@ async function diagnostics(found:Found){
    names.push(a.filename);groups.set(key,names);
   }catch{found.uncertain=true;}
  }
- return {largest:largest.sort((a,b)=>b.size-a.size).slice(0,10),empty,broken,duplicates:[...groups.values()].filter(names=>names.length>1)};
+ return {metadata,largest:largest.sort((a,b)=>b.size-a.size).slice(0,10),empty,broken,duplicates:[...groups.values()].filter(names=>names.length>1)};
 }
 
 export async function scanCleanup():Promise<CleanupReport>{

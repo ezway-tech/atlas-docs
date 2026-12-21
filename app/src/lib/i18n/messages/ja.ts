@@ -22,6 +22,7 @@ const messages:Messages={
  "maintenance.none":"ごみ箱は空です。",
  "maintenance.draft":"先に下書きを保存してください。",
  "maintenance.recent":"アップロード後24時間と下書き編集中は保護されます。",
+ "maintenance.metadata":"確認が必要な db.json の参照（スキャンでは変更しません）",
  "maintenance.broken":"リンクとサイズを確認",
  "maintenance.duplicates":"同一の添付ファイル",
  "maintenance.empty":"空フォルダー",

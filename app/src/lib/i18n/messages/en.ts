@@ -22,6 +22,7 @@ const messages:Messages={
  "maintenance.none":"Trash is empty.",
  "maintenance.draft":"Save your draft first.",
  "maintenance.recent":"Protected for 24 hours after upload or while editing a draft.",
+ "maintenance.metadata":"db.json references to review (scan makes no changes)",
  "maintenance.broken":"Check links and file sizes",
  "maintenance.duplicates":"Identical attachments",
  "maintenance.empty":"Empty folders",

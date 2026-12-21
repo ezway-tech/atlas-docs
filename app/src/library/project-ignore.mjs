@@ -19,7 +19,7 @@ export async function projectIgnore(root) {
     skipped = true;
     return true;
   }
-  // Traditional libraries omit .md in IDs and append .md to every observed copy.
+  // Traditional libraries omit .md in IDs and used to append .md to every observed copy.
   const document = id => matches('docs/' + id + (/\.(json|sql|ya?ml)$/i.test(id) ? '' : '.md'));
   function libraryEntry(relative, directory = false) {
     if (relative === 'docs' || relative.startsWith('docs/')) return matches(relative, directory);

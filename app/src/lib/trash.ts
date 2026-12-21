@@ -34,6 +34,27 @@ export async function trashList(){
  }
  return list.sort((a,b)=>b.at-a.at);
 }
+// Restoring a document also restores its revisions and comments. A scan that
+// cannot read any part of a recoverable entry must not authorize deletion.
+export async function visitTrashReferences(text:(value:string)=>void, cover:(id:string)=>void){
+ for(const item of await entries()){
+  const dir=path.join(base(),item.name);
+  async function read(name:string){
+   const file=path.join(dir,name);
+   if(!(await info(file))?.isFile())throw conflict();
+   return readFile(file,'utf8');
+  }
+  if(!await info(path.join(dir,'payload')))continue;
+  const entry:Entry=JSON.parse(await read('entry.json'));
+  if(entry.kind==='folder'){
+   if(entry.folder?.imageId)cover(entry.folder.imageId);
+  }else if(entry.kind==='doc'){
+   text(await read('payload'));
+   for(const c of entry.comments??[]){text(c.content);if(c.quote)text(c.quote);}
+   for(const name of await readdir(dir))if(REV_FILE.test(name))text(await read(name));
+  }else if(entry.kind!=='asset'&&entry.kind!=='temp')throw conflict();
+ }
+}
 export async function expireTrash(){
  for(const row of await trashList()){
   const dir=path.join(base(),row.id);
