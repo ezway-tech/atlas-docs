@@ -1,5 +1,11 @@
 # Changelog
 
+## 6.8.1 — 2026-12-22
+
+- Standard is the default at 100%. Choose Compact at 91% to fit more content, Large at 114%, or Extra large at 127%.
+- The new scale applies across Projects, Workspace, Help, and the editor. Compact keeps small icon buttons easy to click.
+- Atlas keeps your selected size and color settings. Use **Utilities → Appearance → Reset** to return to Standard.
+
 ## 6.8.0 — 2026-12-21
 
 - Edit every Markdown document in Source, Visual, Split Source, or Split Visual. The split preview keeps its scroll position while you type. Open a wider Edit block dialog when a block needs source edits.

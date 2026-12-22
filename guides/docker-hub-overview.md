@@ -10,6 +10,12 @@ Atlas Docs is a local documentation library for browsing, editing, and searching
 
 *The Example project (Little Café content). First launch prepares one durable Example project in Projects.*
 
+## What's new in 6.8.1
+
+- Standard is the default at 100%. Choose Compact at 91% to fit more content, Large at 114%, or Extra large at 127%.
+- The new scale applies across Projects, Workspace, Help, and the editor. Compact keeps small icon buttons easy to click.
+- Atlas keeps your selected size and color settings. Use **Utilities → Appearance → Reset** to return to Standard.
+
 ## What's new in 6.8.0
 
 - Edit every Markdown document in Source, Visual, Split Source, or Split Visual. The split preview keeps its scroll position while you type. Open a wider Edit block dialog when a block needs source edits.
@@ -82,7 +88,7 @@ Save the following as `compose.yaml` (or copy [`docker-compose.hub.yml`](https:/
 ```yaml
 services:
   atlas-docs:
-    image: &atlas-image ezwaytechvn/atlas-docs:${ATLAS_DOCS_VERSION:-6.8.0}
+    image: &atlas-image ezwaytechvn/atlas-docs:${ATLAS_DOCS_VERSION:-6.8.1}
     depends_on:
       vault-setup:
         condition: service_completed_successfully
@@ -223,7 +229,7 @@ docker compose pull
 docker compose up -d
 ```
 
-Use a version tag such as `6.8.0` for predictable updates, or `latest` to follow the latest published image.
+Use a version tag such as `6.8.1` for predictable updates, or `latest` to follow the latest published image.
 
 An older image may not support a library upgraded by a newer release. If the library schema changed, rolling back also requires a compatible backup.
 

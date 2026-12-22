@@ -1,6 +1,6 @@
 services:
   atlas-docs:
-    image: &atlas-image ezwaytechvn/atlas-docs:${ATLAS_DOCS_VERSION:-6.8.0}
+    image: &atlas-image ezwaytechvn/atlas-docs:${ATLAS_DOCS_VERSION:-6.8.1}
     depends_on:
       vault-setup:
         condition: service_completed_successfully
