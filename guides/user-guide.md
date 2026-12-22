@@ -274,7 +274,7 @@ For limits, recovery, and failure cases, read [operations](operations.md). Copyi
 
 Open **Utilities → Appearance** (or **Appearance** in Help) to adjust **Size** and **Color** independently:
 
-- **Size**: choose **Compact (90%)** to fit more tree rows and content on screen, **Standard (100%)**, **Large (115%)**, or **Extra large (130%)**. Size scales interface text, reading and editor text, icons, buttons, spacing, and row heights together, while keeping browser zoom, diagram pan/zoom, and imported images at their original ratio and coordinates.
+- **Size**: choose **Compact (91%)**, **Standard (100%)**, **Large (114%)**, or **Extra large (127%)**. Standard is the default and sets the 100% reference. Choose Compact to fit more content on screen. Size scales interface text, reading and editor text, icons, buttons, spacing, and row heights together, while keeping browser zoom, diagram pan/zoom, and imported images at their original ratio and coordinates.
 - **Color**: choose **Light**, **Dark**, or **System**. In **System** mode, pick separate day (light) and night (dark) palettes so Atlas Docs follows your operating system automatically. Light palettes include **Atlas Light** and **Ivory**; dark palettes include **Atlas Navy**, **Graphite**, and **Warm Dark**. Each option previews text, links, and a selected row, and takes effect right away across Projects, the workspace, and Help.
 
 Use **Utilities → Language** to choose an interface language (stored in the browser only). Open **Utilities → Keyboard shortcuts** to view and customize shortcuts rather than assuming the defaults in this guide still apply. Panel controls let you show or hide navigation and the reading side panel.

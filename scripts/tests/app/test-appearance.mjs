@@ -187,6 +187,9 @@ try {
       dark: document.documentElement.classList.contains('dark'),
     }));
     assert.deepEqual(initial, {size: 'standard', mode: 'system', palette: 'atlas-light', dark: false});
+    const readScale = () => page.evaluate(() =>
+      Number(getComputedStyle(document.documentElement).getPropertyValue('--ui-scale')));
+    assert.equal(await readScale(), 0.88);
 
     // Live OS switch light -> dark -> light
     await page.emulateMedia({colorScheme: 'dark'});
@@ -205,6 +208,27 @@ try {
 
     await page.emulateMedia({colorScheme: 'light'});
     await page.waitForFunction(() => document.documentElement.dataset.uiPalette === 'atlas-light' && !document.documentElement.classList.contains('dark'));
+    await page.getByRole('button', {name: 'Tiện ích', exact: true}).click();
+    await page.getByRole('menuitem', {name: 'Giao diện', exact: true}).click();
+    const dialog = page.getByRole('dialog', {name: 'Giao diện'});
+    if (process.env.APPEARANCE_SCREENSHOTS) {
+      await dialog.screenshot({path: 'test-results/appearance-default.png', animations: 'disabled'});
+    }
+    for (const [label, scale] of [['Gọn 91%', 0.8], ['Chuẩn 100%', 0.88], ['Lớn 114%', 1], ['Rất lớn 127%', 1.12]]) {
+      const option = dialog.getByRole('button', {name: label, exact: true});
+      await option.press('Space');
+      assert.equal(await option.getAttribute('aria-pressed'), 'true');
+      assert.equal(await readScale(), scale);
+    }
+    await dialog.getByRole('button', {name: 'Xong', exact: true}).click();
+    await page.reload({waitUntil: 'domcontentloaded'});
+    assert.equal(await readScale(), 1.12);
+    await page.getByRole('button', {name: 'Tiện ích', exact: true}).click();
+    await page.getByRole('menuitem', {name: 'Giao diện', exact: true}).click();
+    await dialog.getByRole('button', {name: 'Đặt lại', exact: true}).click();
+    assert.equal(await readScale(), 0.88);
+    await page.keyboard.press('Escape');
+    await dialog.waitFor({state: 'hidden'});
     await ctx.close();
   }
 
@@ -271,7 +295,7 @@ try {
     assert.notEqual(focusStyle, 'none', 'Focused control must have visible outline');
 
     // Switch to Large + Dark + Nâu đêm
-    await dlg.getByRole('button', {name: /Lớn 115%/}).click();
+    await dlg.getByRole('button', {name: /Lớn 114%/}).click();
     await dlg.getByRole('radio', {name: 'Tối', exact: true}).click();
     await dlg.getByRole('button', {name: /Nâu đêm/}).click();
     assert.equal(await page.evaluate(() => document.documentElement.dataset.uiSize), 'large');
@@ -329,12 +353,12 @@ try {
       assert.equal(fails.length, 0, `Palette ${p.id} contrast < 4.5: ${JSON.stringify(fails)}`);
     }
 
-    // Compare Compact (90%) vs Extra large (130%) on folder tree, reader, table, Mermaid, and image
+    // Compare Compact (91%) vs Extra large (127%) on folder tree, reader, table, Mermaid, and image
     await page.goto(origin + '/docs/menu/latte', {waitUntil: 'networkidle'});
     await page.getByRole('button', {name: 'Tiện ích', exact: true}).click();
     await page.getByRole('menuitem', {name: 'Giao diện', exact: true}).click();
     let ap = page.getByRole('dialog', {name: 'Giao diện'});
-    await ap.getByRole('button', {name: /Gọn 90%/}).click();
+    await ap.getByRole('button', {name: /Gọn 91%/}).click();
     await ap.getByRole('button', {name: 'Xong', exact: true}).click();
 
     const compactMetrics = await page.evaluate(() => {
@@ -371,12 +395,12 @@ try {
       assert.ok(Math.abs(compactMetrics.imgRatio - compactMetrics.imgNatRatio) < 0.03, 'Image aspect ratio preserved in Compact');
     }
 
-    // Switch to Extra large (130%)
+    // Switch to Extra large (127%)
     await page.getByRole('button', {name: 'Tiện ích', exact: true}).click();
     await page.getByRole('menuitem', {name: 'Giao diện', exact: true}).click();
     ap = page.getByRole('dialog', {name: 'Giao diện'});
-    await ap.getByRole('button', {name: /Rất lớn 130%/}).click();
-    // Verify dialog labels & buttons are readable and within viewport at 130%
+    await ap.getByRole('button', {name: /Rất lớn 127%/}).click();
+    // Verify dialog labels & buttons are readable and within viewport at 127%
     const dlgCheck = await page.evaluate(() => {
       const el = document.querySelector('[role="dialog"]');
       const done = [...el.querySelectorAll('button')].find(b => b.textContent.trim() === 'Xong');
@@ -386,8 +410,8 @@ try {
         doneInView: r.top >= 0 && r.bottom <= innerHeight && r.right <= innerWidth && r.height >= 30,
       };
     });
-    assert.ok(dlgCheck.overflowX <= 1, 'Appearance dialog overflow at 130%: ' + dlgCheck.overflowX);
-    assert.ok(dlgCheck.doneInView, 'Appearance Done button clickable in viewport at 130%');
+    assert.ok(dlgCheck.overflowX <= 1, 'Appearance dialog overflow at 127%: ' + dlgCheck.overflowX);
+    assert.ok(dlgCheck.doneInView, 'Appearance Done button clickable in viewport at 127%');
     await ap.getByRole('button', {name: 'Xong', exact: true}).click();
 
     const xlargeMetrics = await page.evaluate(() => {
@@ -413,7 +437,7 @@ try {
       assert.ok(Math.abs(xlargeMetrics.imgRatio - xlargeMetrics.imgNatRatio) < 0.03, 'Image aspect ratio preserved in Extra large');
     }
 
-    // Verify Mermaid ZoomLayer pan/zoom works independently at 130%
+    // Verify Mermaid ZoomLayer pan/zoom works independently at 127%
     await page.goto(origin + '/docs/operations/order-flow', {waitUntil: 'networkidle'});
     await page.locator('.diagram svg').first().waitFor();
     await page.getByRole('button', {name: 'Xem sơ đồ toàn màn hình'}).first().click();
@@ -425,7 +449,7 @@ try {
     assert.notEqual(nextZoom, initialZoom, 'Diagram zoom works independently of UI scale');
     await page.keyboard.press('Escape');
 
-    // Verify all major dialogs remain readable & clickable at Extra large (130%)
+    // Verify all major dialogs remain readable & clickable at Extra large (127%)
     for (const itemName of ['Dung lượng & dọn dẹp', 'Sao lưu & khôi phục', 'Phím tắt']) {
       await page.getByRole('button', {name: 'Tiện ích', exact: true}).click();
       await page.getByRole('menuitem', {name: itemName, exact: true}).click();
@@ -438,8 +462,8 @@ try {
           return {text: b.textContent.trim(), ok: r.width >= 24 && r.height >= 24 && r.right <= innerWidth + 1};
         }),
       }));
-      assert.ok(box.overflowX <= 1, `${itemName} overflowX at 130%: ${box.overflowX}`);
-      for (const b of box.btns) assert.ok(b.ok, `${itemName} button "${b.text}" clipped at 130%`);
+      assert.ok(box.overflowX <= 1, `${itemName} overflowX at 127%: ${box.overflowX}`);
+      for (const b of box.btns) assert.ok(b.ok, `${itemName} button "${b.text}" clipped at 127%`);
       await page.keyboard.press('Escape');
     }
 
@@ -454,20 +478,20 @@ try {
     await page.getByRole('radio', {name: 'Source', exact: true}).click();
     await page.locator('.monaco-editor .view-line').first().waitFor({timeout: 30000});
     const xlargeEditorFont = await page.locator('.monaco-editor .view-line').first().evaluate(el => parseFloat(getComputedStyle(el).fontSize));
-    assert.ok(xlargeEditorFont >= 17, `Expected Monaco fontSize >= 17 at 130%, got ${xlargeEditorFont}`);
+    assert.ok(xlargeEditorFont >= 16, `Expected Monaco fontSize >= 16 at 127%, got ${xlargeEditorFont}`);
     await page.getByRole('button', {name: 'Tiện ích', exact: true}).click();
     await page.getByRole('menuitem', {name: 'Giao diện', exact: true}).click();
-    await page.getByRole('dialog', {name: 'Giao diện'}).getByRole('button', {name: /Gọn 90%/}).click();
+    await page.getByRole('dialog', {name: 'Giao diện'}).getByRole('button', {name: /Gọn 91%/}).click();
     await page.getByRole('dialog', {name: 'Giao diện'}).getByRole('button', {name: 'Xong', exact: true}).click();
     const compactEditorFont = await page.locator('.monaco-editor .view-line').first().evaluate(el => parseFloat(getComputedStyle(el).fontSize));
     assert.ok(compactEditorFont < xlargeEditorFont, `Monaco fontSize should shrink in Compact (${compactEditorFont} < ${xlargeEditorFont})`);
     // Restore Extra large for cross-project persistence check below
     await page.getByRole('button', {name: 'Tiện ích', exact: true}).click();
     await page.getByRole('menuitem', {name: 'Giao diện', exact: true}).click();
-    await page.getByRole('dialog', {name: 'Giao diện'}).getByRole('button', {name: /Rất lớn 130%/}).click();
+    await page.getByRole('dialog', {name: 'Giao diện'}).getByRole('button', {name: /Rất lớn 127%/}).click();
     await page.getByRole('dialog', {name: 'Giao diện'}).getByRole('button', {name: 'Xong', exact: true}).click();
 
-    // Verify 200% zoom simulation (640x450 viewport at 130% scale) & 390x844 narrow viewport in Appearance dialog
+    // Verify 200% zoom simulation (640x450 viewport at 127% scale) & 390x844 narrow viewport in Appearance dialog
     for (const vp of [{width: 640, height: 450}, {width: 390, height: 844}]) {
       await page.setViewportSize(vp);
       await page.getByRole('button', {name: 'Tiện ích', exact: true}).click();
@@ -487,6 +511,9 @@ try {
       assert.ok(narrowCheck.pageOverflow <= 1, `Page overflow at ${vp.width}x${vp.height}: ${narrowCheck.pageOverflow}`);
       assert.ok(narrowCheck.dlgOverflow <= 1, `Dialog overflow at ${vp.width}x${vp.height}: ${narrowCheck.dlgOverflow}`);
       assert.ok(narrowCheck.doneVisible, `Done button reachable at ${vp.width}x${vp.height}`);
+      if (process.env.APPEARANCE_SCREENSHOTS && vp.width === 390) {
+        await d.screenshot({path: 'test-results/appearance-mobile.png', animations: 'disabled'});
+      }
       await d.getByRole('button', {name: 'Xong', exact: true}).click();
     }
 

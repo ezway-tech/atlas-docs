@@ -324,7 +324,7 @@ try {
   await editor.getByLabel('Key', { exact: true }).fill('Binary');
   await editor.getByRole('radio', { name: 'File', exact: true }).click();
   assert.deepEqual(await editor.evaluate(el => [el.offsetWidth, getComputedStyle(el).padding,
-    getComputedStyle(el.querySelector('.utility-header h2')).fontSize]), [760, '24px', '20px']);
+    getComputedStyle(el.querySelector('.utility-header h2')).fontSize]), [669, '21.12px', '17.6px']);
   await capture('file-empty');
   const zone = editor.locator('.ui-file-picker');
   const choose = zone.getByRole('button', { name: /Choose file/ });
@@ -461,7 +461,7 @@ try {
   await reference.press('Enter');
   await button('Unlock').waitFor();
   const unlockWidth = await editor.evaluate((el) => el.offsetWidth);
-  assert.equal(unlockWidth, 800);
+  assert.equal(unlockWidth, 704);
   assert.ok(await editor.locator('input[type=password]').evaluate((el) => el === document.activeElement));
   const master = editor.getByLabel('Master password', { exact: true });
   await button('Forgot password?').click();
@@ -515,6 +515,7 @@ try {
   await page.evaluate(() => {
     window.vaultScreens = [];
   });
+  await (await frame.parentFrame().frameElement()).scrollIntoViewIfNeeded();
   await frame.getByRole('button', { name: /Secret/ }).click();
   await page.locator('.atlas-vault header').getByText('Second login', { exact: true }).waitFor();
   assert.deepEqual(await page.evaluate(() => window.vaultScreens), ['detail']);

@@ -1,7 +1,7 @@
 /* Shared appearance scales and color palettes for Atlas Docs. */
 
 :root {
-  --ui-scale: 1;
+  --ui-scale: 0.8;
   --bg: #f7f9fd;
   --surface: #ffffff;
   --sidebar: #f8faff;
@@ -188,10 +188,10 @@ html[data-ui-palette="warm-dark"] {
   --folder-tint: #E9B78B;
 }
 
-html[data-ui-size="compact"] { --ui-scale: 0.9; }
-html[data-ui-size="standard"] { --ui-scale: 1; }
-html[data-ui-size="large"] { --ui-scale: 1.15; }
-html[data-ui-size="xlarge"] { --ui-scale: 1.3; }
+html[data-ui-size="compact"] { --ui-scale: 0.8; }
+html[data-ui-size="standard"] { --ui-scale: 0.88; }
+html[data-ui-size="large"] { --ui-scale: 1; }
+html[data-ui-size="xlarge"] { --ui-scale: 1.12; }
 
 /* Semantic color tokens applied uniformly across screens */
 :focus-visible,
@@ -614,6 +614,10 @@ body {
   gap: calc(8px * var(--ui-scale));
   font-size: calc(12px * var(--ui-scale));
 }
+.tree-doc .dots {
+  min-width: 24px;
+  min-height: 24px;
+}
 .pin-item {
   gap: calc(8px * var(--ui-scale));
   padding: calc(8px * var(--ui-scale)) calc(12px * var(--ui-scale));
@@ -862,13 +866,13 @@ h2 {
 }
 .preview-header .preview-mode-btn {
   height: calc(28px * var(--ui-scale));
-  min-height: calc(28px * var(--ui-scale));
+  min-height: max(24px, calc(28px * var(--ui-scale)));
   padding: 0 calc(9px * var(--ui-scale));
   font-size: calc(12px * var(--ui-scale));
 }
 .preview-header-actions .preview-mode-btn.preview-zoom-btn {
   padding: 0 calc(7px * var(--ui-scale));
-  min-width: max(22px, calc(26px * var(--ui-scale)));
+  min-width: max(24px, calc(26px * var(--ui-scale)));
 }
 .preview-header-actions .preview-mode-btn.preview-zoom-reset {
   min-width: calc(46px * var(--ui-scale));
@@ -1086,7 +1090,7 @@ h2 {
   padding: 6px 10px;
 }
 
-/* Dialogs: readable labels & clickable buttons at xlarge (130%) and 200% zoom */
+/* Dialogs: readable labels & clickable buttons at xlarge and 200% zoom */
 .modal {
   width: min(calc(500px * var(--ui-scale)), calc(100vw - 24px));
   padding: calc(22px * var(--ui-scale));

@@ -88,8 +88,8 @@ try{
  const storage=page.getByRole('dialog',{name:'Dung lượng & dọn dẹp'});
  await storage.waitFor();
  const geometry=dialog=>dialog.evaluate(el=>[el.offsetWidth,getComputedStyle(el).padding,getComputedStyle(el.querySelector('.utility-header h2')).fontSize]);
- const standard=await geometry(storage);
- assert.deepEqual(standard,[880,'24px','20px']);
+ const standardGeometry=await geometry(storage);
+ assert.deepEqual(standardGeometry,[774,'21.12px','17.6px']);
  assert.equal(await page.getByRole('dialog',{name:'Sao lưu & khôi phục'}).count(),0);
  assert.equal(scans,0);
  assert.equal(posts,0);
@@ -129,7 +129,7 @@ try{
  await storage.locator('.cleanup-usage').waitFor();
  await page.setViewportSize({width:390,height:844});await shot('library-storage-390');
  await page.evaluate(()=>document.documentElement.dataset.uiSize='xlarge');
- await shot('library-storage-390-130');
+ await shot('library-storage-390-127');
  await page.evaluate(()=>document.documentElement.classList.add('dark'));
  await audit.click();
  await storage.getByText('pinnedFolders → doc:offline/old-note').scrollIntoViewIfNeeded();
@@ -177,7 +177,7 @@ try{
  const detail=page.getByRole('dialog',{name:'Chi tiết lưu trữ'});
  await detail.getByText('Đã kiểm tra tệp').waitFor();
  await detail.getByText('Cơ sở dữ liệu thư viện').waitFor();
- assert.deepEqual(await geometry(detail),[940,'24px','20px']);
+ assert.deepEqual(await geometry(detail),[827,'21.12px','17.6px']);
  await shot('library-storage-detail-1440');
  const technicalToggle=detail.getByRole('button',{name:/Chi tiết kỹ thuật/});
  await technicalToggle.focus();
@@ -197,10 +197,10 @@ try{
  await shot('library-technical-long');
  await search.fill('');
  await page.evaluate(()=>document.documentElement.dataset.uiSize='xlarge');
- await shot('library-technical-1440-130');
+ await shot('library-technical-1440-127');
  await page.setViewportSize({width:390,height:844});
  await search.fill('final.md');
- await shot('library-technical-390-130');
+ await shot('library-technical-390-127');
  await search.fill('');
  await technicalToggle.click();
  await page.evaluate(()=>document.documentElement.dataset.uiSize='standard');
@@ -252,8 +252,8 @@ try{
  await refreshedTrash;
  await page.unroute('**/api/storage/trash');
  await page.evaluate(()=>document.documentElement.dataset.uiSize='xlarge');
- await shot('library-trash-130');
- await page.setViewportSize({width:390,height:844});await shot('library-trash-390-130');
+ await shot('library-trash-127');
+ await page.setViewportSize({width:390,height:844});await shot('library-trash-390-127');
  await page.evaluate(()=>document.documentElement.dataset.uiSize='standard');
  await page.setViewportSize({width:390,height:844});await shot('library-trash-390');
  await page.setViewportSize({width:1440,height:900});
@@ -393,7 +393,7 @@ try{
  await backup.getByText('Đã tải xuống bản sao lưu.').waitFor();
  assert.equal(await backup.locator('.utility-setting label').evaluate(el=>getComputedStyle(el).flexDirection),'row');
  await shot('library-backup-1440-light');
- assert.deepEqual(await geometry(backup),standard);
+ assert.deepEqual(await geometry(backup),standardGeometry);
  await backup.getByRole('tab',{name:'Khôi phục dữ liệu'}).click();
  const restoreButton=backup.getByRole('button',{name:'Xem trước',exact:true});
  assert.ok(await restoreButton.isDisabled());
@@ -411,7 +411,7 @@ try{
  await shot('library-restore-390');
  assert.ok(await backup.getByRole('button',{name:'Khôi phục dữ liệu',exact:true}).isDisabled());
  assert.doesNotMatch(await backup.locator('section strong').last().innerText(),/· 0 B$/);
- assert.deepEqual(await geometry(backup),[366,'16px','20px']);
+ assert.deepEqual(await geometry(backup),[366,'16px','17.6px']);
  await page.setViewportSize({width:1440,height:900});
  await backup.getByRole('tab',{name:'Tạo bản sao lưu'}).click();
  const post=async(url,body,method='POST')=>{
@@ -444,7 +444,7 @@ try{
  await backup.getByRole('button',{name:'Chi tiết'}).click();
  await shot('library-schedule');
  await page.evaluate(()=>document.documentElement.dataset.uiSize='xlarge');
- await page.setViewportSize({width:390,height:844});await shot('library-schedule-390-130');
+ await page.setViewportSize({width:390,height:844});await shot('library-schedule-390-127');
  await page.evaluate(()=>document.documentElement.dataset.uiSize='standard');
  await page.setViewportSize({width:1440,height:900});
  await page.keyboard.press('Escape');
@@ -497,7 +497,7 @@ try{
  await shot('library-technical-en');
  await page.evaluate(()=>document.documentElement.dataset.uiSize='xlarge');
  await page.setViewportSize({width:1280,height:720});
- await shot('library-technical-en-130');
+ await shot('library-technical-en-127');
  await page.keyboard.press('Escape');
  await enDetail.waitFor({state:'hidden'});
  await page.keyboard.press('Escape');
@@ -509,12 +509,12 @@ try{
  await page.getByRole('menuitem',{name:'Almacenamiento y limpieza'}).click();
  await page.evaluate(()=>document.documentElement.dataset.uiSize='xlarge');
  await page.getByRole('dialog',{name:'Almacenamiento y limpieza'}).waitFor();
- await shot('library-spanish-390-130');
+ await shot('library-spanish-390-127');
  await page.keyboard.press('Escape');
  await page.getByRole('button',{name:'Utilidades',exact:true}).click();
  await page.getByRole('menuitem',{name:'Copia de seguridad y restauración'}).click();
  await page.getByRole('dialog',{name:'Copia de seguridad y restauración'}).waitFor();
- await shot('library-backup-spanish-390-130');
+ await shot('library-backup-spanish-390-127');
  await page.keyboard.press('Escape');
 
  // Create an actual automatic ZIP, then restore it through a separate empty runtime.
@@ -561,7 +561,7 @@ try{
  await shot('library-history-pin');
  await page.setViewportSize({width:390,height:844});
  await page.evaluate(()=>document.documentElement.dataset.uiSize='xlarge');
- await shot('library-history-pin-390-130');
+ await shot('library-history-pin-390-127');
  await history.getByRole('button',{name:'Bỏ ghim',exact:true}).click();
  await history.getByRole('button',{name:'Ghim',exact:true}).waitFor();
  console.log('PASS: library tools UI');

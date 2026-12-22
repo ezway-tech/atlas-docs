@@ -54,24 +54,20 @@ export type PaletteDefinition = {
   tokens: PaletteTokens;
 };
 
-export const UI_SIZE_OPTIONS: readonly {
-  id: UiSize;
-  scale: number;
-  percent: number;
-  labelKey: string;
-}[] = [
-  {id: 'compact', scale: 0.9, percent: 90, labelKey: 'appearance.size.compact'},
-  {id: 'standard', scale: 1, percent: 100, labelKey: 'appearance.size.standard'},
-  {id: 'large', scale: 1.15, percent: 115, labelKey: 'appearance.size.large'},
-  {id: 'xlarge', scale: 1.3, percent: 130, labelKey: 'appearance.size.xlarge'},
-] as const;
+const DEFAULT_UI_SIZE: UiSize = 'standard';
 
 export const UI_SCALE_BY_SIZE: Record<UiSize, number> = {
-  compact: 0.9,
-  standard: 1,
-  large: 1.15,
-  xlarge: 1.3,
+  compact: 0.8,
+  standard: 0.88,
+  large: 1,
+  xlarge: 1.12,
 };
+
+export const UI_SIZE_OPTIONS = (['compact', 'standard', 'large', 'xlarge'] as const).map(id => ({
+  id,
+  percent: Math.round(UI_SCALE_BY_SIZE[id] / UI_SCALE_BY_SIZE[DEFAULT_UI_SIZE] * 100),
+  labelKey: `appearance.size.${id}`,
+}));
 
 export const LIGHT_PALETTES: readonly PaletteDefinition[] = [
   {
@@ -266,7 +262,7 @@ export const PALETTE_MAP: Record<PaletteId, PaletteDefinition> = Object.fromEntr
 ) as Record<PaletteId, PaletteDefinition>;
 
 export const DEFAULT_APPEARANCE: UiAppearance = {
-  size: 'standard',
+  size: DEFAULT_UI_SIZE,
   mode: 'system',
   lightPalette: 'atlas-light',
   darkPalette: 'graphite',
@@ -312,7 +308,7 @@ export function sanitizeAppearance(
 export function appearanceFromLegacyTheme(theme: unknown): UiAppearance | null {
   if (theme === 'light') {
     return {
-      size: 'standard',
+      size: DEFAULT_APPEARANCE.size,
       mode: 'light',
       lightPalette: 'atlas-light',
       darkPalette: 'atlas-navy',
@@ -320,7 +316,7 @@ export function appearanceFromLegacyTheme(theme: unknown): UiAppearance | null {
   }
   if (theme === 'dark') {
     return {
-      size: 'standard',
+      size: DEFAULT_APPEARANCE.size,
       mode: 'dark',
       lightPalette: 'atlas-light',
       darkPalette: 'atlas-navy',
@@ -355,24 +351,24 @@ export function resolveAppearance(
     isDark,
     paletteId: palette.id,
     palette,
-    scale: UI_SCALE_BY_SIZE[appearance.size] ?? 1,
+    scale: UI_SCALE_BY_SIZE[appearance.size] ?? UI_SCALE_BY_SIZE[DEFAULT_APPEARANCE.size],
   };
 }
 
 export function buildAppearanceHeadScript(): string {
   return `try{
 var d=document.documentElement;
-var sizes={compact:1,standard:1,large:1,xlarge:1};
+var sizes=${JSON.stringify(UI_SCALE_BY_SIZE)},defaultSize='${DEFAULT_APPEARANCE.size}';
 var modes={light:1,dark:1,system:1};
 var lights={'atlas-light':1,ivory:1};
 var darks={'atlas-navy':1,graphite:1,'warm-dark':1};
 var a=null;
 var raw=localStorage.getItem('${UI_APPEARANCE_KEY}');
-if(raw){try{var p=JSON.parse(raw);if(p&&typeof p==='object'){a={size:sizes[p.size]?p.size:'standard',mode:modes[p.mode]?p.mode:'system',lightPalette:lights[p.lightPalette]?p.lightPalette:'atlas-light',darkPalette:darks[p.darkPalette]?p.darkPalette:'graphite'};}}catch{}}
-if(!a){for(var i=0,ks=['${UI_THEME_KEY}','${LEGACY_THEME_KEYS[0]}','${LEGACY_THEME_KEYS[1]}'];i<ks.length;i++){var v=localStorage.getItem(ks[i]);if(v==='light'||v==='dark'){a={size:'standard',mode:v,lightPalette:'atlas-light',darkPalette:'atlas-navy'};break;}}}
-if(!a){var sa=d.getAttribute('data-library-appearance');if(sa){try{var sp=JSON.parse(sa);if(sp&&typeof sp==='object'){a={size:sizes[sp.size]?sp.size:'standard',mode:modes[sp.mode]?sp.mode:'system',lightPalette:lights[sp.lightPalette]?sp.lightPalette:'atlas-light',darkPalette:darks[sp.darkPalette]?sp.darkPalette:'graphite'};}}catch{}}}
-if(!a){var st=d.getAttribute('data-library-theme');if(st==='light'||st==='dark'){a={size:'standard',mode:st,lightPalette:'atlas-light',darkPalette:'atlas-navy'};}}
-if(!a){a={size:'standard',mode:'system',lightPalette:'atlas-light',darkPalette:'graphite'};}
+if(raw){try{var p=JSON.parse(raw);if(p&&typeof p==='object'){a={size:Object.hasOwn(sizes,p.size)?p.size:defaultSize,mode:modes[p.mode]?p.mode:'system',lightPalette:lights[p.lightPalette]?p.lightPalette:'atlas-light',darkPalette:darks[p.darkPalette]?p.darkPalette:'graphite'};}}catch{}}
+if(!a){for(var i=0,ks=['${UI_THEME_KEY}','${LEGACY_THEME_KEYS[0]}','${LEGACY_THEME_KEYS[1]}'];i<ks.length;i++){var v=localStorage.getItem(ks[i]);if(v==='light'||v==='dark'){a={size:defaultSize,mode:v,lightPalette:'atlas-light',darkPalette:'atlas-navy'};break;}}}
+if(!a){var sa=d.getAttribute('data-library-appearance');if(sa){try{var sp=JSON.parse(sa);if(sp&&typeof sp==='object'){a={size:Object.hasOwn(sizes,sp.size)?sp.size:defaultSize,mode:modes[sp.mode]?sp.mode:'system',lightPalette:lights[sp.lightPalette]?sp.lightPalette:'atlas-light',darkPalette:darks[sp.darkPalette]?sp.darkPalette:'graphite'};}}catch{}}}
+if(!a){var st=d.getAttribute('data-library-theme');if(st==='light'||st==='dark'){a={size:defaultSize,mode:st,lightPalette:'atlas-light',darkPalette:'atlas-navy'};}}
+if(!a){a={size:defaultSize,mode:'system',lightPalette:'atlas-light',darkPalette:'graphite'};}
 var sys=window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches;
 var isDark=a.mode==='dark'?true:a.mode==='light'?false:sys;
 var pal=isDark?a.darkPalette:a.lightPalette;
