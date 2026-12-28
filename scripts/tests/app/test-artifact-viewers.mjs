@@ -175,6 +175,11 @@ try {
           await page.mouse.down();
           await page.mouse.move(x,y-120,{steps:8});
           await page.mouse.up();
+          assert.equal(await diagram.evaluate(el=>new DOMMatrix(getComputedStyle(el).transform).f),initial);
+          await page.mouse.move(x,y);
+          await page.mouse.down({button:'middle'});
+          await page.mouse.move(x,y-120,{steps:8});
+          await page.mouse.up({button:'middle'});
           await viewer.waitForFunction(value=>new DOMMatrix(getComputedStyle(document.querySelector('.viewer-stage-content')).transform).f <= value-115,initial);
         }
         if(file==='flow.puml'){

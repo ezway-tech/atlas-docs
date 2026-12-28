@@ -9,6 +9,7 @@ import * as core from '../../../app/src/library/index.mjs';
 import { upgradeMarkdown, scanTables, serialize } from '../../../app/src/lib/smart-codec.mjs';
 import { resolver } from '../../../app/src/lib/smart-formulas.ts';
 import { validTable } from '../../../app/src/lib/expandable-table.ts';
+import { tableMerges, visibleMerges } from '../../../app/src/lib/smart-merges.ts';
 import { upgradeProject, upgradeRegistered } from '../../../app/src/lib/table-upgrade.mjs';
 import { patchSheet, inspectSheet } from '../../../app/src/lib/smart-files.mjs';
 
@@ -61,6 +62,30 @@ test('all layouts, structured refs, cross-table A1, lazy IF, cycles', async () =
     s.rows[0].cells.c1 = expr;
     assert.equal(resolver(tables)(s, s.rows[0], s.columns[1]), result);
   }
+});
+test('Smart Table preserves merged ranges and multiline text when saving', () => {
+  const raw = '| Region | Office | Contact |\r\n|---|---|---|\r\n| West | Calgary | Alice |\r\n| East | Victoria | Bob |';
+  const block = scanTables(raw, true)[0];
+  const { data } = block;
+  const cellMerge = { rows: ['r0', 'r1'], columns: ['c0'] };
+  const headerGroup = { label: 'Contact info', columns: ['c1', 'c2'] };
+  data.cellMerges = [cellMerge];
+  data.headerGroups = [headerGroup];
+  data.rows[0].cells.c2 = 'Alice\nDesk 5';
+  const saved = scanTables(block.replace(data), true)[0].data;
+  const merges = tableMerges(saved);
+  assert.deepEqual(merges, { cellMerges: [cellMerge], headerGroups: [headerGroup] });
+  assert.equal(saved.rows[0].cells.c2, 'Alice\nDesk 5');
+  assert.equal(saved.rows[1].cells.c0, 'East');
+  const visible = visibleMerges(merges, ['r0', 'r1'], ['c0', 'c1', 'c2'], '', []);
+  assert.deepEqual(visible.cells.get('r1').get('c0'), cellMerge);
+  assert.deepEqual(visible.headers.get('c2'), headerGroup);
+  for (const rowIds of [['r1', 'r0'], ['r0'], ['r1']]) {
+    assert.equal(visibleMerges(merges, rowIds, ['c0', 'c1', 'c2'], '', []).cells.size, 0);
+  }
+  assert.equal(visibleMerges(merges, ['r0', 'r1'], ['c0', 'c1', 'c2'], '', ['r0']).cells.size, 0);
+  assert.equal(visibleMerges(merges, ['r0', 'r1'], ['c0', 'c2'], '', []).headers.size, 0);
+  assert.equal(tableMerges({ ...saved, rows: saved.rows.slice(1) }).cellMerges.length, 0);
 });
 test('automatic registry pass, lock, verified backup, rollback and restore', async () => {
   const tmp = await mkdtemp(path.join(tmpdir(), 'smart-test-'));

@@ -370,6 +370,12 @@ export function PreviewZoomStage({
       top:stage.offsetTop + offset.current.y - vp.scrollTop,
     };
   }, [scale]);
+  const panStage = useCallback((dx: number, dy: number) => {
+    offset.current.x += dx;
+    offset.current.y += dy;
+    paintOffset();
+    rememberOrigin();
+  }, [paintOffset, rememberOrigin]);
   useLayoutEffect(() => {
     const vp = viewportRef.current, stage = stageRef.current;
     if (!vp || !stage) return;
@@ -442,16 +448,12 @@ export function PreviewZoomStage({
         return true;
       },
       move(dx, dy) {
-        if (freePan) {
-          offset.current.x += dx;
-          offset.current.y += dy;
-          paintOffset();
-          rememberOrigin();
-        } else panScrollChain(scrollers, -dx, -dy);
+        if (freePan) panStage(dx, dy);
+        else panScrollChain(scrollers, -dx, -dy);
       },
       end() { setDragging(false); },
     });
-  }, [freePan, paintOffset, rememberOrigin]);
+  }, [freePan, panStage]);
 
   useEffect(() => {
     const vp = viewportRef.current;
@@ -460,7 +462,7 @@ export function PreviewZoomStage({
     const onMessage = (event: MessageEvent) => {
       const iframe = iframeRef.current;
       const frameWin = iframe?.contentWindow;
-      if (!frameWin || event.source !== frameWin) return;
+      if (!iframe || !frameWin || event.source !== frameWin) return;
       const data = event.data as Partial<IframeGestureMessage> | null;
       if (!data || !data.__atlasHtmlGesture) return;
       // The frame reports logical CSS pixels. The scroll container uses displayed pixels.
@@ -468,10 +470,16 @@ export function PreviewZoomStage({
       if (data.type === 'ready') {
         frameWin.postMessage({ type: 'panMode', enabled: panModeRef.current, space: spaceHeldRef.current }, '*');
       } else if (data.type === 'panMove') {
-        panScrollChain(scrollers, -Number(data.dx || 0) * s, -Number(data.dy || 0) * s);
+        const dx = Number(data.dx || 0) * s;
+        const dy = Number(data.dy || 0) * s;
+        if (!Number.isFinite(dx) || !Number.isFinite(dy)) return;
+        if (freePan) panStage(dx, dy);
+        else panScrollChain(scrollers, -dx, -dy);
       } else if (data.type === 'wheelZoom' || data.type === 'zoomPointer') {
-        const cx = Number(data.clientX || 0) * s - vp.scrollLeft;
-        const cy = Number(data.clientY || 0) * s - vp.scrollTop;
+        const frameRect = iframe.getBoundingClientRect();
+        const vpRect = vp.getBoundingClientRect();
+        const cx = Number(data.clientX || 0) * s + frameRect.left - vpRect.left;
+        const cy = Number(data.clientY || 0) * s + frameRect.top - vpRect.top;
         if (!Number.isFinite(cx) || !Number.isFinite(cy)) return;
         if (data.type === 'zoomPointer') pointer.current = {x:cx,y:cy};
         else zoomAtAnchor(Number(data.deltaY || 0), cx, cy);
@@ -479,7 +487,7 @@ export function PreviewZoomStage({
     };
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
-  }, [iframeRef, zoomAtAnchor]);
+  }, [freePan, iframeRef, panStage, zoomAtAnchor]);
 
   useEffect(() => {
     iframeRef?.current?.contentWindow?.postMessage({ type: 'panMode', enabled: panMode, space: spaceHeld }, '*');

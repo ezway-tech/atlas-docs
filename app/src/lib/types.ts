@@ -2,7 +2,7 @@ import type {Heading} from './headings';
 import type {Keymap} from './keymap';
 import type {UiAppearance} from './ui-appearance-tokens';
 export type Folder={path:string;title:string;imageId:string|null;icon:string|null;depth:number};
-export type DocKind='md'|'yaml'|'sql'|'json';
+export type DocKind='md'|'yaml'|'sql'|'dbml'|'json'|'html';
 export type DocInfo={artifact?:boolean;version?:string;id:string;kind:DocKind;title:string;description:string;category:string;updatedAt:string;order:number;content?:string;raw?:string;text:string;headings:Heading[]};
 export type AssetSource='upload'|'paste'|'edit';
 export type Asset={id:string;filename:string;storedName:string;mimeType:string;size:number;alt:string;source:AssetSource;createdAt:string};

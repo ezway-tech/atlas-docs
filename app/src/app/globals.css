@@ -16,6 +16,8 @@
 .sql-table ul{margin:0;padding:0}
 .sql-table li{display:flex;gap:8px;padding:4px 10px;border-top:1px solid var(--line);list-style:none}
 .sql-table em{margin-left:auto;color:var(--muted);font-style:normal}
+.sql-table,.sql-canvas .react-flow__edge .react-flow__edge-text{user-select:text;cursor:text}
+.sql-canvas .react-flow__edge .react-flow__edge-text{pointer-events:auto}
 .api-spec h2{margin-top:0}
 .api-op{border:1px solid var(--line);border-radius:10px;padding:12px;margin:12px 0;background:var(--surface)}
 .api-op table{width:100%;border-collapse:collapse;margin-top:8px}

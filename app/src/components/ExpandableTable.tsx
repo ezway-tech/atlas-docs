@@ -233,8 +233,8 @@ export function Editor({
           ))}
         </div>
       );
-    return c.type === 'notes' ? (
-      <Textarea rows={2} {...props} />
+    return c.type === 'notes' || c.type === 'text' ? (
+      <Textarea rows={c.type === 'notes' || value.includes('\n') ? 2 : 1} {...props} />
     ) : (
       <Input
         {...props}

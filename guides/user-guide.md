@@ -9,6 +9,8 @@ Use the **?** button in the folder tree or comments panel to open its tips. Pres
 
 Use **Extend downward** on a Markdown preview to see more of it in the page at the current zoom. Use **Restore preview height** to return to the original height. **View fullscreen** fills the browser viewport. Press **Escape** to return. Where the hand button is available, turn it on to drag through scrollable content, including long tables and embedded HTML. Turn it off to use links and controls again. Use the table view selector to read each row as labeled fields or swap rows and columns. Grid view keeps the column headers visible. On Markdown tables with a single header row and no merged cells, use **Columns** to hide fields or show them all. **Search & filter** searches all columns, including hidden ones. Select a column and enter a second phrase to narrow the matching rows. Use **Sort** to order the matching rows by a column, or select **Original order** to undo sorting. These settings carry over to fullscreen and other table views without editing the document. Code previews offer line wrapping, and Mermaid diagrams can fit the available width.
 
+Hold the middle mouse button and drag to move a diagram. Drag with the left button to select text labels, including in a zoomed or fullscreen view. Labels rendered as part of an image cannot be selected.
+
 ### Remember a preview
 
 In a Markdown article, open the bookmark menu on a preview. **Save current view** takes a snapshot. **Auto-save changes** keeps it up to date and starts off by default. **Stop auto-saving** keeps the latest view. **Set as default for this type** applies to other previews of that type in the project the next time they open. A saved block takes priority. **Reset this view** removes the block settings and applies the type default, if any. **Remove type default** removes the shared preset for future opens.
@@ -44,20 +46,16 @@ Each project's menu contains **Open in Explorer** and **Copy path**, with rename
 
 ## Create your first document
 
-![New document dialog with title, type, and Save highlighted](assets/create-document.png)
+1. Create a folder with **New topic** and choose **New document** in the folder's actions.
+2. Enter the **Title**, choose the **Document type**, and confirm the **Folder**. The dialog opens at 95% of the screen with Markdown selected.
+3. Edit the source on the left and check the live preview on the right. Drag the divider or focus it and press the arrow keys to resize the panes. On a narrow screen, switch between **Source** and **Preview**.
+4. Choose **Create** to save the current format and open the document. Switching between Markdown, YAML, SQL, DBML, JSON and HTML keeps each draft until you create a document or discard the drafts.
 
-1. Enter the title.
-2. Choose the document type; confirm the folder below it.
-3. Save the new document.
-
-
-1. Open the app and create a top-level topic/folder using **New topic**.
-2. In that folder's actions, choose **New document**.
-3. Enter the **Title**, choose the **document type**, and confirm the **Folder**. Choose Markdown for an ordinary article, then **Save**.
-4. Open the document and choose **Edit**. Write a short introduction in Visual or Source, then **Save**.
-5. Return to reading and confirm your text appears. Search for its title to find it again.
+![New document with title, document type, folder and Create highlighted](assets/create-document.png)
 
 New projects begin empty. The built-in **Example** project already includes the sample Little Café documents. Start at **Start here → Welcome to Little Café → Explore Atlas Docs**. Your own projects and Example do not overwrite each other.
+
+For **HTML**, select text in either pane to highlight the matching source or rendered text. Use **Select to find source** to locate the HTML for a preview element such as an image or button.
 
 ## Projects
 
@@ -110,7 +108,25 @@ A verified global npm installation started by the Atlas Docs CLI can use **Updat
 
 Open a document from the library tree. Use **Contents** to jump to headings. **Contents settings** controls the **From level** and **To level** range. The default is H1–H3; select H6 as the upper level to include deeply nested sections. Raising the upper level opens branches containing newly included headings. Saved preferences may change the range.
 
-Follow document links and inspect incoming links to related articles. Open images or diagrams to inspect them at a larger size. Markdown can include tables and Mermaid diagrams; OpenAPI files have an endpoint viewer, SQL files have a schema viewer, and YAML/JSON can be read as source. A displayed API definition does not mean a live API service is supplied.
+Follow document links and inspect incoming links to related articles. Open images or diagrams to inspect them at a larger size. Markdown can include tables and Mermaid diagrams; OpenAPI files have an endpoint viewer, SQL files have a syntax-highlighted code viewer, and YAML/JSON can be read as source. A displayed API definition does not mean a live API service is supplied.
+
+### Interactive database diagrams
+
+Choose **Edit** on a DBML file to change its source. Use **Split** to see the diagram as you type, then choose **Save** to update the file.
+
+In reading mode, open a DBML file to see the code on the left and the diagram on the right. Drag the divider to resize the panes, or use the arrow at the divider to hide or show the code. At narrow widths the panes stack. The code starts locked. Unlock the code to try changes in the diagram preview. Locking it again keeps those changes on screen and blocks typing. Changes made in this preview are temporary. The status bar shows table and group counts and any syntax issues.
+
+Find a table in the code pane and choose it to focus the diagram. Select text in Monaco and use **Find in diagram** from the context menu. On the diagram, right-click a table, field or relationship and choose **Go to source**. Use the arrow at the top right of the diagram to see schemas and DBML groups together. All sections start expanded. Search by table, schema or group name and show or hide entire sections or individual tables.
+
+Scroll to move vertically. Hold Ctrl (Command on macOS) and scroll to zoom. Drag the empty canvas with the left button to select tables or with the middle button to pan. Drag a table header to move it. Drag the group name or the empty space on its header to move the whole group. Only the chevron collapses or expands a group. You can also focus the table or group name and use the arrow keys to move it.
+
+Choose the palette on a table header to pick a color or enter a six-digit HEX value such as `#316896`. Choose **Apply** to use it on the table and mini map, or **Reset** to follow the theme. Table colors are saved in this browser with the diagram layout.
+
+Use **Auto arrange** next to **Line style** in the preview header to arrange groups in columns or rows. **Restore original layout** returns to the positions and group states in the document. Atlas remembers positions, collapsed groups, line style and mini map visibility in this browser for each library, document and diagram. These settings do not change the DBML file.
+
+Use **Line style** next to **Export SQL** to choose rounded, square, curved or straight connections. Lines may bend around tables. Hover over a connection or focus it with the keyboard to see the relationship at both ends. A crow’s foot marks the many end. **1** means exactly one and **0..1** means zero or one. The many end defaults to `0..*` because a required foreign key alone does not require every parent to have a child. If your model requires at least one, right-click the line and choose `Set … to 1..*` for that end. This display setting stays in your browser. Moving dots travel from the parent key to the foreign key unless reduced motion is enabled. Drag the mini map at the bottom right to pan, or scroll over it to zoom. Use **Mini map** to hide or show it.
+
+Choose **Save as DBML** on a SQL document to create a separate design while keeping the SQL file. Choose **Export SQL** in DBML to review and download PostgreSQL, MySQL, SQL Server, Oracle, SQLite or Snowflake DDL.
 
 ## File previews
 
@@ -196,13 +212,15 @@ Hover for details or use the preview zoom controls. **Copy Markdown** copies the
 
 ### Live D2 diagrams
 
-Write a fenced `d2` block in a Markdown page and choose **Edit → Split**. Atlas renders it locally as you type. Open **Example → File viewers → AWS architecture with D2** for a working example with bundled AWS icons. Use **Fit** or expand the preview to inspect a large diagram.
+Write a fenced `d2` block in a Markdown page and choose **Edit → Split**. Atlas renders it locally as you type. Open **Example → File viewers → AWS architecture with D2** for a working example with bundled AWS icons. Use **Fit** or expand the preview to inspect a large diagram. Drag across a label with the left mouse button and press **Ctrl+C** (or **Command+C** on macOS) to copy it. Hold the middle mouse button to move the diagram.
 
 ### Smart Table
 
 Open **Example → Start here → Smart Table** for thirteen working views. In a Markdown document, choose **Edit**, then **Smart Table** in the formatting toolbar. Save the table settings, then choose **Save** in the document header. Choose the table pencil to start editing. In Grid, double-click a cell or focus it and press Enter. Press Enter to apply the cell to the draft or Escape to cancel the cell edit. Use the row pencil to edit a whole row. Check rows to duplicate or delete them. Drag the six dots on a column or an unsorted row to move it. Undo reverses the last draft change. Choose **Save** on the table to write all changes or **Cancel** to discard the draft. Finish one table before editing another in the same document. Use Columns to hide, pin or resize fields. Shift-click headings to sort by several fields.
 
 Use Search & filter to add conditions and combine them with AND or OR. Use the three-dot menu beside the table tools to copy rows, export CSV or manage saved views. In paginated views with more than 25 results, choose the page size below the table. In edit mode you can also paste data or import CSV or TSV. Saved views stay in the current browser and project. Switch between Grid, Expandable, Read by row, Swap rows and columns, Tree, Grouped, Kanban, Gallery, Calendar, Timeline, Chart, Pivot and Matrix. In Tree, match the parent field to a name in the first column. In Matrix, use checkbox fields for permission examples. A permission example does not control actual access.
+
+In a Text cell, press **Shift+Enter** to start a new line. Press **Enter** to apply an inline edit. To merge cells in a Markdown document, choose the table pencil and then **Merge cells**. Pick the first and last rows and columns for a data range, or open **Group headers** to give adjacent columns a shared heading. Apply each merge, then choose **Done** and save the table. Grid and Expandable show merges when the whole range is visible and adjacent in its original order. A merge shows the upper-left value. **Split cells** shows the other values again.
 
 Choose Formula as a column type. Enter `=[Units]*[Price]`, `=SUM(A1:A10)` or `=SUM(Sales!D1:D3)`. Row 1 is the first data row in storage order. Linked tables must be in the same document. Enter the target table name in the linked record column options. Separate status and choice options with commas. Secret values are excluded from calculations and exports.
 

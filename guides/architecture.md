@@ -68,7 +68,7 @@ Each child runtime receives the selected project root as internal `DATA_DIR`. Pu
 
 | Library path | Contents |
 | --- | --- |
-| `docs/` | User Markdown, YAML, SQL, and JSON files, grouped in folders |
+| `docs/` | User Markdown, YAML, SQL, DBML, JSON, and HTML files, grouped in folders |
 | `db.json` | `schemaVersion`, assets, folders, comments, navigation order, and settings |
 | `uploads/` | Attachment bytes referenced by asset IDs |
 | `history/` | Revision content and metadata; legacy observed-content copies, if present |
@@ -84,7 +84,11 @@ Metadata writes also use in-process queues inside one server. Cross-process excl
 
 ## Rendering and editing
 
-Markdown supports headings, tables, links, images, Mermaid, and embedded structured content. Dedicated components render OpenAPI and SQL schemas. Source, Split, and Preview handle complex Markdown; the visual editor is gated when its round trip could lose syntax. See the [user guide](user-guide.md) for workflows.
+Markdown supports headings, tables, links, images, Mermaid, and embedded structured content. Dedicated components render OpenAPI and DBML. Monaco displays highlighted SQL. Source, Split, and Preview handle complex Markdown; the visual editor is gated when its round trip could lose syntax. See the [user guide](user-guide.md) for workflows.
+
+### Database diagrams
+
+SQL files and SQL fences use Monaco. DBML files and DBML fences use the interactive diagram component. The local POST /api/erd handler checks the runtime and library headers and accepts text only. It reads DDL with the DBML parser or the SQLite parser, returns a serializable schema, and generates DDL on request. The renderer binds each relationship to column handles. A DBML document keeps Atlas view metadata and logical references in a versioned comment. The normal document API handles conflicts and history. Logical references are excluded from exported DDL.
 
 ## Backup and recovery boundaries
 

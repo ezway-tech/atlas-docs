@@ -125,6 +125,8 @@ function Diagram({code,dark}:{code:string;dark:boolean}){
   return <>
     <PreviewCard title="Mermaid" sourceAction={jump.action} actions={<UiButton className="preview-action-btn" aria-pressed={fit} onClick={()=>setFit(v=>!v)}>{t('view.fit')}</UiButton>} zoom={zoom.handle} inlineResizable={!error} expandLabel={t('reader.zoomDiagramFullscreen')} onExpand={error?undefined:()=>open('fullscreen')}>
       <div className="diagram">{error?<pre>{error}</pre>:<PreviewZoomStage mode="content" scale={zoom.scale} panMode={zoom.panMode} onScaleChange={zoom.setScale} viewportClassName={fit&&zoom.scale===1?'diagram-scroll fit-diagram':'diagram-scroll'}><UiButton type="button" className="diagram-open" aria-label={t('reader.zoomDiagram')} onClick={e=>{
+        const selection=window.getSelection();
+        if(e.detail&&selection&&!selection.isCollapsed&&e.currentTarget.contains(selection.anchorNode))return;
         const node=(e.target as Element).closest('g.node');
         const line=node&&mermaidLine(code,node);
         if(node&&line&&jump.action&&!zoom.panMode){jump.select(line,node.textContent?.trim()||'');if(jump.split)return}
@@ -162,9 +164,11 @@ function Code({children,language,dark}:{children:React.ReactNode;language:string
   const lang=language.trim().toLowerCase();
   const [chart,setChart]=useViewState('showChart',false);
   const table=React.useMemo(()=>lang==='json'?readData('data.json',value):null,[lang,value]);
+  const diagram=lang.match(/^dbml-view:(\d+)$/);
+  if(diagram)return <StructuredPreview embedded kind="dbml" source={value} dark={dark} viewIndex={Number(diagram[1])}/>;
   if(lang==='d2')return <D2Diagram source={value}/>;
   if(lang==='mermaid')return <Diagram code={value} dark={dark}/>;
-  if(lang==='sql')return <StructuredPreview embedded kind="sql" source={value} dark={dark}/>;
+  if(lang==='dbml')return <StructuredPreview embedded kind={lang} source={value} dark={dark}/>;
   if((lang==='yaml'||lang==='yml'||lang==='json')&&looksLikeOpenApi(value))return <StructuredPreview embedded kind={lang==='json'?'json':'yaml'} source={value} dark={dark}/>;
   const monacoLang=monacoLanguage(lang);
   const copyTip=copied?t('common.copied'):t('common.copy');
@@ -183,14 +187,14 @@ function highlight(children:React.ReactNode,comments:Comment[],open:(id:string)=
   if(React.isValidElement<{children?:React.ReactNode}>(children))return React.cloneElement(children,{},highlight(children.props.children,comments,open,goLabel));return children;
 }
 
-const SPEC_EXT=/\.(md|ya?ml|sql|json)$/i;
+const SPEC_EXT=/\.(md|ya?ml|sql|dbml|json)$/i;
 
 function folderLink(id:string,href:string,image=false){
   const session=peekAtlasSession();
   if(!session?.folderMode||!href||/^(?:[a-z]+:|[/#?])/i.test(href))return null;
   const parts=id.split('/').slice(0,-1);
   const [pathname,fragment]=href.split('#');
-  if(!image&&!viewerFor(pathname)&&!/\.(?:md|markdown|ya?ml|sql|json)$/i.test(pathname))return null;
+  if(!image&&!viewerFor(pathname)&&!/\.(?:md|markdown|ya?ml|sql|dbml|json)$/i.test(pathname))return null;
   for(const raw of pathname.split('/')){
     let name;
     try{name=decodeURIComponent(raw);}catch{return null;}
@@ -278,7 +282,7 @@ export default function Markdown({saveTable,content,docId,viewScope,comments=[],
        resume.current={id:docId,content:body,line,position};
        try{await saveTable!(body)}catch(e){resume.current=previous;throw e}
       };
-      return <SmartTable resume={position} sourceLine={block.kind==='table'?line:undefined} data={block.data as TableData} tables={tables} rendered={rendered} save={saveTable?async (next,position)=>{
+      return <SmartTable documentTable resume={position} sourceLine={block.kind==='table'?line:undefined} data={block.data as TableData} tables={tables} rendered={rendered} save={saveTable?async (next,position)=>{
        const after=block.replace(next);
        if(after===content)return;
        await persist(after,position);

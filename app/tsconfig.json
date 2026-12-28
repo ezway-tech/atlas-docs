@@ -34,6 +34,7 @@
     "next-env.d.ts",
     "src/**/*.ts",
     "src/**/*.tsx",
+    "test-results/builds/erd-lock-dev/types/**/*.ts",
     "test-results/builds/headings-check/types/**/*.ts",
     "test-results/builds/help-check/types/**/*.ts",
     "test-results/builds/missing-dialog/types/**/*.ts",

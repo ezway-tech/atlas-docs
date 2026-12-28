@@ -118,6 +118,8 @@ for (const file of await readdir(src)) {
     `.viewer-stage-viewport{position:relative;flex:1;min-height:0;overflow:hidden;cursor:grab;touch-action:none}` +
     `.viewer-stage-viewport.is-dragging{cursor:grabbing}` +
     `.viewer-stage-content{position:absolute;top:0;left:0;transform-origin:0 0}` +
+    `:is(.viewer-stage-content,.bpmn-host,.drawio-host) :is(text,foreignObject){user-select:text;cursor:text}` +
+    `.bpmn-host .djs-visual text{pointer-events:auto}` +
     `.viewer-zoom-bar{position:absolute;top:10px;right:10px;z-index:20;display:inline-flex;align-items:center;gap:4px;padding:4px;border:1px solid var(--v-line);border-radius:8px;background:var(--v-surface);box-shadow:0 4px 14px #0002}` +
     `.viewer-zoom-bar button{height:28px;min-width:28px;padding:0 8px;border:0;background:transparent;font-size:12px;font-weight:600}` +
     `.viewer-zoom-pct{font-size:11px;color:var(--v-muted);padding:0 4px;font-variant-numeric:tabular-nums}` +
@@ -194,6 +196,7 @@ for (const file of await readdir(src)) {
     `.nb-outline-item{height:auto;min-height:26px;padding:4px 8px;border:0;background:transparent;justify-content:flex-start;text-align:left;font-size:12px;color:var(--v-ink)}` +
     `.nb-code-wrap{position:relative}` +
     `.nb-copy-btn{position:absolute;top:6px;right:6px;height:26px;min-height:26px;padding:0 8px;font-size:11px}` +
+    `.tree-toolbar .tree-match-count:empty{display:none}` +
     `.tree-root{font:13px/1.65 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}` +
     `.tree-node>summary{list-style:none;display:flex;align-items:center;gap:4px;cursor:pointer;padding:2px 6px;border-radius:5px;user-select:none}` +
     `.tree-node>summary::-webkit-details-marker{display:none}` +
@@ -201,6 +204,12 @@ for (const file of await readdir(src)) {
     `.tree-node[open]>summary>.tree-chevron{transform:rotate(90deg)}` +
     `.tree-node>summary:hover,.tree-leaf:hover{background:var(--v-soft)}` +
     `.tree-children{padding-left:16px;margin-left:12px;border-left:1px solid var(--v-line)}` +
+    `@media(max-width:460px){` +
+    `.tree-toolbar .ui-search-box{flex-basis:100%;min-width:0}` +
+    `.tree-toolbar button{flex:1;white-space:nowrap}` +
+    `.tree-inspector button{padding-inline:6px}` +
+    `.tree-children{margin-left:4px;padding-left:8px}` +
+    `.tree-node>summary{overflow-wrap:anywhere}}` +
     `.tree-leaf{padding:2px 6px 2px 24px;border-radius:5px;overflow-wrap:anywhere}` +
     `.tree-hidden{display:none}` +
     `.tree-key{font-weight:600;color:var(--v-ink)}` +

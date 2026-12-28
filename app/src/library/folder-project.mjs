@@ -6,7 +6,7 @@ import {emptyDatabase} from './schema.mjs';
 
 export const folderLayout = 'atlas-folder-v1';
 const controlFiles = new Set(['db.json', 'node_modules', '.git']);
-const documentExtensions = new Set(['.md', '.markdown', '.json', '.yaml', '.yml', '.sql']);
+const documentExtensions = new Set(['.md', '.markdown', '.json', '.yaml', '.yml', '.sql', '.dbml', '.html']);
 const digest = bytes => createHash('sha256').update(bytes).digest('hex');
 const ignored = name => name.startsWith('.') || name.toLowerCase() === 'node_modules';
 const supported = name => documentExtensions.has(path.extname(name).toLowerCase());

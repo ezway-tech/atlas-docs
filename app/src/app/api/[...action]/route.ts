@@ -33,7 +33,7 @@ type Params={params:Promise<{action:string[]}>};
 let updatePending=false;
 const json=(x:unknown,status=200)=>Response.json(x,{status,headers:{'Cache-Control':'no-store'}});
 const parts=async(c:Params)=>(await c.params).action;
-const DATA_ACTIONS=new Set(['secrets','terms','folder-image','folder-files','docs','folders','settings','order','comments','history','links','dashboard','media','storage','backup']);
+const DATA_ACTIONS=new Set(['erd','secrets','terms','folder-image','folder-files','docs','folders','settings','order','comments','history','links','dashboard','media','storage','backup']);
 /** GET /api/media/{uuid} bytes — browser img/video use rt/lib query instead of custom headers. */
 function isMediaBytesGet(name:string,method:string,seg:string[]){
   if(name==='folder-image'&&method==='GET')return true;
@@ -82,6 +82,13 @@ async function handler(req:NextRequest,c:Params){const seg=await parts(c),name=s
  }
  if(DATA_ACTIONS.has(name)){
    const project=await ensureLibraryPrepared();
+   if(name==='erd'&&method==='POST'){
+     if(!assertLocalAppRequest(req,'x-atlas-erd','1'))return json({error:'Invalid request'},403);
+     const input=await body();
+     if(typeof input?.source!=='string'||input.source.length>1_500_000)return json({errorKey:'errors.doc.tooLarge'},400);
+     const {processDiagram}=await import('@/lib/erd-server');
+     return json(await processDiagram(input));
+   }
    if(name==='secrets'){
      if(method!=='POST'||seg.length!==1||!assertLocalAppRequest(req,'x-atlas-vault','1'))return new Response(null,{status:403});
      const {vaultRequest}=await import('@/lib/vault-api');
@@ -142,7 +149,7 @@ async function handler(req:NextRequest,c:Params){const seg=await parts(c),name=s
  }
  if(name==='docs'){
    if(method==='GET'&&seg.length===1)return json(await listDocs(localeFromRequest(req)));
-   if(method==='POST'&&seg.length===1){const o=await body();const kind=o.kind==='yaml'||o.kind==='sql'||o.kind==='json'?o.kind:'md';return json(await createDoc(String(o.folder),String(o.title),kind));}
+   if(method==='POST'&&seg.length===1){const o=await body();const kind=o.kind==='yaml'||o.kind==='sql'||o.kind==='dbml'||o.kind==='json'||o.kind==='html'?o.kind:'md';return json(await createDoc(String(o.folder),String(o.title),kind,o.raw));}
    const id=seg.slice(1).join('/');safeDoc(id);
    if(method==='PATCH')return jsonRename(id,(await req.json()).title,getDoc);
    if(method==='GET')return json(await getDoc(id));if(method==='PUT'){const o=await body();return json(await saveDoc(id,String(o.raw),'edit',typeof o.version==='string'?o.version:undefined));}if(method==='DELETE')return json(await deleteDoc(id));

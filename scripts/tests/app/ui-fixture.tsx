@@ -19,21 +19,24 @@ import '../../../app/src/app/globals.css';import '../../../app/src/app/extras.cs
 import '../../../app/src/components/ui/utility-modal.css';
 import '../../../app/src/components/expandable-table.css';
 import '../../../app/src/components/smart-table.css';
+import '@xyflow/react/dist/style.css';
+import '../../../app/src/components/erd.css';
 import '../../../app/src/components/secrets.css';
 import '../../../app/src/components/help.css';
 import '../../../app/src/components/ui/file-picker.css';
-function Shell({children}:{children:React.ReactNode}){return <LocaleProvider initialLocale="vi"><KeymapProvider>{children}</KeymapProvider></LocaleProvider>;}
+function Shell({children, locale='vi'}:{children:React.ReactNode; locale?:React.ComponentProps<typeof LocaleProvider>['initialLocale']}){return <LocaleProvider initialLocale={locale}><KeymapProvider>{children}</KeymapProvider></LocaleProvider>;}
 function D2Fixture() {
   const [source,setSource] = useState('api -> database');
   const content = ['```d2',source,'```','','```d2','second -> diagram','```'].join('\n');
-  return <Shell><textarea aria-label="D2 source" value={source} onChange={e=>setSource(e.target.value)}/>
+  const locale = new URLSearchParams(location.search).get('locale') === 'es' ? 'es' : 'vi';
+  return <Shell locale={locale}><textarea aria-label="D2 source" value={source} onChange={e=>setSource(e.target.value)}/>
     <Markdown docId="test" dark={false} content={content}/></Shell>;
 }
 function DiagramFixture(){const [dark,setDark]=useState(false);const wide=location.search.includes('wide'),tall=location.search.includes('tall');const code=wide||tall?`flowchart ${tall?'TD':'LR'}\n`+Array.from({length:18},(_,i)=>`N${i}[Step ${i}] --> N${i+1}[Step ${i+1}]`).join('\n'):'flowchart LR\n A[Receive at dock] --> B[Put on a shelf] --> C[Issue to a job]';return <Shell><button onClick={()=>{document.documentElement.classList.toggle('dark');setDark(v=>!v);}}>Theme</button><Markdown docId="test" dark={dark} content={'```mermaid\n'+code+'\n```\n\n```mermaid\nflowchart TD\n A --> B\n```\n\n![test](/test-image.svg)'}/></Shell>;}
 function WideTableFixture(){
  const row=(cells:string[])=>'| '+cells.join(' | ')+' |';
  const long='abcdefghij'.repeat(20);
- const cells=['Description '.repeat(12),long,'[https://example.org/'+long+'](https://example.org)','`'+long+'`',...Array(6).fill('Long text '.repeat(18))];
+ const cells=['Description '.repeat(12),long,'[https://example.org/'+long+'](https://example.org)','`'+long+'`',...Array(10).fill('Long text '.repeat(18))];
  const table=[row(cells.map((_,i)=>i?'Column '+i:long)),row(cells.map(()=>'---')),...Array(3).fill(row(cells))];
  return <Shell><Markdown docId="test" content={[...table,'','| Name | Details |','| --- | --- |','| Tea | '+long+' |'].join('\n')}/></Shell>;
 }
@@ -43,7 +46,7 @@ function InlinePreviewFixture(){
     '| Name | Value |','| --- | --- |',...rows,'',
     '```text',...Array.from({length:50},(_,i)=>`Line ${i+1}`),'```','',
     '```html','<input aria-label="Example">','```','',
-    '```sql','CREATE TABLE orders (id INTEGER PRIMARY KEY);','```','','After the previews',
+    '```dbml','Table orders {','  id integer [pk]','}','```','','After the previews',
   ].join('\n');
   return <Shell><Markdown viewScope="test-project" docId="test" content={content}/></Shell>;
 }

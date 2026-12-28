@@ -36,6 +36,14 @@ try {
     tags: '',
   });
   const file = path.join(root, 'docs/start/expandable-table.md');
+  await fs.writeFile(path.join(root, 'docs/start/table-merge-check.md'), [
+    '---', 'title: Merge check', '---', '',
+    '| ID | Region | Office | First Name | Last Name | Phone |',
+    '|---|---|---|---|---|---|',
+    '| 10 | Western | Calgary | Ethan | Smith | 555-4562 |',
+    '| 15 | Eastern | Victoria | Jacob | Smith | 555-4563 |',
+    '| 20 | Northern | Ontario | Logan | Smith | 555-4564 |',
+  ].join('\n'));
   server = spawn(
     process.execPath,
     [
@@ -198,8 +206,11 @@ try {
       return {
         overlap: rect('.xt-body').bottom - rect('.utility-footer').top,
         overflow: Math.max(body.scrollWidth - body.clientWidth, el.scrollWidth - el.clientWidth),
-        heightDiff: rect('.xt-secret').height - rect('.xt-cell input').height,
-        notesDiff: rect('.xt-record').width - rect('.xt-cell textarea').width,
+        heightDiff: Math.max(
+          Math.abs(rect('.xt-secret').height - rect('.xt-cell input').height),
+          Math.abs(rect('.xt-secret').height - rect('.xt-cell[data-type="text"] textarea').height),
+        ),
+        notesDiff: rect('.xt-record').width - rect('.xt-cell[data-type="notes"] textarea').width,
       };
     });
     assert.ok(
@@ -309,9 +320,14 @@ try {
   await page.reload();
   await page.locator('.xt').nth(3).waitFor();
   await page.goto(origin + '/docs/start/smart-table');
-  await page.locator('.xt').nth(12).waitFor();
+  await page.locator('.xt').nth(13).waitFor();
   const smart = page.locator('.xt');
-  assert.equal(await smart.count(), 13);
+  assert.equal(await smart.count(), 14);
+  const contactsSample = smart.last();
+  assert.equal(await contactsSample.locator('th[colspan="3"]').innerText(), 'Contact Info');
+  assert.equal(await contactsSample.locator('td[rowspan="4"]').innerText(), 'Western');
+  assert.equal(await contactsSample.locator('td[colspan="2"]').innerText(), 'Shared reception');
+  assert.equal(await contactsSample.locator('.st-multiline').innerText(), '555-0101\nExt. 24');
   const cards = page.locator('.expandable-preview').filter({ has: page.locator('.st') });
   const layout = () =>
     cards.evaluateAll((nodes) =>
@@ -516,6 +532,116 @@ try {
   const updated = await fs.readFile(path.join(root, 'docs/start/explore.md'), 'utf8');
   assert.ok(updated.includes('[Latte recipe](../menu/latte.md)'));
   await example.getByRole('link', { name: 'Latte recipe' }).waitFor();
+  await page.goto(origin + '/docs/start/table-merge-check');
+  const contacts = page.locator('.xt').first();
+  const mergeDialog = page.getByRole('dialog', { name: 'Merge cells', exact: true });
+  const mergeTrigger = contacts.getByRole('button', { name: 'Merge cells', exact: true });
+  const choose = async (label, option) => {
+    await mergeDialog.getByRole('combobox', { name: label, exact: true }).click();
+    await page.getByRole('option', { name: option, exact: true }).click();
+  };
+  const { expect } = appRequire('@playwright/test');
+  await editTable(page);
+  await mergeTrigger.focus();
+  await mergeTrigger.press('Enter');
+  await expect(mergeDialog.locator('header h2')).toBeFocused();
+  await choose('First row', '#1 · 10');
+  await choose('Last row', '#2 · 15');
+  await choose('First column', 'Region');
+  await click(mergeDialog, 'Merge cells');
+  await choose('First row', '#3 · 20');
+  await choose('First column', 'Region');
+  await choose('Last column', 'Office');
+  await click(mergeDialog, 'Merge cells');
+  await mergeDialog.getByRole('tab', { name: 'Data cells' }).focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(mergeDialog.getByRole('tab', { name: 'Group headers' })).toHaveAttribute('aria-selected', 'true');
+  await choose('First column', 'First Name');
+  await choose('Last column', 'Phone');
+  await mergeDialog.getByLabel('Group name').fill('Contact Info');
+  await click(mergeDialog, 'Group headers');
+  await page.keyboard.press('Escape');
+  await expect(mergeTrigger).toBeFocused();
+  const columnGroup = contacts.locator('th[scope=colgroup]');
+  await expect(columnGroup).toHaveText('Contact Info');
+  await expect(columnGroup).toHaveAttribute('colspan', '3');
+  await expect(contacts.locator('th[rowspan="2"]').getByText('Region')).toBeVisible();
+  await expect(contacts.locator('td[rowspan="2"]')).toHaveText('Western');
+  await expect(contacts.locator('td[colspan="2"]')).toHaveText('Northern');
+  await expect(contacts.getByText('Eastern', { exact: true })).toHaveCount(0);
+  const office = contacts.getByRole('cell', { name: 'Calgary', exact: true });
+  await office.focus();
+  await page.keyboard.press('Enter');
+  const editor = contacts.getByRole('textbox', { name: 'Office', exact: true });
+  await expect(editor).toHaveValue('Calgary');
+  await editor.press('End');
+  await editor.press('Shift+Enter');
+  await editor.pressSequentially('Floor 2');
+  await editor.dblclick();
+  await expect(editor).toHaveValue('Calgary\nFloor 2');
+  await editor.press('Enter');
+  await expect(contacts.locator('.st-multiline')).toHaveText('Calgary\nFloor 2', { useInnerText: true });
+  await save();
+  await page.reload();
+  await expect(columnGroup).toHaveAttribute('colspan', '3');
+  await expect(contacts.locator('td[rowspan="2"]')).toHaveText('Western');
+  await expect(contacts.locator('td[colspan="2"]')).toHaveText('Northern');
+  assert.equal(await contacts.locator('.st-multiline').innerText(), 'Calgary\nFloor 2');
+  const view = page.locator('.expandable-preview').filter({ has: contacts }).getByRole('combobox', { name: 'Table view' });
+  await view.click();
+  await page.getByRole('option', { name: 'Expandable', exact: true }).click();
+  await expect(contacts.locator('td[rowspan="2"]')).toHaveText('Western');
+  const detailsToggle = contacts.getByRole('button', { name: 'Toggle details', exact: true }).first();
+  await detailsToggle.click();
+  await expect(contacts.getByText('Eastern', { exact: true })).toBeVisible();
+  await detailsToggle.click();
+  await expect(contacts.locator('td[rowspan="2"]')).toHaveText('Western');
+  await view.click();
+  await page.getByRole('option', { name: 'Grid', exact: true }).click();
+  await contacts.getByRole('searchbox').fill('Eastern');
+  await expect(contacts.getByText('Eastern', { exact: true })).toBeVisible();
+  await expect(contacts.locator('td[rowspan]')).toHaveCount(0);
+  await contacts.getByRole('searchbox').clear();
+  await capture('merged-wide', contacts);
+  await page.setViewportSize({ width: 390, height: 820 });
+  await page.evaluate(() => {
+    document.documentElement.classList.add('dark');
+    document.documentElement.dataset.uiPalette = 'atlas-navy';
+    document.documentElement.style.setProperty('--ui-scale', '1.3');
+  });
+  await capture('merged-phone', contacts);
+  await editTable(page);
+  await mergeTrigger.click();
+  await capture('merge-phone-cells', mergeDialog);
+  assert.ok(await mergeDialog.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+  await mergeDialog.getByRole('tab', { name: 'Group headers' }).click();
+  await mergeDialog.getByRole('combobox', { name: 'First column' }).click();
+  await capture('merge-phone-options', page.getByRole('listbox'));
+  await page.keyboard.press('Escape');
+  await expect(mergeDialog.getByRole('combobox', { name: 'First column' })).toBeFocused();
+  await capture('merge-phone-headers', mergeDialog);
+  await click(mergeDialog, 'Split cells');
+  await mergeDialog.getByRole('tab', { name: 'Data cells' }).click();
+  await mergeDialog.getByRole('button', { name: 'Split cells' }).first().click();
+  await click(mergeDialog, 'Done');
+  await expect(contacts.getByText('Eastern', { exact: true })).toBeVisible();
+  await expect(columnGroup).toHaveCount(0);
+  await click(tableBar(), 'Undo');
+  await expect(contacts.locator('td[rowspan="2"]')).toHaveText('Western');
+  await click(tableBar(), 'Cancel');
+  await page.evaluate(() => document.documentElement.style.removeProperty('--ui-scale'));
+  await page.setViewportSize({ width: 1280, height: 860 });
+  const translated = await browser.newContext({ locale: 'es-ES', viewport: { width: 390, height: 820 } });
+  const translatedPage = await translated.newPage();
+  await translatedPage.goto(page.url());
+  await translatedPage.evaluate(() => document.documentElement.style.setProperty('--ui-scale', '1.3'));
+  await click(translatedPage.locator('.st-end-actions'), 'Editar tabla');
+  await click(translatedPage.locator('.xt'), 'Combinar celdas');
+  const translatedDialog = translatedPage.getByRole('dialog', { name: 'Combinar celdas' });
+  await translatedDialog.getByRole('tab', { name: 'Agrupar encabezados' }).click();
+  assert.ok(await translatedDialog.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+  await capture('merge-phone-spanish', translatedDialog);
+  await translated.close();
   await page.goto(origin + '/docs/viewers/data');
   await page.getByText('sales.csv', { exact: true }).first().click();
   await page.getByRole('button', { name: 'Smart Table', exact: true }).first().click();

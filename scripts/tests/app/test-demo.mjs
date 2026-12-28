@@ -49,7 +49,14 @@ try{
  await expect.poll(async()=>(await json('/api/settings')).theme).toBe('light');
  await page.goto(origin+'/docs/operations/order-flow');await expect(page.locator('.diagram svg')).toBeVisible();
  await page.goto(origin+'/docs/ordering/openapi.yml');await expect(page.locator('.swagger-ui')).toBeVisible();
- await page.goto(origin+'/docs/ordering/schema.sql');await expect(page.locator('.react-flow')).toBeVisible();
+ await page.goto(origin+'/docs/ordering/schema.sql');
+ await expect(page.locator('.sql-source-content .monaco-editor')).toBeVisible();
+ await expect(page.locator('.react-flow')).toHaveCount(0);
+ await page.getByRole('link',{name:'DBML',exact:true}).click();
+ await expect(page).toHaveURL(/\/docs\/ordering\/schema\.dbml$/);
+ await expect(page.locator('.dbml-content .monaco-editor')).toBeVisible();
+ await expect(page.locator('.react-flow__edge')).toHaveCount(3);
+ await expect(page.locator('.erd-frame-label')).toHaveCount(2);
  await page.goto(origin+'/docs/menu/latte');await expect(page.locator('article mark')).toHaveText('Use dairy milk or oat milk.');
  const latteRow=page.locator('.tree-doc a[href="/docs/menu/latte"]');
  const rename=page.getByRole('dialog',{name:'Đổi tên hiển thị'});

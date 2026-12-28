@@ -238,6 +238,7 @@ export function render({ name, text }) {
 
   function renderTree() {
     const { bar, body } = scrollShell();
+    bar.classList.add('tree-toolbar');
     const search = searchInput('Filter keys or values', bar);
 
     const matchBadge = element('span', '', bar);

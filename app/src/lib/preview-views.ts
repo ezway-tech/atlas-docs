@@ -85,7 +85,7 @@ export function indexPreviews(blocks:Inventory){
     const code=node.children[0];
     const lang=code?.type==='element'?String(code.properties.className||'').replace(/^language-/,'').toLowerCase():'';
     identity=text(node).trimEnd();
-    kind=['mermaid','sql','d2','vega','vega-lite','html','svg','dot','bpmn','geojson','csv','tsv','excalidraw'].includes(lang)?lang:'code';
+    kind=['mermaid','sql','dbml','d2','vega','vega-lite','html','svg','dot','bpmn','geojson','csv','tsv','excalidraw'].includes(lang)?lang:'code';
     if((lang==='yaml'||lang==='yml')&&looksLikeOpenApi(identity))kind='openapi';
     if(lang==='artifact')try{
      const spec=JSON.parse(identity);

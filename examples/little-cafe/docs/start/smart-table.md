@@ -131,3 +131,20 @@ Select a number to see its source rows. Try SUM for revenue by region and produc
 | Wednesday | 39 |
 
 <!--atlas-table:1 {"id":"demo_chart","mode":"chart","title":"Weekly orders","columns":[{"id":"c0","name":"Day","type":"text","detail":false},{"id":"c1","name":"Orders","type":"number","detail":false}],"ids":["r0","r1","r2"]} -->
+
+## Contact directory
+
+Region and Office span rows. Contact Info groups three columns, and Shared reception spans two cells in one row.
+
+Choose the table pencil and double-click Maya's phone number. Press **Shift+Enter** to add another line in the same Text cell.
+
+| ID | Region | Office | First Name | Last Name | Phone |
+| --- | --- | --- | --- | --- | --- |
+| 10 | Western | Calgary | Maya | Chen | 555-0101&#10;Ext. 24 |
+| 15 | Western | Calgary | Leo | Park | 555-0102 |
+| 20 | Western | Victoria | Nora | Patel | 555-0103 |
+| 25 | Western | Victoria | Shared reception |  | 555-0104 |
+| 30 | Eastern | Toronto | Eli | Brooks | 555-0105 |
+| 35 | Eastern | Toronto | Ava | Kim | 555-0106 |
+
+<!--atlas-table:1 {"id":"demo_merge_contacts","title":"Contact directory","mode":"grid","columns":[{"id":"c0","name":"ID","type":"text","detail":false},{"id":"c1","name":"Region","type":"text","detail":false},{"id":"c2","name":"Office","type":"text","detail":false},{"id":"c3","name":"First Name","type":"text","detail":false},{"id":"c4","name":"Last Name","type":"text","detail":false},{"id":"c5","name":"Phone","type":"text","detail":false}],"headerGroups":[{"label":"Contact Info","columns":["c3","c4","c5"]}],"cellMerges":[{"rows":["r0","r1","r2","r3"],"columns":["c1"]},{"rows":["r4","r5"],"columns":["c1"]},{"rows":["r0","r1"],"columns":["c2"]},{"rows":["r2","r3"],"columns":["c2"]},{"rows":["r4","r5"],"columns":["c2"]},{"rows":["r3"],"columns":["c3","c4"]}],"literals":{"1:5":"555\u002d0101\nExt. 24"},"ids":["r0","r1","r2","r3","r4","r5"]} -->

@@ -264,7 +264,7 @@ export function activeScopes(runtime:KeyRuntime,image:boolean):Scope[]{
 
 export function fieldKind(target:EventTarget|null):'source'|'field'|null{
  if(!(target instanceof Element))return null;
- if(target.closest('.cm-editor'))return 'source';
+ if(target.closest('.cm-editor,.monaco-editor'))return 'source';
  if(target.closest('input,textarea,select,[contenteditable="true"]'))return 'field';
  return null;
 }

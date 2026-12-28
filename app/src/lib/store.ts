@@ -22,6 +22,8 @@ import {effectiveBackupLimits} from './backup-policy';
 import {effectiveHistoryLimits,selectHistoryPrune,HISTORY_DEFAULTS} from './history-policy';
 import {ensureLibraryPrepared} from './runtime-prepare';
 import {isManagerMode} from './library-capabilities';
+import {documentStarter,slug} from './document-starter';
+export {slug} from './document-starter';
 export const ROOT=DATA_ROOT;
 export const docsRoot=path.join(ROOT,'docs');
 export const uploadsRoot=path.join(ROOT,'uploads');
@@ -89,11 +91,10 @@ export function writeDB<T>(fn:(d:DB)=>T|Promise<T>):Promise<T>{
   const task=serial.catch(()=>{}).then(async()=>{const x=await db();await x.read();x.data=fill(x.data);const ret=await fn(x.data);compactReferences(x.data);await x.write();return ret;});serial=task;return task;
 }
 export function safeFolder(id:string){if(!/^[a-z0-9][a-z0-9_ /-]*$/.test(id)||id.split('/').length>MAX_FOLDER_DEPTH||id.split('/').some(x=>!x||x==='..'))throw new AppError('errors.folder.pathInvalid');return id;}
-export function safeDoc(id:string){if(!/^[a-z0-9][a-z0-9_ /-]*(\.(yml|yaml|sql|json))?$/.test(id)||id.split('/').length<2||id.split('/').length>MAX_FOLDER_DEPTH+1||id.split('/').some(x=>!x||x==='..'))throw new AppError('errors.doc.pathInvalid');return id;}
-export function docKind(id:string):DocKind{if(/\.ya?ml$/i.test(id))return 'yaml';if(/\.sql$/i.test(id))return 'sql';if(/\.json$/i.test(id))return 'json';return 'md';}
+export function safeDoc(id:string){if(!/^[a-z0-9][a-z0-9_ /-]*(\.(yml|yaml|sql|dbml|json|html))?$/.test(id)||id.split('/').length<2||id.split('/').length>MAX_FOLDER_DEPTH+1||id.split('/').some(x=>!x||x==='..'))throw new AppError('errors.doc.pathInvalid');return id;}
+export function docKind(id:string):DocKind{if(/\.ya?ml$/i.test(id))return 'yaml';if(/\.dbml$/i.test(id))return 'dbml';if(/\.sql$/i.test(id))return 'sql';if(/\.json$/i.test(id))return 'json';if(/\.html$/i.test(id))return 'html';return 'md';}
 export const folderFile=(f:string)=>path.join(docsRoot,...safeFolder(f).split('/'));
 export const docFile=(f:string)=>{const id=safeDoc(f);return path.join(docsRoot,...id.split('/'))+(docKind(id)==='md'?'.md':'');};
-export const slug=(title:string)=>title.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,65)||'untitled';
 /** Display title when db.json has no folder entry: keep the path basename as-is. */
 export function folderTitleFromSlug(pathOrSegment:string){
  return String(pathOrSegment||'').split('/').filter(Boolean).at(-1)||String(pathOrSegment||'')||'untitled';
@@ -114,7 +115,7 @@ function markdownParts(raw:string){
   return {data:{} as Record<string,unknown>,content:raw};
 }
 export function strip(raw:string){return markdownParts(raw).content;}
-export function mapDoc(id:string,raw:string,updatedAt:string):DocInfo{const kind=docKind(id),category=id.split('/').slice(0,-1).join('/');if(kind!=='md'){const file=id.split('/').at(-1)||id;return {id,kind,title:file.replace(/\.(ya?ml|sql|json)$/i,''),description:'',category,order:999,updatedAt,text:raw.slice(0,50000),headings:[],content:raw,raw};}const parsed=markdownParts(raw),body=parsed.content;return {id,kind,title:String(parsed.data.title||id.split('/').at(-1)),description:String(parsed.data.description||''),category,order:Number(parsed.data.order??999),updatedAt,text:body.replace(/[`#>*|_]/g,' ').slice(0,50000),headings:extractHeadings(raw),content:body,raw};}
+export function mapDoc(id:string,raw:string,updatedAt:string,filename=id.split('/').at(-1)||id):DocInfo{const kind=docKind(filename),category=id.split('/').slice(0,-1).join('/');if(kind!=='md'){return {id,kind,title:filename.replace(/\.(ya?ml|sql|dbml|json|html)$/i,''),description:'',category,order:999,updatedAt,text:raw.slice(0,50000),headings:[],content:raw,raw};}const parsed=markdownParts(raw),body=parsed.content;return {id,kind,title:String(parsed.data.title||filename),description:String(parsed.data.description||''),category,order:Number(parsed.data.order??999),updatedAt,text:body.replace(/[`#>*|_]/g,' ').slice(0,50000),headings:extractHeadings(raw),content:body,raw};}
 const metaFile=(md:string)=>md.replace(/\.md$/i,'.json');
 function historyDir(id:string){return path.join(historyRoot,...safeDoc(id).split('/'));}
 export async function revision(id:string,raw:string,reason:HistoryReason='edit'){const dir=historyDir(id);await mkdir(dir,{recursive:true});const capturedAt=new Date().toISOString();const name=capturedAt.replace(/[:.]/g,'-')+'_'+crypto.randomUUID()+'.md';const file=path.join(dir,name);await writeFile(file,raw,{flag:'wx'});try{await writeFile(metaFile(file),JSON.stringify({capturedAt,reason}));}catch(e){await rm(file,{force:true});throw e;}return name;}
@@ -155,9 +156,25 @@ export async function readLibrary(){const {map,version:rev,skipped}=await loadCa
 function publish(doc:DocInfo){const {content:_c,raw:_r,...summary}=doc;return summary;}
 export async function listDocs(locale?:Locale){const {map}=await loadCatalog();const {docTitles:titles,navigationOrder}=await readDB();const docs=[...map.values()].map(slot=>({...publish(slot.doc),title:titles?.[slot.doc.id]??slot.doc.title}));if(!locale)return docs;return sortCatalog(docs,'docs',navigationOrder,locale);}
 export async function getDoc(id:string){safeDoc(id);const {map}=await loadCatalog();const doc=map.get(id)?.doc;return doc?{...doc,version:contentHash(doc.raw||''),title:(await readDB()).docTitles?.[id]??doc.title}:null;}
-function starter(kind:DocKind,title:string){if(kind==='yaml')return `openapi: 3.0.3\ninfo:\n  title: ${JSON.stringify(title)}\n  version: "1.0.0"\npaths:\n  /example:\n    get:\n      summary: Ví dụ\n      responses:\n        "200":\n          description: OK\n`;if(kind==='sql'){const table=/^[a-z][a-z0-9_]*$/.test(slug(title).replace(/-/g,'_'))?slug(title).replace(/-/g,'_'):'example';return `CREATE TABLE ${table} (\n  id INTEGER PRIMARY KEY,\n  name TEXT NOT NULL\n);\n`;}if(kind==='json')return `{\n  "name": ${JSON.stringify(title)},\n  "version": "1.0.0"\n}\n`;return `---\ntitle: ${JSON.stringify(title)}\ndescription: ""\n---\n\n# ${title}\n`;}
-const kindExt:Record<Exclude<DocKind,'md'>,string>={yaml:'.yml',sql:'.sql',json:'.json'};
-export async function createDoc(folder:string,title:string,kind:DocKind='md'){return withLibraryLock(async()=>{safeFolder(folder);const base=slug(title);const id=folder+'/'+(kind==='md'?base:base+kindExt[kind]);await requireVisibleDoc(id);const file=docFile(id);await mkdir(path.dirname(file),{recursive:true});await writeFile(file,starter(kind,title),{flag:'wx'});expireDoc(id);return getDoc(id);});}
+const kindExt:Record<Exclude<DocKind,'md'>,string>={yaml:'.yml',sql:'.sql',dbml:'.dbml',json:'.json',html:'.html'};
+export function docDraftContent(raw:unknown,starter:string){
+  if(typeof raw!=='string')return starter;
+  if(raw.length>1_500_000)throw new AppError('errors.doc.tooLarge');
+  return raw;
+}
+export async function createDoc(folder:string,title:string,kind:DocKind='md',raw?:unknown){
+  const content=docDraftContent(raw,documentStarter(kind,title));
+  return withLibraryLock(async()=>{
+    safeFolder(folder);
+    const id=folder+'/'+slug(title)+(kind==='md'?'':kindExt[kind]);
+    await requireVisibleDoc(id);
+    const file=docFile(id);
+    await mkdir(path.dirname(file),{recursive:true});
+    await writeFile(file,content,{flag:'wx'});
+    expireDoc(id);
+    return getDoc(id);
+  });
+}
 export async function saveDoc(id:string,raw:string,reason:HistoryReason='edit',baseHash?:string){return withLibraryLock(()=>withDocLock(id,async()=>{if(raw.length>1_500_000)throw new AppError('errors.doc.tooLarge');const old=await getDoc(id);if(!old)throw new AppError('errors.doc.notFound');if(baseHash!==undefined&&contentHash(old.raw||'')!==baseHash)throw new AppError('errors.doc.changed',409);if(old.raw===raw)return old;const revName=await revision(id,old.raw||'',reason);const file=docFile(id),tmp=file+'.'+crypto.randomUUID()+'.tmp';activeTemps.add(tmp);try{await writeFile(tmp,raw);await rename(tmp,file);}catch(e){await rm(path.join(historyDir(id),revName),{force:true});await rm(metaFile(path.join(historyDir(id),revName)),{force:true});await rm(tmp,{force:true}).catch(()=>{});throw e;}finally{activeTemps.delete(tmp);}await pruneHistory(id,reason==='restore'?revName:undefined);expireDoc(id);return getDoc(id);}));}
 export async function deleteDoc(id:string){return withLibraryLock(async()=>{await requireVisibleDoc(id);const file=docFile(id);try{await stat(file);}catch{throw new AppError('errors.doc.notFound');}await trashDocument(id,d=>{if(d.docTitles)delete d.docTitles[id];detachNode(d,'doc',id);d.comments=d.comments.filter(x=>x.docId!==id);return {ok:true};});expireDoc(id);return {ok:true};});}
 export async function listFolders(locale?:Locale){const folders=await loadFolders();if(!locale)return folders;const orders=(await readDB()).navigationOrder;return sortCatalog(folders,'folders',orders,locale);}

@@ -46,7 +46,17 @@ export type Column = {
   detail: boolean;
 };
 export type Row = { id: string; cells: Record<string, string> };
-export type TableData = { id?: string; mode?: string; title: string; columns: Column[]; rows: Row[] };
+export type CellMerge = { rows: string[]; columns: string[] };
+export type HeaderGroup = { columns: string[]; label: string };
+export type TableData = {
+  id?: string;
+  mode?: string;
+  title: string;
+  columns: Column[];
+  rows: Row[];
+  cellMerges?: CellMerge[];
+  headerGroups?: HeaderGroup[];
+};
 
 const validId = (id: unknown) =>
   typeof id === 'string' && /^[\w-]{1,80}$/.test(id) && !(id in Object.prototype);

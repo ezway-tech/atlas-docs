@@ -16,6 +16,7 @@ import {
   BookMarked,
   GripVertical,
   GripHorizontal,
+  Merge,
   Pencil,
   ArrowUpDown,
   ArrowUp,
@@ -31,7 +32,8 @@ import { newId } from '../lib/smart-codec.mjs';
 import { peekAtlasSession } from '@/lib/atlas-client';
 import { withMediaSession } from '@/lib/media-url';
 import { resolver } from '../lib/smart-formulas';
-import { Button, Checkbox, IconButton, Input } from './ui/controls';
+import { tableMerges, visibleMerges } from '../lib/smart-merges';
+import { Button, Checkbox, IconButton, Input, Textarea } from './ui/controls';
 import { Select } from './ui/select';
 import { DropdownMenu, MenuItem, MenuSeparator } from './ui/patterns';
 import { ConfirmDialog } from './ui/dialog';
@@ -43,6 +45,7 @@ import ExpandablePreview from './ExpandablePreview';
 import { TableAction } from './TableAction';
 import TableLayouts from './TableLayouts';
 import TableChart from './TableChart';
+import SmartMergeDialog from './SmartMergeDialog';
 import { Editor, type Mode } from './ExpandableTable';
 import { PreviewZoomStage, usePreviewZoom } from './PreviewZoom';
 
@@ -67,6 +70,7 @@ type Props = {
   tables?: TableData[];
   rendered?: React.ReactNode[][];
   external?: boolean;
+  documentTable?: boolean;
 };
 import { tableModes as modes } from '../lib/expandable-table';
 const numeric = /^[\p{Sc}]?\s*([+-]?\d+(?:[.,]\d+)?)\s*([\p{L}%\p{Sc}]*)$/u;
@@ -83,7 +87,7 @@ export function TableDraftScope({ children }: { children: React.ReactNode }) {
   return <DraftContext.Provider value={{ active, setActive }}>{children}</DraftContext.Provider>;
 }
 
-export default function SmartTable({ sourceLine, data: original, save: write, tables, rendered, external, resume }: Props) {
+export default function SmartTable({ sourceLine, data: original, save: write, tables, rendered, external, documentTable, resume }: Props) {
   const scope = React.useContext(DraftContext);
   const owner = React.useId();
   const [editing, setEditing] = useState(false);
@@ -119,6 +123,7 @@ export default function SmartTable({ sourceLine, data: original, save: write, ta
   const [page, setPage] = useState(resume?.page ?? 0),
     [size, setSize] = useViewState('pageSize', 50);
   const [edit, setEdit] = useState<{ mode: Mode; id?: string }>();
+  const [merging, setMerging] = useState(false);
   const [inline, start] = useState<{ row: Row; col: Column; value: string }>();
   const [opened, open] = useState<string[]>([]),
     [selected, choose] = useState<string[]>([]);
@@ -138,6 +143,7 @@ export default function SmartTable({ sourceLine, data: original, save: write, ta
   const [name, rename] = useState('');
   const clip = useRef<HTMLInputElement>(null);
   const { columns, rows } = data;
+  const merges = useMemo(() => tableMerges(data), [data]);
   const secretColumns = useMemo(() => new Set(columns.filter((c) => {
     if (c.type === 'secret') return true;
     if (c.type !== 'text' || !rendered) return false;
@@ -295,7 +301,8 @@ export default function SmartTable({ sourceLine, data: original, save: write, ta
     if (!validTable(next)) throw Error(x('invalid'));
     warn('');
     remember(undo ? history.slice(0, -1) : [...history.slice(-9), data]);
-    setDraft(next === original ? undefined : next);
+    const clean = next.cellMerges || next.headerGroups ? { ...next, ...tableMerges(next) } : next;
+    setDraft(next === original ? undefined : clean);
     choose([]);
     start(undefined);
   };
@@ -364,20 +371,25 @@ export default function SmartTable({ sourceLine, data: original, save: write, ta
   function cell(r: Row, c: Column): React.ReactNode {
     const s = r.cells[c.id] || '',
       v = value(r, c);
-    if (inline?.row === r && inline.col === c)
+    if (inline?.row === r && inline.col === c) {
+      const props = {
+        autoFocus: true,
+        'aria-label': c.name,
+        value: inline.value,
+        onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => start({ ...inline, value: e.target.value }),
+        onKeyDown: (e: React.KeyboardEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+          e.stopPropagation();
+          if (e.nativeEvent.isComposing) return;
+          if (e.key === 'Escape') start(undefined);
+          if (e.key === 'Enter' && !(c.type === 'text' && e.shiftKey)) {
+            e.preventDefault();
+            change(r, c, inline.value);
+          }
+        },
+      };
       return (
-        <div className="st-tools" onClick={(e) => e.stopPropagation()}>
-          <Input
-            autoFocus
-            aria-label={c.name}
-            value={inline.value}
-            onChange={(e) => start({ ...inline, value: e.target.value })}
-            onKeyDown={(e) => {
-              e.stopPropagation();
-              if (e.key === 'Escape') start(undefined);
-              if (e.key === 'Enter') change(r, c, inline.value);
-            }}
-          />
+        <div className="st-tools" onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
+          {c.type === 'text' ? <Textarea rows={inline.value.includes('\n') ? 2 : 1} {...props} /> : <Input {...props} />}
           <IconButton label={t('common.apply')} onClick={() => change(r, c, inline.value)}>
             <Check size={15} />
           </IconButton>
@@ -386,6 +398,7 @@ export default function SmartTable({ sourceLine, data: original, save: write, ta
           </IconButton>
         </div>
       );
+    }
     if (c.type === 'secret') return s ? <SecretButton reference={s.slice(9, -2)} /> : '—';
     if (c.type === 'checkbox')
       return (
@@ -439,9 +452,10 @@ export default function SmartTable({ sourceLine, data: original, save: write, ta
         </span>
       );
     const ri = originalRows.get(r.id), ci = originalColumns.get(c.id);
-    if (c.type === 'text' && ri !== undefined && ci !== undefined && original.rows[ri].cells[c.id] === r.cells[c.id])
-      return rendered?.[ri]?.[ci] ?? v;
-    return v;
+    const content = c.type === 'text' && ri !== undefined && ci !== undefined && original.rows[ri].cells[c.id] === s
+      ? rendered?.[ri]?.[ci] ?? v
+      : v;
+    return c.type === 'text' && /[\r\n]/.test(s) ? <span className="st-multiline">{content}</span> : content;
   }
   function selection(id: string) {
     choose(selected.includes(id) ? selected.filter((k) => k !== id) : [...selected, id]);
@@ -537,14 +551,54 @@ export default function SmartTable({ sourceLine, data: original, save: write, ta
     const cols = pin
       ? [...visible.filter((c) => c.id === pin), ...visible.filter((c) => c.id !== pin)]
       : visible;
+    const { headers, cells } = visibleMerges(
+      mode === 'grid' || expand ? merges : { cellMerges: [], headerGroups: [] },
+      list.map(row => row.id), cols.map(column => column.id), pin, expand ? opened : [],
+    );
+    const headerRows = headers.size ? 2 : undefined;
+    const leadingCols = Number(canMoveRows) + Number(expand) + Number(selectable);
+    const trailingCol = !!save && !expand;
+    const heading = (c: Column, rowSpan?: number) => {
+      const order = sorting.find(s => s.id === c.id);
+      return (
+        <th
+          key={c.id}
+          scope="col"
+          rowSpan={rowSpan}
+          className={pin === c.id ? 'st-pin' : ''}
+          style={columnStyle(c)}
+          aria-sort={order ? (order.desc ? 'descending' : 'ascending') : 'none'}
+          {...dropTarget('columns', c.id)}
+        >
+          {selectable && grip('columns', c.id, c.name, cols)}
+          {c.type === 'secret' ? c.name : (
+            <Button className="xt-sort" onClick={(e) => {
+              const prev = e.shiftKey ? sorting.filter(s => s.id !== c.id) : [];
+              update({ sorting: order?.desc ? prev : [...prev, { id: c.id, desc: !!order }] });
+            }}>
+              {c.name}
+              {!order ? <ArrowUpDown size={14} /> : order.desc ? <ArrowDown size={14} /> : <ArrowUp size={14} />}
+            </Button>
+          )}
+        </th>
+      );
+    };
     return (
       <table>
-        <thead>
+        {headerRows && <>
+          {leadingCols > 0 && <colgroup span={leadingCols} />}
+          {cols.map(c => {
+            const group = headers.get(c.id);
+            return !group || group.columns[0] === c.id ? <colgroup key={c.id} span={group?.columns.length} /> : null;
+          })}
+          {trailingCol && <colgroup />}
+        </>}
+        <thead className={headerRows ? 'st-grouped-headers' : undefined}>
           <tr>
-            {canMoveRows && <th className="st-control" aria-label={t('workspace.tree.dragReorder')} />}
-            {expand && <th className="st-control" aria-label={x('toggle')} />}
+            {canMoveRows && <th className="st-control" rowSpan={headerRows} aria-label={t('workspace.tree.dragReorder')} />}
+            {expand && <th className="st-control" rowSpan={headerRows} aria-label={x('toggle')} />}
             {selectable && (
-              <th className="st-select">
+              <th className="st-select" rowSpan={headerRows}>
                 <Checkbox
                   aria-label={x('selectRows')}
                   ref={(node) => {
@@ -556,41 +610,13 @@ export default function SmartTable({ sourceLine, data: original, save: write, ta
               </th>
             )}
             {cols.map((c) => {
-              const order = sorting.find((s) => s.id === c.id);
-              return (
-                <th
-                  key={c.id}
-                  className={pin === c.id ? 'st-pin' : ''}
-                  style={columnStyle(c)}
-                  aria-sort={order ? (order.desc ? 'descending' : 'ascending') : 'none'}
-                  {...dropTarget('columns', c.id)}
-                >
-                  {selectable && grip('columns', c.id, c.name, cols)}
-                  {c.type === 'secret' ? (
-                    c.name
-                  ) : (
-                    <Button
-                      className="xt-sort"
-                      onClick={(e) => {
-                        const prev = e.shiftKey ? sorting.filter((s) => s.id !== c.id) : [];
-                        update({ sorting: order?.desc ? prev : [...prev, { id: c.id, desc: !!order }] });
-                      }}
-                    >
-                      {c.name}
-                      {!order ? (
-                        <ArrowUpDown size={14} />
-                      ) : order.desc ? (
-                        <ArrowDown size={14} />
-                      ) : (
-                        <ArrowUp size={14} />
-                      )}
-                    </Button>
-                  )}
-                </th>
-              );
+              const group = headers.get(c.id);
+              if (!group) return heading(c, headerRows);
+              return group.columns[0] === c.id ? <th key={c.id} className="st-header-group" scope="colgroup" colSpan={group.columns.length}>{group.label}</th> : null;
             })}
-            {save && !expand && <th className="st-control" aria-label={t('common.edit')} />}
+            {trailingCol && <th className="st-control" rowSpan={headerRows} aria-label={t('common.edit')} />}
           </tr>
+          {headerRows && <tr>{cols.filter(c => headers.has(c.id)).map(c => heading(c))}</tr>}
         </thead>
         <tbody>
           {list.map((r) => {
@@ -628,22 +654,31 @@ export default function SmartTable({ sourceLine, data: original, save: write, ta
                       />
                     </td>
                   )}
-                  {cols.map((c) => (
-                    <td
-                      key={c.id}
-                      className={pin === c.id ? 'st-pin' : ''}
-                      data-type={c.type}
-                      data-align={c.align}
-                      style={columnStyle(c)}
-                      tabIndex={save ? 0 : undefined}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter' && e.target === e.currentTarget) begin(r, c);
-                      }}
-                      onDoubleClick={() => begin(r, c)}
-                    >
-                      {cell(r, c)}
-                    </td>
-                  ))}
+                  {cols.map((c) => {
+                    const span = cells.get(r.id)?.get(c.id);
+                    if (span && (span.rows[0] !== r.id || span.columns[0] !== c.id)) return null;
+                    return (
+                      <td
+                        key={c.id}
+                        rowSpan={span && span.rows.length > 1 ? span.rows.length : undefined}
+                        colSpan={span && span.columns.length > 1 ? span.columns.length : undefined}
+                        className={pin === c.id ? 'st-pin' : ''}
+                        data-type={c.type}
+                        data-align={c.align}
+                        style={columnStyle(c)}
+                        tabIndex={save ? 0 : undefined}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' && e.target === e.currentTarget) {
+                            e.preventDefault();
+                            begin(r, c);
+                          }
+                        }}
+                        onDoubleClick={() => begin(r, c)}
+                      >
+                        {cell(r, c)}
+                      </td>
+                    );
+                  })}
                   {save && !expand && (
                     <td className="st-control">
                       <Tooltip content={t('common.edit')}>
@@ -788,6 +823,13 @@ export default function SmartTable({ sourceLine, data: original, save: write, ta
             <Tooltip content={x('config')}>
               <IconButton label={x('config')} aria-haspopup="dialog" onClick={() => setEdit({ mode: 'config' })}>
                 <Settings2 size={16} />
+              </IconButton>
+            </Tooltip>
+          )}
+          {selectable && documentTable && (
+            <Tooltip content={x('mergeCells')}>
+              <IconButton label={x('mergeCells')} aria-haspopup="dialog" disabled={!!inline} onClick={() => setMerging(true)}>
+                <Merge size={16} />
               </IconButton>
             </Tooltip>
           )}
@@ -1113,6 +1155,7 @@ export default function SmartTable({ sourceLine, data: original, save: write, ta
           }}
         />
       )}
+      {save && merging && <SmartMergeDialog data={data} apply={apply} close={() => setMerging(false)} />}
       {deleting && (
         <ConfirmDialog
           title={t('common.delete')}

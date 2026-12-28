@@ -705,16 +705,6 @@ body {
 .ui-toggle-group > button {
   padding: calc(8px * var(--ui-scale)) calc(12px * var(--ui-scale));
 }
-.ui-toggle-group.ui-toggle-icons > button {
-  width: max(24px, calc(36px * var(--ui-scale)));
-  height: max(24px, calc(36px * var(--ui-scale)));
-  min-width: max(24px, calc(36px * var(--ui-scale)));
-  min-height: max(24px, calc(36px * var(--ui-scale)));
-}
-.ui-toggle-group.ui-toggle-icons > button > svg {
-  width: calc(18px * var(--ui-scale));
-  height: calc(18px * var(--ui-scale));
-}
 
 .main-inner {
   padding: calc(29px * var(--ui-scale)) clamp(18px, 4%, 65px) calc(80px * var(--ui-scale));

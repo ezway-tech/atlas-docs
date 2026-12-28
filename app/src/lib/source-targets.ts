@@ -28,7 +28,7 @@ export function endpointLocations(source: string) {
 export function sqlLocations(source: string) {
   const targets = new Map<string, { line: number; col: number }>();
   const tokens = source.matchAll(
-    /--[^\n]*|\/\*[\s\S]*?\*\/|'(?:''|[^'])*'|"(?:""|[^"])*"|`[^`]*`|[\w$\u0080-\uffff]+|[().,;]/g,
+    /--[^\n]*|\/\*[\s\S]*?\*\/|'(?:''|[^'])*'|"(?:""|[^"])*"|`[^`]*`|\[[^\]]+\]|[\w$\u0080-\uffff]+|[().,;]/g,
   );
   let depth = 0,
     table = '',
@@ -46,20 +46,20 @@ export function sqlLocations(source: string) {
       start = end + 1;
     }
     if (/^(-|\/|')/.test(word)) continue;
-    const id = word.replace(/^["`]|["`]$/g, '').replaceAll('""', '"');
+    const id = word.replace(/^["`\[]|["`\]]$/g, '').replaceAll('""', '"');
     if (word === ';') {
       table = prefix = '';
       depth = 0;
       continue;
     }
     if (!depth && word !== '(') {
-      if (table && word !== '.' && prefix.endsWith('.')) table = id;
+      if (table && word !== '.' && prefix.endsWith('.')) table += '.'+id;
       else if (
         /^create\s+(?:(?:temporary|unlogged)\s+)?table\s+(?:if not exists )?$/i.test(prefix) &&
         !/^if$/i.test(word)
       )
         table = id;
-      if (table && id === table) targets.set(table, { line, col: at - start + 1 });
+      if (table && (id === table || table.endsWith('.'+id))) targets.set(table, { line, col: at - start + 1 });
       prefix += word === '.' ? '.' : word + ' ';
       continue;
     }

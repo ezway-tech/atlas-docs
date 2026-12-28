@@ -9,6 +9,8 @@ import './appearance.css';
 import '../components/ui/utility-modal.css';
 import '../components/expandable-table.css';
 import '../components/smart-table.css';
+import '@xyflow/react/dist/style.css';
+import '../components/erd.css';
 import '../components/secrets.css';
 import '../components/help.css';
 import '../components/ui/file-picker.css';

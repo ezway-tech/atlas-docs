@@ -6,7 +6,8 @@ import path from 'node:path';
 import {mkdir, readFile, realpath, unlink, rmdir, writeFile, stat} from 'node:fs/promises';
 import type {NextRequest} from 'next/server';
 import {loadCore} from './load-core';
-import {defaults, mapDoc, readDB, writeDB, slug, withLibraryLock} from './store';
+import {defaults, docDraftContent, mapDoc, readDB, writeDB, slug, withLibraryLock} from './store';
+import {htmlStarter} from './html-document';
 import {effectiveHistoryLimits} from './history-policy';
 import type {DocInfo, Folder} from './types';
 
@@ -51,14 +52,21 @@ export async function folderWorkspaceRequest(root:string,readOnly:boolean,seg:st
   async function document(id:string){
     const file=filePath(id);
     const format=viewerFor(file);
-    if(format&&!/\.(?:json|ya?ml)$/i.test(file)){
+    const filename=path.basename(file);
+    const isHtml=/\.html$/i.test(file);
+    async function artifact(){
       const target=await artifactPath(file),info=await stat(target);
-      return {id,title:path.basename(file),category:id.split('/').slice(0,-1).join('/'),kind:'md' as const,artifact:true,description:'',order:999,updatedAt:info.mtime.toISOString(),text:'',headings:[],raw:'',content:''};
+      return {id,title:filename,category:id.split('/').slice(0,-1).join('/'),kind:'md' as const,artifact:true,description:'',order:999,updatedAt:info.mtime.toISOString(),text:'',headings:[],raw:'',content:''};
     }
-    const {raw,version}=await core.readFolderDocument(root,file,rules);
-    const info=await stat(path.join(root,file));
-    const doc=mapDoc(id,raw,info.mtime.toISOString());
-    return {...doc,title:doc.title===id.split('/').at(-1)?path.basename(file):doc.title,version};
+    if(format&&!isHtml&&!/\.(?:json|ya?ml)$/i.test(file))return artifact();
+    try{
+      const {raw,version}=await core.readFolderDocument(root,file,rules);
+      const info=await stat(path.join(root,file));
+      return {...mapDoc(id,raw,info.mtime.toISOString(),filename),version};
+    }catch(error){
+      if(isHtml)return artifact();
+      throw error;
+    }
   }
   async function namedDocument(id:string){const doc=await document(id);return {...doc,title:(await metadata()).docTitles?.[id]??doc.title};}
   async function artifactPath(file:string){
@@ -84,10 +92,12 @@ export async function folderWorkspaceRequest(root:string,readOnly:boolean,seg:st
         await writeDB(db=>{db.folders.push({path:id,title:String(input.title),imageId:null,icon:null});});
         return response({path:id});
       }
-      const ext=['json','yaml','sql'].includes(input.kind)?input.kind:'md';
+      const ext=['json','yaml','sql','dbml','html'].includes(input.kind)?input.kind:'md';
       const filename=basename+'.'+ext;
       checkPath(filePath(parent+'/'+filename));
-      await writeFile(path.join(dir,filename),ext==='md'?'# '+input.title+'\n':ext==='json'?'{}\n':'',{flag:'wx'});
+      const starter=ext==='html'?htmlStarter(String(input.title??'')):ext==='md'?'# '+input.title+'\n':ext==='json'?'{}\n':'';
+      const raw=docDraftContent(input.raw,starter);
+      await writeFile(path.join(dir,filename),raw,{flag:'wx'});
       return response(await document(parent+'/'+filename));
     });
   }

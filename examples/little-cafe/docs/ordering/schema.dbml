@@ -1,0 +1,46 @@
+// Little Café ordering schema
+// The catalog schema is shown only in this diagram. Orders stay in public.
+// Categories and order events show how related tables can be grouped.
+
+Table catalog.menu_categories {
+  id integer [pk]
+  name varchar(60) [not null, unique]
+}
+
+Table catalog.menu_items {
+  id integer [pk]
+  name varchar(80) [not null]
+  price decimal(6,2) [not null]
+  category_id integer [not null]
+}
+
+Table orders {
+  id integer [pk]
+  menu_item_id integer [not null]
+  quantity integer [not null]
+  milk varchar(20)
+  status varchar(20) [not null]
+}
+
+Table order_events {
+  id integer [pk]
+  order_id integer [not null]
+  status varchar(20) [not null]
+  recorded_at timestamp [not null]
+}
+
+Ref menu_categories_items: catalog.menu_items.category_id > catalog.menu_categories.id
+Ref orders_menu: orders.menu_item_id > catalog.menu_items.id
+Ref order_event_log: order_events.order_id > orders.id [delete: cascade]
+
+TableGroup ordering {
+  orders
+  order_events
+}
+
+TableGroup catalog {
+  catalog.menu_items
+  catalog.menu_categories
+}
+
+// atlas-erd:1 {"views":[{"name":"ERD","positions":{"table:order_events":{"x":20,"y":265},"table:orders":{"x":20,"y":20},"table:catalog.menu_items":{"x":410,"y":20},"table:catalog.menu_categories":{"x":410,"y":265}},"pinned":[],"groups":[{"name":"ordering","members":["orders","order_events"],"closed":false},{"name":"catalog","members":["catalog.menu_items","catalog.menu_categories"],"closed":false}],"detail":"all","expanded":[]}],"links":{},"logical":[],"dialect":"sqlite","sources":[{"name":"schema.sql","start":1,"doc":"ordering/schema.sql"}],"origins":{"catalog.menu_items":1,"orders":6,"orders.menu_item_id → catalog.menu_items.id":12}}

@@ -141,7 +141,7 @@ export default function ZoomLayer({image,svg,onClose,initialMode='fullscreen'}:P
     };
     const unbindDrag=bindPreviewDrag(el,{
       start(e){
-        if(e.button!==0&&e.button!==1)return false;
+        if(e.button!==1&&!(e.button===0&&e.pointerType==='touch'))return false;
         fitMode.current=false;
         el.classList.add('is-dragging');
         return true;

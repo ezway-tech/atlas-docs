@@ -18,7 +18,7 @@ import { Select } from '../ui/select';
 import { Tooltip } from '../Tooltip';
 import { useLocale } from '../LocaleProvider';
 import { PreviewZoomStage, useFrameMousePan, usePreviewZoom, type PreviewZoomHandle } from '../PreviewZoom';
-import { loadPreview } from './load-preview';
+import { fitPreviewFrame, loadPreview } from './load-preview';
 
 const BUILTIN_ZOOM_ENGINES = new Set([
   'mermaid',
@@ -244,27 +244,24 @@ export default function ArtifactViewer({
   const showSubbar =
     !showChart && mode !== 'source' && Boolean(viewerControls?.select || viewerControls?.nav || viewerControls?.actions?.length);
   const renderIframe = (fullHeight = false) => (
-    <iframe
-      ref={frame}
-      title={name}
-      referrerPolicy="no-referrer"
-      sandbox={data?.engine === 'html' ? 'allow-scripts' : 'allow-scripts allow-downloads'}
-      style={{
-        width: '100%',
-        height: fullHeight ? '100%' : 'var(--inline-preview-height, 52vh)',
-        border: 0,
-        display: 'block',
-      }}
-      srcDoc={data?.frame}
-      onLoad={(e) => {
-        if (data?.engine === 'html' || e.currentTarget.dataset.sent || !data) return;
-        e.currentTarget.dataset.sent = 'true';
-        e.currentTarget.contentWindow?.postMessage(
-          { name, text: data.text, bytes: data.bytes, assets: data.assets, sheetView:data.engine==='sheets'?sheetView:undefined, dark: effectiveDark, theme: themeTokens },
-          '*',
-        );
-      }}
-    />
+    <div className="artifact-frame" style={{ height: fullHeight ? '100%' : 'var(--inline-preview-height, 52vh)' }}>
+      <iframe
+        ref={frame}
+        title={name}
+        referrerPolicy="no-referrer"
+        sandbox={data?.engine === 'html' ? 'allow-scripts' : 'allow-scripts allow-downloads'}
+        srcDoc={data?.frame}
+        onLoad={(e) => {
+          if (e.currentTarget.dataset.sent || !data) return;
+          e.currentTarget.dataset.sent = 'true';
+          if (data.engine !== 'html') e.currentTarget.contentWindow?.postMessage(
+            { name, text: data.text, bytes: data.bytes, assets: data.assets, sheetView:data.engine==='sheets'?sheetView:undefined, dark: effectiveDark, theme: themeTokens },
+            '*',
+          );
+          fitPreviewFrame(e.currentTarget);
+        }}
+      />
+    </div>
   );
   return (
     smart&&src&&data?.engine==='sheets'?<SheetTable key={src} name={name} src={src} close={()=>{toggleSmart(false);refreshSheet(n=>n+1)}}/>:<ExpandablePreview title={name} center={modeControls} actions={actions} zoom={zoomHandle} inlineResizable={inlineResizable} pauseInline>

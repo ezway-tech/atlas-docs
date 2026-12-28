@@ -12,7 +12,7 @@ import {acquireLibraryLock} from './lock.mjs';
 const MAX_BYTES = 140 * 1024 * 1024;
 const MAX_ENTRIES = 12000;
 const validFolder = /^[a-z0-9][a-z0-9_ -]*$/;
-const validFile = /^[a-z0-9][a-z0-9_ -]*\.(md|yaml|yml|sql|json)$/;
+const validFile = /^[a-z0-9][a-z0-9_ -]*\.(md|yaml|yml|sql|dbml|json|html)$/;
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
 
 async function readSourceFile(source, relative, remaining = MAX_BYTES) {

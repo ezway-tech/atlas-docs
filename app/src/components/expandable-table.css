@@ -271,6 +271,9 @@
   resize: vertical;
   min-height: var(--xt-control);
 }
+.xt-editor .xt-fields textarea.ui-input[rows='1'] {
+  height: var(--xt-control);
+}
 .xt-editor .xt-options, .xt-editor .xt-options label {
   display: flex;
   flex-direction: row;

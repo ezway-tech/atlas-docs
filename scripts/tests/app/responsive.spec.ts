@@ -1,4 +1,6 @@
 import {test,expect,type Page,type Locator} from '../../../app/node_modules/@playwright/test';
+import {tmpdir} from 'node:os';
+import {readFileSync} from 'node:fs';
 import path from 'node:path';
 import {extractHeadings,splitMarkdown} from '../../../app/src/lib/headings';
 
@@ -35,6 +37,9 @@ async function mockApi(page:Page){
  await page.route('**/api/**',async route=>{
   const url=new URL(route.request().url()),name=url.pathname,method=route.request().method();
   const doc={id:'start/welcome',kind:'md' as const,title:'Responsive demo bài viết rất dài để kiểm tra xuống dòng tiêu đề tiếng Việt',description:'Mô tả dài',category:'start',updatedAt:'2026-11-04',order:1,raw:source,content:splitMarkdown(source).body,text:'',headings:extractHeadings(source)};
+  const viewerDoc=viewerDocs.find(item=>name==='/api/docs/'+item.id);
+  if(viewerDoc&&method==='GET')return route.fulfill({json:{...doc,...viewerDoc}});
+  if(name==='/api/media/cafe0001-0000-4000-8000-000000000013')return route.fulfill({body:drawio});
   const folder={path:'start',title:'Start here',imageId:null,icon:'book',depth:1};
   const settings={theme:'light',leftWidth:260,rightWidth:320,pinnedFolders:[],hiddenFolders:[],keymap:{}};
   if(name==='/api/libraries/session')return route.fulfill({json:{runtimeId:'responsive-runtime',libraryId:'responsive-library',libraryRoot:'C:/tmp/atlas-responsive',mode:'library',displayName:'Responsive demo'}});
@@ -64,6 +69,14 @@ async function mockApi(page:Page){
   await route.fulfill({path:path.resolve('node_modules/monaco-editor/min/vs',suffix),headers:{'Access-Control-Allow-Origin':'*'}});
  });
 }
+
+const demoRoot=path.resolve('../examples/little-cafe');
+const drawio=readFileSync(path.join(demoRoot,'uploads/cafe0001-0000-4000-8000-000000000013.drawio'),'utf8');
+const viewerDocs=[
+ {id:'start/order',kind:'json',title:'Order',raw:readFileSync(path.join(demoRoot,'docs/ordering/order.json'),'utf8')},
+ {id:'start/cafe',kind:'yaml',title:'Café',raw:readFileSync(path.join(demoRoot,'docs/ordering/cafe.yml'),'utf8')},
+ {id:'start/diagrams',kind:'md',title:'Diagrams',raw:'```artifact\n{"name":"order-flow.drawio","src":"/api/media/cafe0001-0000-4000-8000-000000000013","collapsed":true}\n```'},
+].map(doc=>({...doc,content:doc.raw,headings:[]}));
 
 async function pageOverflow(page:Page){
  return page.evaluate(()=>{
@@ -98,6 +111,158 @@ async function box(locator:Locator){
 
 test.beforeEach(async({page})=>{
  await mockApi(page);
+});
+
+test('new document opens at 95% and keeps separate drafts for all formats', async ({page}) => {
+  const library = path.resolve(process.env.DATA_DIR || '.');
+  test.skip(path.dirname(library) !== path.resolve(tmpdir()) || !path.basename(library).startsWith('atlas-browser-'),
+    'Run with the isolated responsive suite library.');
+  await page.unroute('**/api/**');
+  const folder = await page.request.post('/api/folders', {data: {title: 'Drafts', parent: ''}});
+  expect(folder.ok()).toBeTruthy();
+  await page.setViewportSize({width: 1440, height: 900});
+  const dialog = page.getByRole('dialog', {name: 'Tạo tài liệu mới'});
+  const type = dialog.getByRole('combobox', {name: 'Loại tài liệu'});
+  const preview = dialog.locator('.new-document-rendered');
+  const source = dialog.locator('.new-document-pane').first().locator('.monaco-editor');
+  const drafts = [
+    {kind: 'md', label: 'Markdown', raw: '# Live Markdown\n\nA paragraph', target: preview.locator('h1'), text: 'Live Markdown'},
+    {kind: 'yaml', label: 'YAML', raw: 'openapi: 3.0.3\ninfo:\n  title: Live YAML\n  version: "1.0"\npaths: {}', target: preview.locator('.swagger-ui'), text: 'Live YAML'},
+    {kind: 'sql', label: 'SQL', raw: 'CREATE TABLE live_sql (id INTEGER PRIMARY KEY);', target: preview.locator('.sql-source-content .monaco-editor .view-lines'), text: 'live_sql'},
+    {kind: 'json', label: 'JSON', raw: '{"name":"Live JSON"}', target: preview.frameLocator('iframe').first().locator('body'), text: 'Live JSON'},
+  ];
+  for (const {kind, label, raw, target, text} of drafts) {
+    await page.goto('/folders/drafts');
+    await page.getByRole('button', {name: 'Tạo bài viết', exact: true}).click();
+    await expect(type).toHaveText('Markdown');
+    await expect(dialog.getByRole('separator')).toBeVisible();
+    await expect(source).toBeVisible();
+    await expect(preview.locator('h1')).toBeVisible();
+    const initial = await box(dialog);
+    expect(initial.width).toBeCloseTo(1440 * 0.95, 0);
+    expect(initial.height).toBeCloseTo(900 * 0.95, 0);
+    await dialog.getByRole('textbox', {name: 'Tiêu đề'}).fill('Draft '+kind);
+    const choose = async (name: string) => {
+      await type.click();
+      await page.getByRole('option', {name, exact: true}).click();
+      await expect(source).toBeVisible();
+      expect(await box(dialog)).toEqual(initial);
+    };
+    if (kind !== 'md') await choose(label);
+    await source.evaluate((node, value) => {
+      const ed = (window as any).monaco.editor.getEditors().find((item: any) => node.contains(item.getDomNode()));
+      ed.setValue(value);
+    }, raw);
+    await expect(target).toContainText(text, {timeout: 15000});
+    await choose('HTML');
+    await choose(label);
+    await expect.poll(() => source.evaluate(node => (window as any).monaco.editor.getEditors()
+      .find((item: any) => node.contains(item.getDomNode()))?.getValue())).toBe(raw);
+    await expect(target).toContainText(text, {timeout: 15000});
+    await page.screenshot({path: 'test-results/new-document-'+kind+'.png'});
+    await page.setViewportSize({width: 390, height: 844});
+    await page.evaluate(() => {
+      document.documentElement.classList.add('dark');
+      document.documentElement.style.setProperty('--ui-scale','1.3');
+    });
+    await dialog.getByRole('tab', {name: 'Preview'}).click();
+    await expect(target).toBeVisible({timeout: 15000});
+    expect(await dialog.evaluate(node => node.scrollWidth-node.clientWidth)).toBeLessThanOrEqual(1);
+    await page.screenshot({path: 'test-results/new-document-mobile-'+kind+'.png'});
+    await dialog.getByRole('tab', {name: 'Source'}).click();
+    await expect(source).toBeVisible();
+    await dialog.getByRole('button', {name: 'Tạo', exact: true}).click();
+    await expect(page).toHaveURL(/\/docs\/drafts\//);
+    const saved = await page.request.get('/api'+new URL(page.url()).pathname);
+    expect(await saved.json()).toMatchObject({kind, raw});
+    await page.setViewportSize({width: 1440, height: 900});
+  }
+});
+
+test('new HTML document syncs selections, resizes, and saves the draft', async ({page}) => {
+  const library = path.resolve(process.env.DATA_DIR || '.');
+  test.skip(path.dirname(library) !== path.resolve(tmpdir()) || !path.basename(library).startsWith('atlas-browser-'),
+    'Run with the isolated responsive suite library.');
+  await page.unroute('**/api/**');
+  const folder = await page.request.post('/api/folders', {data: {title: 'HTML test', parent: ''}});
+  expect(folder.ok()).toBeTruthy();
+  await page.setViewportSize({width: 1440, height: 900});
+  await page.goto('/folders/html-test');
+  await page.getByRole('button', {name: 'Tạo bài viết', exact: true}).click();
+  const dialog = page.getByRole('dialog', {name: 'Tạo tài liệu mới'});
+  await dialog.getByRole('textbox', {name: 'Tiêu đề'}).fill('HTML preview');
+  const type = dialog.getByRole('combobox', {name: 'Loại tài liệu'});
+  await type.press('Enter');
+  await page.getByRole('option', {name: 'HTML', exact: true}).click();
+  await expect(type).toBeFocused();
+  const dialogBox = await box(dialog);
+  expect(dialogBox.width).toBeCloseTo(1440 * 0.95, 0);
+  expect(dialogBox.height).toBeCloseTo(900 * 0.95, 0);
+  const editor = dialog.locator('.monaco-editor');
+  const preview = dialog.frameLocator('iframe.html-draft-content').frameLocator('iframe');
+  await expect(preview.getByRole('heading', {name: 'HTML preview'})).toBeVisible();
+  await expect(editor).toBeVisible();
+  const raw = '<!doctype html>\n<main><h1>Live draft</h1><p>First <strong>middle</strong> last.</p><button>Example</button></main>\n';
+  await page.evaluate(value => {
+    const ed = (window as any).monaco.editor.getEditors().find((item: any) => item.getDomNode()?.closest('.new-document-modal'));
+    ed.setValue(value);
+  }, raw);
+  const middle = preview.locator('strong');
+  await expect(middle).toHaveText('middle');
+  await page.evaluate(() => {
+    const ed = (window as any).monaco.editor.getEditors().find((item: any) => item.getDomNode()?.closest('.new-document-modal'));
+    const model = ed.getModel();
+    const start = model.getPositionAt(model.getValue().indexOf('middle'));
+    ed.setSelection({startLineNumber: start.lineNumber, startColumn: start.column, endLineNumber: start.lineNumber, endColumn: start.column + 3});
+  });
+  await expect.poll(() => middle.evaluate(() => [...(CSS.highlights.get('atlas-html-source') ?? [])].map(range => range.toString()))).toEqual(['mid']);
+  await middle.evaluate(element => {
+    const range = new Range();
+    range.setStart(element.firstChild!, 3);
+    range.setEnd(element.firstChild!, 6);
+    getSelection()!.removeAllRanges();
+    getSelection()!.addRange(range);
+  });
+  await expect(editor.locator('.html-source-highlight')).toHaveText('dle');
+
+  const separator = dialog.getByRole('separator');
+  await separator.press('ArrowRight');
+  await expect(separator).toHaveAttribute('aria-valuenow', '54');
+  const divider = await box(separator);
+  await page.mouse.move(divider.x + divider.width / 2, divider.y + divider.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(divider.x + 180, divider.y + divider.height / 2, {steps: 6});
+  await page.mouse.up();
+  expect(Number(await separator.getAttribute('aria-valuenow'))).toBeGreaterThan(60);
+  await dialog.getByRole('button', {name: 'Chọn để tìm mã'}).click();
+  await middle.evaluate(() => getSelection()!.removeAllRanges());
+  await preview.getByRole('button', {name: 'Example'}).click();
+  await expect.poll(async () => (await editor.locator('.html-source-highlight').allTextContents()).join('')).toBe('<button>Example</button>');
+  await page.screenshot({path: 'test-results/new-html-desktop.png'});
+
+  await page.setViewportSize({width: 390, height: 844});
+  await page.evaluate(() => {
+    document.documentElement.classList.add('dark');
+    document.documentElement.style.setProperty('--ui-scale', '1.3');
+  });
+  await expect(dialog.getByRole('tab', {name: 'Source'})).toBeVisible();
+  await dialog.getByRole('tab', {name: 'Source'}).press('ArrowRight');
+  await expect(dialog.getByRole('tab', {name: 'Preview'})).toHaveAttribute('aria-selected', 'true');
+  await expect(middle).toBeVisible();
+  expect(await dialog.evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
+  await page.screenshot({path: 'test-results/new-html-mobile.png'});
+  await page.keyboard.press('Escape');
+  const discard = page.getByRole('dialog', {name: 'Hủy thay đổi'});
+  const keepDraft = discard.getByRole('button', {name: 'Hủy', exact: true});
+  await expect(keepDraft).toBeFocused();
+  await keepDraft.press('Escape');
+  await expect(discard).toHaveCount(0);
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole('button', {name: 'Tạo', exact: true}).click();
+  await expect(page).toHaveURL(/\/docs\/html-test\/html-preview\.html$/);
+  const saved = await page.request.get('/api/docs/html-test/html-preview.html');
+  expect(await saved.json()).toMatchObject({kind: 'html', raw});
+  await expect(page.frameLocator('.reader iframe').first().frameLocator('iframe').getByRole('heading', {name: 'Live draft'})).toBeVisible();
 });
 
 test('reader preserves interactive previews and tracks headings across workspace actions',async({page})=>{
@@ -500,4 +665,71 @@ test('representative layout screenshots',async({page})=>{
   await closeRightIfOpen(page);
   await page.screenshot({path:`test-results/responsive/${shot.name}.png`,fullPage:false});
  }
+});
+
+test.describe('artifact previews on narrow screens',()=>{
+ test.use({isMobile:true,hasTouch:true,deviceScaleFactor:2});
+
+ for(const doc of viewerDocs)test(doc.title,async({page},testInfo)=>{
+  const diagram=doc.kind==='md';
+  await page.goto('/docs/'+doc.id);
+  await closeRightIfOpen(page);
+  if(diagram)await page.locator('.artifact-collapsible .ui-collapse-trigger').click({timeout:6000});
+  const card=page.locator('.expandable-preview').first();
+  const frame=card.locator('.artifact-content iframe');
+
+  const ready=diagram?'.drawio-host svg':'.tree-root';
+
+  const checkFrame=async(scope:Locator)=>{
+   const embed=scope.locator('.artifact-content iframe');
+   await expect(embed.contentFrame().locator(ready)).toBeVisible();
+   const content=scope.locator('.artifact-content');
+   const pane=embed.contentFrame().locator('body');
+   await expect.poll(async()=>{
+    const [area,outer,inner]=await Promise.all([box(content),box(scope.locator('.artifact-frame')),box(pane)]);
+    return Math.max(Math.abs(area.width-outer.width),Math.abs(outer.width-inner.width),Math.abs(outer.height-inner.height));
+   }).toBeLessThanOrEqual(2);
+   if(!diagram){
+    const filter=embed.contentFrame().getByRole('searchbox');
+    await expect(filter).toBeVisible();
+    const [outer,input]=await Promise.all([box(content),box(filter)]);
+    expect(input.x+input.width).toBeLessThanOrEqual(outer.x+outer.width+1);
+   }
+   expect(await pageOverflow(page)).toBeLessThanOrEqual(1);
+  };
+
+  for(const width of [390,320,1440,390]){
+   await page.setViewportSize({width,height:844});
+   await checkFrame(card);
+  }
+  await page.evaluate(()=>{
+   document.documentElement.style.setProperty('--ui-scale','1.3');
+   document.documentElement.classList.add('dark');
+  });
+  await checkFrame(card);
+  await card.screenshot({path:testInfo.outputPath('inline-390.png')});
+
+  await card.getByRole('button',{name:'Source',exact:true}).press('Enter');
+  await expect(frame).toHaveCount(0);
+  await card.getByRole('button',{name:'Split',exact:true}).press('Space');
+  await checkFrame(card);
+
+  const open=card.getByRole('button',{name:'Xem toàn màn hình'});
+  await open.click();
+  const dialog=page.getByRole('dialog');
+  await checkFrame(dialog);
+  const split=dialog.locator('.artifact-content');
+  const panes=await split.locator(':scope > *').all();
+  expect(panes).toHaveLength(2);
+  const [sourcePane,previewPane]=await Promise.all(panes.map(box));
+  expect(sourcePane.height).toBeGreaterThan(100);
+  expect(previewPane.height).toBeGreaterThan(100);
+  expect(previewPane.y).toBeGreaterThanOrEqual(sourcePane.y+sourcePane.height-1);
+  expect(previewPane.y+previewPane.height).toBeLessThanOrEqual(845);
+  await dialog.getByRole('button',{name:'Preview',exact:true}).click();
+  await checkFrame(dialog);
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(open).toBeFocused();
+ });
 });

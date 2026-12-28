@@ -11,8 +11,10 @@ export async function render({ text }) {
   const inspector = element('div');
   inspector.className = 'bpmn-inspector is-hidden';
 
-  const viewer = new Viewer({ container: host });
+  const viewer = new Viewer({ container: host, moveCanvas: { enabled: false } });
   await viewer.importXML(text);
+  // Keep task text above the transparent hit areas used for diagram clicks.
+  host.querySelectorAll('.djs-visual').forEach(visual => visual.parentElement.append(visual));
   const canvas = viewer.get('canvas');
   const eventBus = viewer.get('eventBus');
 

@@ -7,7 +7,7 @@ import {canonicalize} from './paths.mjs';
 
 const FOLDER_NAME = /^[a-z0-9][a-z0-9_ -]*$/;
 const MD_FILE = /^[a-z0-9][a-z0-9_ -]*\.md$/;
-const DATA_FILE = /^[a-z0-9][a-z0-9_ -]*\.(yml|yaml|sql|json)$/;
+const DATA_FILE = /^[a-z0-9][a-z0-9_ -]*\.(yml|yaml|sql|dbml|json|html)$/;
 
 /**
  * Count docs/folders under a library docs/ tree using the same naming rules as the workspace catalog.

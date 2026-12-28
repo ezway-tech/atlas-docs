@@ -9,7 +9,13 @@ export type SourceLocation = {
   column?: number;
   block?: string;
 };
-export type Navigation = { base?: number; split: boolean; go: (line: number, column?: number) => void };
+export type SourceCursor = { line: number; source: string };
+export type Navigation = {
+  base?: number;
+  split: boolean;
+  cursor?: SourceCursor | null;
+  go: (line: number, column?: number) => void;
+};
 export const SourceNavigation = createContext<Navigation | null>(null);
 export function FenceNavigation({ line, children }: { line: number; children: React.ReactNode }) {
   const parent = useContext(SourceNavigation);
@@ -30,11 +36,13 @@ export function useSourceAction(source: string) {
   return {
     base: nav?.base || 0,
     split: nav?.split,
+    cursor: nav?.cursor,
     select(line: number, name: string, direct = true, column = 1) {
       if (!nav) return;
       setTarget({ line, column, label: name, source });
       if (nav.split && direct) nav.go(line, column);
     },
+    open(line: number, column = 1) { nav?.go(line, column); },
     action: nav ? { label, go: () => nav.go(current.line, current.column) } : null,
   };
 }

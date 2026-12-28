@@ -9,7 +9,8 @@ The app lists drinks, creates an order, and tracks it from `queued` to `preparin
 
 ## Files to explore
 - [OpenAPI](openapi.yml): menu and order endpoints; documentation only, with no running backend.
-- [SQL schema](schema.sql): menu items and orders with a foreign key.
+- [SQL schema](schema.sql): syntax-highlighted SQL for menu items and orders.
+- [DBML diagram](schema.dbml): drag tables, inspect foreign keys, and collapse the ordering and catalog groups.
 - [YAML config](cafe.yml): opening hours and milk choices.
 - [JSON order](order.json): one latte order with oat milk.
 
@@ -20,8 +21,8 @@ Prices match the [menu](../menu/menu.md). Staff follow the same [order flow](../
 {"orderId": 101, "status": "queued"}
 ```
 
-## Embedded database diagram
-The same schema can be read without leaving this article. Compare it with the standalone SQL file linked above.
+## Embedded SQL
+Read the SQL here or open the DBML diagram to explore the connections.
 
 ```sql
 CREATE TABLE menu_items (

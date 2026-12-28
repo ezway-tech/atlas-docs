@@ -560,7 +560,7 @@ export function panZoomStage(node, options = {}) {
 
   const pan = {
     start(event) {
-      if ((event.button !== 0 && event.button !== 1) || event.target.closest('.viewer-zoom-bar')) return false;
+      if ((event.button !== 1 && event.pointerType !== 'touch') || event.target.closest('.viewer-zoom-bar')) return false;
       fitLocked = false;
       viewport.classList.add('is-dragging');
       return true;
@@ -572,7 +572,7 @@ export function panZoomStage(node, options = {}) {
     },
     end() { viewport.classList.remove('is-dragging'); },
   };
-  bindFrameMouseDrag(viewport, pan, false);
+  bindFrameMouseDrag(viewport, pan);
   bindPreviewDrag(viewport, { ...pan, start: event => event.pointerType === 'touch' && pan.start(event) });
 
   const ro = new ResizeObserver(() => {

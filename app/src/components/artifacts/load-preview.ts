@@ -1,8 +1,43 @@
 import { atlasFetch } from '@/lib/atlas-client';
 import { frameGestureScript } from '@/lib/preview-pan.mjs';
 import { viewerFor } from '@/lib/viewer-registry';
-const noNetwork =
+export const HTML_PREVIEW_CSP =
   "default-src 'none'; img-src data: blob:; style-src 'unsafe-inline' data:; font-src data:; media-src data: blob:; script-src 'unsafe-inline' data:; frame-src about:; form-action 'none'; base-uri 'none'";
+// A sandbox cannot expose its viewport to the parent through contentDocument.
+const viewportScript = `<script>
+  addEventListener('message', event => {
+    if (event.source === parent && event.data === 'atlas:measureViewport') {
+      event.stopImmediatePropagation();
+      event.ports[0]?.postMessage([innerWidth, innerHeight]);
+    }
+  });
+</script>`;
+
+// Some browsers report a smaller viewport inside sandboxed frames on high-DPI
+// screens. Only compensate when both axes agree with the display density.
+export function fitPreviewFrame(frame: HTMLIFrameElement) {
+  const ratio = window.devicePixelRatio;
+  if (ratio <= 1 || ratio > 5) return;
+  const { port1, port2 } = new MessageChannel();
+  port1.onmessage = ({data}) => {
+    port1.close();
+    if (!frame.isConnected || !Array.isArray(data)) return;
+    const [width, height] = data;
+    if (width > 0 && height > 0 && Math.abs(frame.clientWidth - width * ratio) <= ratio &&
+        Math.abs(frame.clientHeight - height * ratio) <= ratio) {
+      frame.style.setProperty('--frame-ratio', String(ratio));
+    }
+  };
+  frame.contentWindow?.postMessage('atlas:measureViewport', '*', [port2]);
+}
+
+export function htmlPreviewHost(content: string, bridge: string) {
+  const child = document.createElement('iframe');
+  child.setAttribute('sandbox', 'allow-scripts');
+  child.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0';
+  child.srcdoc = content;
+  return `<meta http-equiv="Content-Security-Policy" content="${HTML_PREVIEW_CSP}">${child.outerHTML}${viewportScript}${bridge}`;
+}
 const viewerFrameCache = new Map<string, Promise<string>>();
 export function loadViewerFrame(engine: string, signal: AbortSignal) {
   let cached = viewerFrameCache.get(engine);
@@ -12,7 +47,7 @@ export function loadViewerFrame(engine: string, signal: AbortSignal) {
         viewerFrameCache.delete(engine);
         throw Error((await res.text()).slice(0, 300) || res.statusText);
       }
-      return res.text();
+      return (await res.text()).replace('<body>', '<body>' + viewportScript);
     }, (err) => {
       viewerFrameCache.delete(engine);
       throw err;
@@ -120,12 +155,9 @@ export async function loadPreview(
         else if (event.source === frame && (event.data?.__atlasHtmlGesture||typeof event.data?.atlasSecret==='string')) parent.postMessage(event.data, '*');
       });
     </script>`;
-    const child = document.createElement('iframe');
-    child.setAttribute('sandbox', 'allow-scripts');
-    child.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0';
-    child.srcdoc =
+    const content =
       '<meta http-equiv="Content-Security-Policy" content="' +
-      noNetwork +
+      HTML_PREVIEW_CSP +
       '">' +
       template.innerHTML +
       String.raw`<script>(()=>{
@@ -145,12 +177,7 @@ export async function loadPreview(
         }
       })()</script>` +
       '<script>' + frameGestureScript + '</script>';
-    result.frame =
-      '<meta http-equiv="Content-Security-Policy" content="' +
-      noNetwork +
-      '">' +
-      child.outerHTML +
-      hostForwardScript;
+    result.frame = htmlPreviewHost(content, hostForwardScript);
     return result;
   }
   if (engine === 'media' || engine === 'svg') {
