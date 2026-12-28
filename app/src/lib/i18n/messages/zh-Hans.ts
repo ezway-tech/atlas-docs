@@ -533,6 +533,8 @@ const messages:Messages={
  "erd.findDiagram":"在图中查找",
  "erd.tableColor":"表头颜色 · {name}",
  "erd.groupColor":"分组颜色 · {name}",
+ "erd.copySql":"复制 SQL",
+ "erd.copySqlFailed":"无法复制 SQL。请选中文本并手动复制。",
  "erd.copyFailed":"无法复制 DBML 文本。",
  "erd.selectedCount":"已选择 {count} 个表",
  "erd.search":"搜索表或列",

@@ -533,6 +533,8 @@ const messages:Messages={
  "erd.findDiagram":"図で検索",
  "erd.tableColor":"テーブル見出しの色 · {name}",
  "erd.groupColor":"グループの色 · {name}",
+ "erd.copySql":"SQL をコピー",
+ "erd.copySqlFailed":"SQL をコピーできませんでした。テキストを選択して手動でコピーしてください。",
  "erd.copyFailed":"DBML テキストをコピーできませんでした。",
  "erd.selectedCount":"選択したテーブル {count} 件",
  "erd.search":"テーブル・列を検索",

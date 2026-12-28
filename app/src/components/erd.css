@@ -54,6 +54,42 @@
 .erd-dialog>:not(.utility-header),.erd-dialog form>*{flex-shrink:0;overflow-wrap:anywhere}
 .erd-dialog .utility-footer{justify-content:flex-end}
 .erd-dialog pre,.erd-dialog .erd-script{max-height:42dvh;min-height:75px;overflow:auto;font:13px/1.55 ui-monospace,monospace;padding:12px;background:var(--soft);color:var(--ink);border:1px solid var(--line);border-radius:8px;white-space:pre}
+.erd-export-preview {
+  position:relative;
+  display:flex;
+  flex-direction:column;
+  gap:8px;
+  height:clamp(148px,42dvh,360px);
+  overflow:auto;
+}
+.erd-export-preview small { max-height:40%; overflow:auto; flex:none }
+.erd-export-preview .erd-script { flex:1; width:100%; resize:none; max-height:none; scrollbar-gutter:stable }
+.erd-export-preview [role=alert] { color:var(--danger); margin:0 }
+.erd-copy-notice {
+  position:absolute;
+  bottom:8px;
+  inset-inline-end:18px;
+  inset-inline-start:auto;
+  margin-inline-start:8px;
+  padding:5px 10px;
+  color:var(--surface);
+  background:var(--ink);
+  border-radius:var(--ui-radius);
+  pointer-events:none;
+}
+.erd-export-loading {
+  position:absolute;
+  inset:0;
+  display:grid;
+  place-items:center;
+  background:var(--soft);
+  border-radius:var(--ui-radius);
+  color:var(--body);
+}
+.erd-export-loading[data-delayed=true] {
+  animation:erd-show-loading .16s step-end;
+}
+@keyframes erd-show-loading { from { opacity:0 } to { opacity:1 } }
 .erd-dialog label{gap:5px}
 
 

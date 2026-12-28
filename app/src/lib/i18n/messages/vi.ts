@@ -533,6 +533,8 @@ const messages:Messages={
  "erd.findDiagram":"Tìm trên sơ đồ",
  "erd.tableColor":"Màu tiêu đề bảng · {name}",
  "erd.groupColor":"Màu nhóm · {name}",
+ "erd.copySql":"Sao chép SQL",
+ "erd.copySqlFailed":"Không sao chép được SQL. Hãy chọn và sao chép văn bản thủ công.",
  "erd.copyFailed":"Không sao chép được mã DBML.",
  "erd.selectedCount":"Đã chọn {count} bảng",
  "erd.search":"Tìm bảng hoặc cột",

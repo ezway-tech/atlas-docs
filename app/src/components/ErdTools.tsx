@@ -11,28 +11,57 @@ export const formats=dialects.map((value,i)=>({value,label:['PostgreSQL','MySQL'
 export function ExportSql({diagram,layout,close}:{diagram:Diagram;layout:AtlasLayout;close:()=>void}){
   const t=useT();
   const [db,setDb]=useState<Dialect>(layout.dialect||'postgres');
-  const [preview,setPreview]=useState<{sql?:string;error?:string;warnings:string[]}|null>(null);
+  const [preview,setPreview]=useState<{db:Dialect;source:string;sql?:string;error?:string;warnings:string[]}>();
+  const [copying,setCopying]=useState(false);
+  const [notice,setNotice]=useState('');
+  const source=diagram.dbml;
+  const pending=preview?.db!==db||preview.source!==source;
+  const sql=pending||preview.error?'':preview.sql||'';
   useEffect(()=>{
     const abort=new AbortController();
-    setPreview(null);
-    diagramRequest(diagram.dbml,'dbml',db,false,abort.signal).then(setPreview).catch(e=>{
-      if(!abort.signal.aborted)setPreview({error:e.message,warnings:[]});
+    diagramRequest(source,'dbml',db,false,abort.signal).then(result=>{
+      if(!abort.signal.aborted)setPreview({db,source,sql:result.sql,error:result.error,warnings:result.warnings});
+    }).catch(e=>{
+      if(!abort.signal.aborted)setPreview({db,source,error:e.message,warnings:[]});
     });
     return ()=>abort.abort();
-  },[db,diagram.dbml]);
+  },[db,source]);
+  useEffect(()=>{
+    if(!notice)return;
+    const timer=setTimeout(()=>setNotice(''),3000);
+    return ()=>clearTimeout(timer);
+  },[notice]);
+  async function copy(){
+    if(!sql||copying)return;
+    setCopying(true);
+    try{
+      await navigator.clipboard.writeText(sql);
+      setNotice(t('common.copied'));
+    }catch{
+      setNotice(t('erd.copySqlFailed'));
+    }finally{
+      setCopying(false);
+    }
+  }
   return <ErdDialog title={t('erd.export')} close={close}>
-    <Select value={db} options={formats} label={t('erd.dialect')} onValueChange={d=>setDb(d as Dialect)}/>
+    <Select value={db} options={formats} label={t('erd.dialect')} onValueChange={d=>{setNotice('');setDb(d as Dialect)}}/>
     <small>{t('erd.review')}</small>
-    {!!(layout.logical.length)&&<small>{t('erd.logical')}</small>}
-    {db==='snowflake'&&<small>{t('erd.snowflake')}</small>}
-    {!preview?<p role="status">{t('docKind.sql.loading')}</p>:preview.error?<p role="alert">{preview.error}</p>:<>
-      {!!preview.warnings.length&&<small>{t('erd.warning')} {preview.warnings.join(', ')}</small>}
-      <Textarea className="erd-script" aria-label="SQL" rows={13} readOnly value={preview.sql||''}/>
-      <div className="utility-footer">
-        <Button onClick={()=>void navigator.clipboard.writeText(preview.sql||'')}><Copy size={15}/>SQL</Button>
-        <Button variant="primary" disabled={!preview.sql} onClick={()=>downloadText('schema-'+db+'.sql',preview.sql!)}><Download size={15}/>{t('erd.export')}</Button>
-      </div>
-    </>}
+    {!!layout.logical.length&&<small>{t('erd.logical')}</small>}
+    <div className="erd-export-preview" aria-busy={pending}>
+      {db==='snowflake'&&<small>{t('erd.snowflake')}</small>}
+      {!pending&&!!preview.warnings.length&&<small>{t('erd.warning')} {preview.warnings.join(', ')}</small>}
+      {!pending&&preview.error?<p role="alert">{preview.error}</p>:
+        <Textarea className="erd-script" aria-label="SQL" readOnly inert={pending} value={preview?.sql||''}/>}
+      {notice&&<small className="erd-copy-notice" role="status">{notice}</small>}
+      {pending&&<span role="status" className="erd-export-loading" data-delayed={!!preview?.sql}>{t('docKind.sql.loading')}</span>}
+    </div>
+    <div className="utility-footer">
+      <Button variant="secondary" disabled={!sql||copying} onClick={copy}>
+        <Copy size={15}/>{t('erd.copySql')}
+      </Button>
+      <Button variant="primary" disabled={!sql} onClick={()=>downloadText('schema-'+db+'.sql',sql)}>
+        <Download size={15}/>{t('erd.export')}
+      </Button>
+    </div>
   </ErdDialog>;
 }
-

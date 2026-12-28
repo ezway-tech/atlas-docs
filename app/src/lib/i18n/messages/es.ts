@@ -533,6 +533,8 @@ const messages:Messages={
  "erd.findDiagram":"Buscar en el diagrama",
  "erd.tableColor":"Color del encabezado de la tabla · {name}",
  "erd.groupColor":"Color del grupo · {name}",
+ "erd.copySql":"Copiar SQL",
+ "erd.copySqlFailed":"No se pudo copiar el SQL. Selecciona el texto y cópialo manualmente.",
  "erd.copyFailed":"No se pudo copiar el texto DBML.",
  "erd.selectedCount":"Tablas seleccionadas {count}",
  "erd.search":"Buscar tabla o columna",

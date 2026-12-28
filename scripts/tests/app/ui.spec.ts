@@ -962,6 +962,65 @@ test('DBML group header separates the tables and lets users change the group col
  await expect(fullscreenGroup).not.toHaveCSS('border-top-color','rgb(239, 68, 68)');
 });
 
+test('DBML SQL export keeps the dialog stable while switching dialects',async({page})=>{
+ await page.addInitScript(()=>{
+  let copied='';
+  Object.defineProperty(navigator,'clipboard',{value:{writeText:async(text:string)=>{copied=text},readText:async()=>copied}});
+ });
+ await page.setViewportSize({width:1200,height:850});
+ await page.goto('/?menu='+encodeURIComponent('~~~dbml\nTable orders {\n id integer [pk]\n}\n~~~'));
+ const open=page.getByRole('button',{name:'Xuất SQL',exact:true});
+ await open.click();
+ const dialog=page.getByRole('dialog',{name:'Xuất SQL'});
+ const copy=dialog.getByRole('button',{name:'Sao chép SQL'});
+ const save=dialog.getByRole('button',{name:'Xuất SQL'});
+ const sql=dialog.getByRole('textbox',{name:'SQL',exact:true});
+ const select=dialog.getByRole('combobox',{name:'Hệ cơ sở dữ liệu'});
+ await expect(copy).toBeEnabled();
+ await dialog.evaluate(el=>Promise.all(el.getAnimations().map(a=>a.finished)));
+ const start=(await dialog.boundingBox())!;
+ const stable=async()=>{
+  const box=(await dialog.boundingBox())!;
+  expect(box.height).toBeCloseTo(start.height,0);
+  expect(box.y).toBeCloseTo(start.y,0);
+ };
+ let release!:()=>void;
+ const pending=new Promise<void>(resolve=>{release=resolve});
+ await page.route('**/api/erd',async route=>{
+  if(route.request().postDataJSON().output==='mysql')await pending;
+  await route.continue();
+ });
+ await select.click();
+ await page.getByRole('option',{name:'MySQL',exact:true}).click();
+ await expect(copy).toBeDisabled();
+ await expect(save).toBeDisabled();
+ await stable();
+ release();
+ await expect(copy).toBeEnabled();
+ await expect(sql).toHaveValue(/CREATE TABLE.*orders/);
+ await stable();
+ if(process.env.ATLAS_ERD_SCREENSHOTS)await dialog.screenshot({path:resolve(process.env.ATLAS_ERD_SCREENSHOTS,'export.png')});
+ await copy.press('Enter');
+ await expect.poll(()=>page.evaluate(()=>navigator.clipboard.readText())).toBe(await sql.inputValue());
+ for(const name of ['SQL Server','Oracle','SQLite','Snowflake','PostgreSQL']){
+  await select.press('Space');
+  await page.getByRole('option',{name,exact:true}).click();
+  await expect(save).toBeEnabled();
+  await stable();
+ }
+ await page.setViewportSize({width:390,height:844});
+ await page.evaluate(()=>{document.documentElement.classList.add('dark');document.documentElement.style.setProperty('--ui-scale','1.3')});
+ await expect(save).toBeInViewport();
+ expect(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
+ if(process.env.ATLAS_ERD_SCREENSHOTS)await dialog.screenshot({path:resolve(process.env.ATLAS_ERD_SCREENSHOTS,'export-mobile.png')});
+ const download=page.waitForEvent('download');
+ await save.click();
+ expect((await download).suggestedFilename()).toBe('schema-postgres.sql');
+ await page.keyboard.press('Escape');
+ await expect(dialog).toHaveCount(0);
+ await expect(open).toBeFocused();
+});
+
 test('DBML tools sit beside SQL export and keep the diagram clear',async({page})=>{
  const source=readFileSync(resolve(__dirname,'../../../examples/little-cafe/docs/ordering/schema.dbml'),'utf8');
  await page.setViewportSize({width:1280,height:900});
