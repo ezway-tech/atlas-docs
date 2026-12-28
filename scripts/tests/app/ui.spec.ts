@@ -1134,9 +1134,12 @@ test('DBML table names and visibility controls align in the right sidebar',async
  const canvas=page.locator('.sql-canvas');
  await canvas.getByRole('button',{name:'Danh sách bảng',exact:true}).click();
  const list=canvas.getByRole('complementary',{name:'Danh sách bảng'});
- await expect(list.locator('.erd-table-row')).toHaveCount(4);
- const table=list.getByRole('button',{name:'menu_categories',exact:true});
- const tableEye=list.getByRole('button',{name:'Ẩn menu_categories',exact:true});
+ const schemas=list.getByRole('region',{name:'Schema',exact:true});
+ const groups=list.getByRole('region',{name:'Nhóm',exact:true});
+ await expect(schemas.locator('.erd-table-row')).toHaveCount(4);
+ await expect(groups.locator('.erd-table-row')).toHaveCount(2);
+ const table=schemas.getByRole('button',{name:'menu_categories',exact:true});
+ const tableEye=schemas.getByRole('button',{name:'Ẩn menu_categories',exact:true});
  await expect(table).toBeVisible();
  const assertAligned=async()=>{
   const firstBox=(await tableEye.boundingBox())!;
@@ -1155,13 +1158,15 @@ test('DBML table names and visibility controls align in the right sidebar',async
  await expect(table).toHaveAttribute('aria-pressed','true');
  if(process.env.ATLAS_ERD_SCREENSHOTS)await list.screenshot({path:testInfo.outputPath('tables-light.png')});
  await tableEye.click();
- await list.getByRole('button',{name:'Hiện menu_categories',exact:true}).press('Space');
+ await expect(groups.getByRole('button',{name:'Hiện menu_categories',exact:true})).toBeVisible();
+ await schemas.getByRole('button',{name:'Hiện menu_categories',exact:true}).press('Space');
  await expect(tableEye).toBeVisible();
  const filter=list.getByRole('textbox');
  await filter.fill('catalog');
- await expect(list.locator('.erd-table-name')).toHaveCount(2);
+ await expect(schemas.locator('.erd-table-name')).toHaveCount(2);
+ await expect(groups.locator('.erd-table-name')).toHaveCount(2);
  await filter.fill('public');
- await expect(list.locator('.erd-table-name')).toHaveCount(4);
+ await expect(schemas.locator('.erd-table-name')).toHaveCount(4);
  await filter.clear();
  await page.setViewportSize({width:390,height:844});
  await page.evaluate(()=>{
@@ -1171,10 +1176,10 @@ test('DBML table names and visibility controls align in the right sidebar',async
  await assertAligned();
  const search=list.getByRole('textbox',{name:'Tìm bảng, schema hoặc nhóm'});
  await search.fill('orders');
- await expect(list.locator('.erd-table-name')).toHaveCount(1);
- await expect(list.getByRole('button',{name:'orders',exact:true})).toBeVisible();
+ await expect(schemas.locator('.erd-table-name')).toHaveCount(1);
+ await expect(schemas.getByRole('button',{name:'orders',exact:true})).toBeVisible();
  await search.clear();
- await expect(list.locator('.erd-table-name')).toHaveCount(4);
+ await expect(schemas.locator('.erd-table-name')).toHaveCount(4);
  await expect.poll(()=>table.locator('span').evaluate(label=>label.scrollWidth<=label.clientWidth+1)).toBe(true);
  await search.blur();
  const box=(await list.boundingBox())!;

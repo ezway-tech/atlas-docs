@@ -1,5 +1,13 @@
 # Changelog
 
+## 6.9.0 — 2026-12-28
+
+- Explore interactive DBML database diagrams. Find tables and columns in the diagram or source, move and color tables, arrange groups, and navigate with the mini map.
+- Convert supported SQL schema definitions to DBML from a SQL document. Export SQL from DBML for PostgreSQL, MySQL, SQL Server, Oracle, SQLite, or Snowflake.
+- Create Markdown, YAML, SQL, DBML, JSON, and HTML documents with a live preview. Each format keeps its draft while you switch. In HTML, select rendered content to find the matching source.
+- Merge data cells, group column headers, and enter multiline text in Smart Tables. Expandable Tables also support merged cells and grouped headers.
+- Select and copy labels in supported diagram previews. Drag with the middle mouse button to pan.
+
 ## 6.8.1 — 2026-12-22
 
 - Standard is the default at 100%. Choose Compact at 91% to fit more content, Large at 114%, or Extra large at 127%.

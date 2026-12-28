@@ -51,8 +51,6 @@ Each project's menu contains **Open in Explorer** and **Copy path**, with rename
 3. Edit the source on the left and check the live preview on the right. Drag the divider or focus it and press the arrow keys to resize the panes. On a narrow screen, switch between **Source** and **Preview**.
 4. Choose **Create** to save the current format and open the document. Switching between Markdown, YAML, SQL, DBML, JSON and HTML keeps each draft until you create a document or discard the drafts.
 
-![New document with title, document type, folder and Create highlighted](assets/create-document.png)
-
 New projects begin empty. The built-in **Example** project already includes the sample Little Café documents. Start at **Start here → Welcome to Little Café → Explore Atlas Docs**. Your own projects and Example do not overwrite each other.
 
 For **HTML**, select text in either pane to highlight the matching source or rendered text. Use **Select to find source** to locate the HTML for a preview element such as an image or button.
@@ -111,6 +109,8 @@ Open a document from the library tree. Use **Contents** to jump to headings. **C
 Follow document links and inspect incoming links to related articles. Open images or diagrams to inspect them at a larger size. Markdown can include tables and Mermaid diagrams; OpenAPI files have an endpoint viewer, SQL files have a syntax-highlighted code viewer, and YAML/JSON can be read as source. A displayed API definition does not mean a live API service is supplied.
 
 ### Interactive database diagrams
+
+In the Example project, open **Ordering → The ordering app** and follow the **DBML diagram** link to try it.
 
 Choose **Edit** on a DBML file to change its source. Use **Split** to see the diagram as you type, then choose **Save** to update the file.
 

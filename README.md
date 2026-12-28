@@ -14,6 +14,15 @@ Atlas Docs turns local Markdown, API definitions, and structured files into a br
 
 *The Example project (Little Café content). Managed source opens Example or a recent project; new user projects start empty.*
 
+## What's new in 6.9.0
+
+- Explore interactive database diagrams with a searchable table list, a mini map, and navigation between DBML source and the diagram.
+- Convert supported SQL schemas to DBML and export SQL for six database engines.
+- Preview new documents as you type, keep drafts when switching formats, and jump from an HTML preview to its source.
+- Merge data cells, group column headers, and write multiline text in Smart Tables.
+
+[Interactive database diagrams](guides/user-guide.md#interactive-database-diagrams) · [Release notes](CHANGELOG.md#690--2026-12-28)
+
 ## What's new in 6.8.1
 
 - Standard is the default at 100%. Choose Compact at 91% to fit more content, Large at 114%, or Extra large at 127%.
@@ -88,7 +97,7 @@ Group documents into folders, pin frequent destinations, and jump through an art
 
 ### Read more than Markdown
 
-Write explanations with Markdown tables, images, and D2 or Mermaid diagrams. Browse OpenAPI definitions with a dedicated endpoint viewer and SQL schemas with a schema viewer. Keep YAML and JSON reference files in the same library, with source views for the details. Open **Example → File viewers** to try the hybrid AWS diagram, Draw.io, spreadsheets, notebooks, maps, and 3D models. The [agent guide](guides/agent-guide.md#choose-a-format-for-the-reader) includes copyable examples.
+Write explanations with Markdown tables, images, and D2 or Mermaid diagrams. Browse OpenAPI definitions with an endpoint viewer. Read highlighted SQL and open DBML for an interactive diagram of tables and relationships. Keep YAML and JSON reference files in the same library. Open **Example → File viewers** to try the hybrid AWS diagram, Draw.io, spreadsheets, notebooks, maps, and 3D models. The [agent guide](guides/agent-guide.md#choose-a-format-for-the-reader) includes copyable examples.
 
 ![A D2 diagram connecting the Little Café store to AWS over a site-to-site VPN](guides/assets/d2-hybrid.png)
 

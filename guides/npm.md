@@ -14,6 +14,15 @@ Atlas Docs turns local Markdown, API definitions, and structured files into a br
 
 *The Example project (Little Café content). Managed installs open Example or a recent project; new user projects start empty.*
 
+## What's new in 6.9.0
+
+- Explore interactive DBML database diagrams with a searchable table list, a mini map, and links between the source and diagram.
+- Convert supported SQL schemas to DBML and export SQL for six database engines.
+- Preview new documents as you type, keep separate drafts for each format, and find HTML source from its preview.
+- Merge data cells, group headers, and enter multiline text in Smart Tables.
+
+[User guide](https://github.com/ezway-tech/atlas-docs/blob/main/guides/user-guide.md#interactive-database-diagrams) · [Release notes](https://github.com/ezway-tech/atlas-docs/releases/tag/v6.9.0)
+
 ## What's new in 6.8.1
 
 - Standard is the default at 100%. Choose Compact at 91% to fit more content, Large at 114%, or Extra large at 127%.
@@ -228,7 +237,7 @@ npx atlas-docs@latest --data-dir "/absolute/path/to/library"
 Pin a version when you need to stay on a known release:
 
 ```sh
-npx atlas-docs@6.8.1 --data-dir "/absolute/path/to/library"
+npx atlas-docs@6.9.0 --data-dir "/absolute/path/to/library"
 ```
 
 ### Global install

@@ -95,7 +95,7 @@ These are a recommended convention, not folders automatically created by the app
 ## File and path rules
 
 - Documents must be inside at least one folder under `docs/`; files directly in `docs/` are not cataloged. Use at most ten folder levels, such as `docs/operations/deploy/local.md`.
-- Supported extensions are `.md`, `.yml`, `.yaml`, `.sql`, and `.json`. Use lowercase extensions. OpenAPI is detected from suitable YAML/JSON content; it is not a separate file extension.
+- Supported document extensions are `.md`, `.yml`, `.yaml`, `.sql`, `.dbml`, `.json`, and `.html`. Use lowercase extensions. OpenAPI is detected from its content and uses a supported document extension.
 - Folder names and file stems must begin with a lowercase ASCII letter or digit. Remaining characters may be lowercase ASCII letters, digits, spaces, underscores, or hyphens. Prefer lowercase hyphenated names such as `getting-started.md`; no extra dots in a file stem.
 - Hidden entries and symbolic links are skipped. Do not use symlinks to connect the source repository to the library.
 - A Markdown document ID omits `.md`: `overview/getting-started`. Other formats keep the extension: `api/openapi.yml`. Browser routes use `/docs/` followed by this ID.
@@ -115,7 +115,7 @@ Use a visual when it makes a relationship, sequence or comparison easier to foll
 | Which path does a decision lead to? | Use Mermaid `flowchart` when branches matter. Label each exit with its condition. |
 | How does one item change status? | Use Mermaid `stateDiagram-v2` for allowed transitions. Label arrows with the events that trigger them. |
 | What can I send to this API, and what comes back? | Use the project's OpenAPI YAML in a `yaml` block or a standalone YAML document. Include the relevant request and response. |
-| How is the data stored? | Put the relevant table definitions in a `sql` block. Include real primary and foreign keys so the reader can follow relationships. |
+| How is the data stored? | Use a `sql` block to show table definitions or a `dbml` block to show an interactive database diagram. Include primary and foreign keys so readers can follow relationships. |
 | How do I perform and verify an operation? | Give prerequisites, numbered steps, a fenced shell command and its expected result. Mark any placeholders. |
 | Which option should I use? | Compare options in a Markdown table when they share criteria. A sentence is enough for a single decision. |
 
